@@ -1,5 +1,5 @@
 import * as T from './three.module.min.js'
-import {dressChibi} from './chibi.mjs'
+import {dressLegend} from './legends.mjs'
 const v=(...a)=>new T.Vector3(...a),up=v(0,1,0),down=v(0,-1,0),clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>clamp(x)**2*(3-2*clamp(x))
 const paint=new Map(),orb=new T.SphereGeometry(1,14,10),jewel=new T.OctahedronGeometry(1)
 function material(c){
@@ -163,7 +163,7 @@ export function champion(id,h){
   line(rim,0xe7f6ff,.003,[x,-y*1.31,0],[x,y*1.31,0])
   line(rim,0xe7f6ff,.003,[-y,x*1.31,0],[y,x*1.31,0])
  }
- const chibi=id<2?dressChibi(id,h,{root,hip,chest,head,limbs,grip,rim,tail,cape,suit,bones,glow}):null
+ const chibi=dressLegend(id,h,{root,hip,chest,head,limbs,grip,rim,tail,cape,suit,bones,glow})
  const charged=new Map()
  root.traverse(o=>{
   if(!o.isMesh)return
@@ -213,8 +213,8 @@ export function animate(r,p,b,phase,time,dt){
  chest.rotation.set(.12+.17*run+.4*reach+.22*follow-.19*wind,-.51*wind+.52*follow+.15*step*run,.065*side*run-.13*high)
  head.rotation.set(-.09-chest.rotation.x*.68-(incoming?.13*clamp(b.y-1):0),-.71*chest.rotation.y+.12*side,-chest.rotation.z*.7)
  if(r.chibi&&!hit){const dash=p.dash>0?1:0;chest.rotation.x+=.09*run+.15*dash;head.rotation.z+=.035*breath-.055*side*run;head.rotation.x-=.045*dash}
- r.cape.rotation.set(.055+.36*run+.07*breath,.15*step*run,.08*breath+.14*side)
- r.tail.rotation.set(.07+.19*run+.04*breath,.12*breath,.09*Math.sin(time*3.6)+.18*side)
+ r.cape.rotation.set(.08+.48*run+.35*(p.dash>0?1:0)+.08*breath+.32*strike,.22*step*run-.38*follow,.08*breath+.24*side)
+ r.tail.rotation.set(.10+.34*run+.42*(p.dash>0?1:0)+.45*jump+.06*breath,.14*breath+.42*follow-.25*wind,.12*Math.sin(time*4.2)+.26*side)
  for(const {s,thigh,shin,foot,arm,fore,hand} of limbs){
   const stride=s*step*run,lift=Math.max(0,s*Math.cos(t.step))*run
   const ankle=v(s*(.263-.076*run)+stride*side*.28,.135+.195*lift+jump,s*.087+stride*forward*.33-s*.265*reach).sub(hip.position)

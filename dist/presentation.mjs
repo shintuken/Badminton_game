@@ -1,6 +1,6 @@
 // Presentation-only timing. Nothing here modifies the trajectory or score.
 export const CUT_DURATION = .68
-export const SHEET_POSES = ['ready','run','windup','contact','run2','low','recover']
+export const SHEET_POSES = ['ready','run','windup','contact','run2','low','recover','dash','serve','ultimate']
 export function cutPresentation(t){
  const clamp=(n)=>Math.max(0,Math.min(1,n))
  const smooth=x=>{x=clamp(x);return x*x*(3-2*x)}
@@ -15,14 +15,25 @@ export function poseState(p,ball,phase,time){
  const high=near&&ball.y>1.18&&ball.t>.43
  const low=near&&ball.y<1.25&&ball.t>.55
  if(hit){
-  const lowShot=['serve','drop','net','drive'].includes(p.last)||ball?.sy<1.18
+  if(p.last==='ultimate'){
+   if(age<.265)return {key:'ultimate',bounce:.10*Math.max(0,1-age*2.5),lean:0,scale:1.05}
+   return {key:'ready',bounce:0,lean:0,scale:1}
+  }
+  if(p.last==='serve'){
+   if(age<.265)return {key:'serve',bounce:.02,lean:0,scale:1}
+   return {key:'ready',bounce:0,lean:0,scale:1}
+  }
+  const lowShot=['drop','net','drive'].includes(p.last)||ball?.sy<1.18
   if(age<.09)return {key:lowShot?'low':'contact',bounce:0,lean:0,scale:1}
   if(age<.265)return {key:lowShot?'low':'recover',bounce:0,lean:0,scale:1}
   return {key:'ready',bounce:0,lean:0,scale:1}
  }
+ if(p.dash>0&&['serve','rally'].includes(phase)){
+  return {key:'dash',bounce:.075,lean:(p.dx||0)*-.12,scale:1}
+ }
  if(p.pending||high&&!p.moving)return {key:low?'low':'windup',bounce:0,lean:0,scale:1}
- if((p.moving&&movement>.05&&['serve','rally'].includes(phase))||p.dash>0){
-  const step=Math.sin(time*(p.dash>0?24:17))
+ if(p.moving&&movement>.05&&['serve','rally'].includes(phase)){
+  const step=Math.sin(time*17)
   return {key:step>=0?'run':'run2',bounce:Math.abs(step)*.065,lean:(p.dx||0)*-.07,scale:1}
  }
  return {key:'ready',bounce:.013*Math.sin(time*4),lean:0,scale:1}

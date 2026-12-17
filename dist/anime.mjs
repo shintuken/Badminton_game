@@ -3,7 +3,10 @@ import {animatePose,viewSide,SHEET_POSES} from './presentation.mjs'
 const frames=Array.from({length:5},()=>({}))
 const jobs=[],heroJobs=Array.from({length:5},()=>[])
 const root='art/anime/'
+const EXTRA_POSES=new Set(['dash','serve','ultimate'])
+export const CHIBI_2D_HEROES=new Set([4])
 for(let id=0;id<5;id++)for(const side of ['front','back'])for(const pose of SHEET_POSES){
+ if(EXTRA_POSES.has(pose)&&!CHIBI_2D_HEROES.has(id))continue
  const key=side+'-'+pose, image=new Image()
  const entry=frames[id][key]={image,ready:false,texture:null}
  const job=new Promise(resolve=>{
@@ -35,7 +38,7 @@ export function makeAnimeLayer(){
 export function applyAnime(layer,p,ball,phase,time,enabled,forceFront=false,dt=0){
  const side=viewSide(p.i,forceFront),state=animatePose(layer.track,p,ball,phase,time,dt)
  const asset=frames[p.id][side+'-'+state.key],ready=frames[p.id][side+'-ready']
- const fallback=frames[p.id][side+'-'+({run2:'run',low:'contact',recover:'ready'}[state.key]||'ready')]
+ const fallback=frames[p.id][side+'-'+({run2:'run',low:'contact',recover:'ready',dash:'run',serve:'low',ultimate:'contact'}[state.key]||'ready')]
  const entry=asset?.ready?asset:fallback?.ready?fallback:ready
  const show=!!(enabled&&entry?.ready)
  const {sprite,shadow,halo}=layer;sprite.visible=shadow.visible=show;halo.visible=show&&p.rage>=100
@@ -53,8 +56,9 @@ export function applyAnime(layer,p,ball,phase,time,enabled,forceFront=false,dt=0
  prev.visible=layer.blend<1;prev.material.opacity=.24*(1-k);sprite.material.opacity=1
  shadow.material.opacity=.32-state.bounce*.75
  if(sprite.material.map!==entry.texture){sprite.material.map=entry.texture;sprite.material.needsUpdate=true}
- const size=(p.id===3?3.52:3.22)*state.scale
- sprite.scale.set(size,size,1)
+ const size=(p.id===3?3.52:CHIBI_2D_HEROES.has(p.id)?2.95:3.22)*state.scale
+ const squash=state.key==='dash'?1.06:state.key==='contact'||state.key==='ultimate'?0.94:1
+ sprite.scale.set(size*squash,size/squash,1)
  sprite.position.y=.105+state.bounce
  sprite.material.rotation=state.lean
  if(halo.visible){

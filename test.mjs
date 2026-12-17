@@ -88,7 +88,7 @@ for(let id=0;id<5;id++)for(let i=0;i<2;i++){
  g.presentationHold=false;g.update(.016)
  assert(g.ball.t>0);assert.equal(g.p[i].stats.ult,1)
  assert.equal(viewSide(i),i?'front':'back')
- assert.equal(poseState(g.p[i],g.ball,g.phase,g.time).key,'contact')
+ assert.equal(poseState(g.p[i],g.ball,g.phase,g.time).key,'ultimate')
 }
 // The AI may launch an Ultimate from inside update(). Verify t is still exactly zero.
 {
@@ -114,6 +114,10 @@ console.log('PASS: 10 hero/side Ultimate freezes, AI freeze, single rage spend, 
  assert.equal(poseState(p,{from:0,sy:2},'rally',0).key,'recover')
  p.swing=.02
  assert.equal(poseState(p,{from:0,sy:2},'rally',0).key,'ready')
+ Object.assign(p,{swing:0,dash:.15,dx:1,dz:0,moving:true})
+ assert.equal(poseState(p,null,'rally',.1).key,'dash')
+ Object.assign(p,{dash:0,swing:.30,last:'serve'})
+ assert.equal(poseState(p,{from:0,sy:1.3},'rally',0).key,'serve')
 }
 console.log('PASS: alternating run frames, low retrieval, contact and follow-through')
 import {animatePose} from './dist/presentation.mjs'
@@ -161,8 +165,8 @@ console.log('Rig tests passed for both sides, 5 heroes and 6 strokes.')
 
 for(let id=0;id<5;id++){
  const rig=champion(id,heroes[id])
- assert.equal(!!rig.chibi,id<2)
- if(!rig.chibi)continue
+ assert(rig.chibi,'all five heroes use the Little Legend rig')
+ 
  let tris=0,meshes=0
  rig.root.traverse(o=>{if(o.isMesh){meshes++;tris+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;assert(o.geometry.attributes.position.array.every(Number.isFinite));assert(o.geometry.attributes.normal.array.every(Number.isFinite))}})
  assert(tris<200000)
@@ -170,3 +174,81 @@ for(let id=0;id<5;id++){
  for(let t=0;t<75;t++){p.x+=.045;p.dx=1;p.dash=t>40?.1:0;animate(rig,p,null,'rally',t/60,1/60);assert(rig.skeleton.boneMatrices.every(Number.isFinite))}
  console.log('Chibi pilot',heroes[id].name,meshes+' meshes',tris+' triangles, blink/stride/dash passed')
 }
+
+{
+ const g=new Match([0,1],'ai','normal')
+ g.ball={x:0,y:2,z:4,from:1}
+ g.launch(0,'ultimate','good',0)
+ assert.equal(g.p[1].blind,.82)
+ assert.equal(g.aiDelay,.53)
+ g.update(.42)
+ assert(Math.abs(g.p[1].blind-.4)<1e-8)
+ g.update(.41)
+ assert.equal(g.p[1].blind,0)
+ g.ball={x:0,y:2,z:4,from:1}
+ g.launch(0,'ultimate','good',0)
+ g.resetPoint()
+ assert.equal(g.p[1].blind,0)
+}
+for(const aim of [-1,0,1]){
+ const g=new Match([4,1],'ai','normal')
+ g.p[0].aim=[aim,0]
+ const random=Math.random
+ try{
+  Math.random=()=>.1
+  g.ball={x:0,y:2,z:4,from:1}
+  g.launch(0,'ultimate','good',0)
+ }finally{Math.random=random}
+ const b=g.ball
+ assert(b.decoy.active&&Math.abs(b.decoy.tx-b.tx)>=2.6)
+ assert(b.decoy.tx*b.tx<=0&&Math.abs(b.decoy.tx)<=4.1)
+ assert.equal(g.readX,b.decoy.tx)
+ g.update(.43*b.duration)
+ assert.equal(g.readX,b.tx)
+ assert.equal(g.readZ,b.tz)
+ assert(b.decoy.active)
+ g.update(.34*b.duration)
+ assert(!b.decoy.active)
+}
+console.log('PASS Lyra blind, Volt split and AI recovery')
+import {readFile} from 'node:fs/promises'
+import {loadGLB,loadGLBClips} from './dist/glb.mjs'
+{
+ const originalFetch=globalThis.fetch,OriginalImage=globalThis.Image
+ try{
+  globalThis.fetch=async url=>new Response(await readFile(new URL(url,import.meta.url)))
+  // Node has no image decoder. Exercise the loader's texture fallback.
+  globalThis.Image=class {set src(url){this.onerror()}}
+  for(const [skin,partner] of [[7,7],[13,13],[2,5],[1,2]]){
+   const url='./dist/models/poro/poro'+skin+'_idle.glb'
+   const [other]=await loadGLBClips('./dist/models/poro/poro'+partner+'_jump.glb')
+   const crowd=await Promise.all(Array.from({length:6},()=>loadGLB(url,{shareMaterials:true})))
+   const first=crowd[0],names=[first.clips[0].name,other.name]
+   assert(names.some(n=>/idle/i.test(n))&&names.some(n=>/jump/i.test(n)))
+   const meshes=model=>{
+    const result=[]
+    model.root.traverse(o=>{if(o.isMesh)result.push(o)})
+    return result
+   }
+   const refs=meshes(first)
+   assert(refs.length)
+   for(const copy of crowd.slice(1)){
+    const parts=meshes(copy)
+    assert.equal(parts.length,refs.length)
+    parts.forEach((part,i)=>{
+     assert.equal(part.geometry,refs[i].geometry)
+     assert.equal(part.material,refs[i].material)
+     if(part.isSkinnedMesh)assert.notEqual(part.skeleton.bones[0],refs[i].skeleton.bones[0])
+    })
+   }
+   const independent=meshes(await loadGLB(url))[0]
+   assert.equal(independent.geometry,refs[0].geometry)
+   assert.notEqual(independent.material,refs[0].material)
+  }
+ }finally{
+  globalThis.fetch=originalFetch
+  if(OriginalImage===undefined)delete globalThis.Image
+  else globalThis.Image=OriginalImage
+ }
+}
+console.log('PASS Poro shared assets and companion clips')

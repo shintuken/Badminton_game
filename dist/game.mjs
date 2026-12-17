@@ -1,7 +1,8 @@
 import {champion,animate} from './rig.mjs'
+import {loadGLB,loadGLBClips,attachRacket} from './glb.mjs'
 import {react,silence} from './stands.mjs'
 import {TARGET} from './engine.mjs'
-import {animeReady,selectedAnimeReady,makeAnimeLayer,applyAnime} from './anime.mjs';
+import {animeReady,selectedAnimeReady,makeAnimeLayer,applyAnime,CHIBI_2D_HEROES} from './anime.mjs';
 import {CUT_DURATION,cutPresentation,poseState,viewSide} from './presentation.mjs';
 import {Replay} from './replay.mjs';
 import {soundtrack} from './music.mjs';
@@ -33,15 +34,7 @@ const audience=[]
 for(const s of [-1,1]){
  for(let i=0;i<3;i++){box(scene,s*(5.65+i*1.1),.12+i*.49,0,1.3,.65+i*.8,19,stone);box(scene,s*(5.65+i*1.1),.47+i*.89,0,1.35,.12,19,navy)}
  for(let z=-8;z<=8;z+=4){let x=s*4.7;box(scene,x,.24,z,.75,.45,.75,navy);mesh(scene,cyl,gold,x,1.1,z,.14,1.45,.14);box(scene,x,1.85,z,.45,.15,.45,gold);mesh(scene,ico,rune,x,2.12,z,.22,.37,.22);ring(scene,x,1.87,z,.36,0xffcd84,.8)}
- for(let z=-7;z<=8;z++){for(let i=0;i<2;i++){
- let person=new T.Group();audience.push(person);scene.add(person)
- let x=s*(5.64+i*1.12),y=.83+i*.89
- let m=mat([0x4887b9,0xc1564a,0xd69944,0x3caa9a][(z+7+i)%4])
- mesh(person,spheregeo,m,x,y,z,.205,.32,.22)
- mesh(person,spheregeo,mat(0xe6b692),x,y+.36,z,.145,.19,.175)
- mesh(person,spheregeo,navy,x,y+.47,z,.158,.115,.185)
- }}
- for(let z of [-7,0,7]){let x=s*9;box(scene,x,2.8,z,.45,5.5,.45,stone);box(scene,x,5.5,z,.7,.2,.7,gold);let flag=box(scene,x-s*.48,4.25,z,.07,2.1,.94,mat(s===1?0x914742:0x305a8a));box(scene,x-s*.53,4.5,z,.02,.3,.3,gold)}
+ for(let z of [-7,0,7]){let x=s*9;box(scene,x,2.8,z,.45,5.5,.45,stone);box(scene,x,5.5,z,.7,.2,.7,gold);box(scene,x-s*.48,4.25,z,.07,2.1,.94,mat(s===1?0x914742:0x305a8a));box(scene,x-s*.53,4.5,z,.02,.3,.3,gold)}
 }
 for(let x=-12;x<=12;x+=3){let height=3.5+Math.sin(x)*.6;box(scene,x,height/2,-11,2.6,height,1.3,navy);box(scene,x,height,-11,2.9,.24,1.5,gold);mesh(scene,cone,stone,x,height+.8,-11,1.65,1.4,1.2);box(scene,x,1.7,-10.29,.65,1.7,.05,mat(0x998266,.3,.5,0x94602f))}
 for(let i=0;i<50;i++){let x=(Math.sin(i*74.17)*.5+.5)*72-36,z=-17-(i%8)*4;mesh(scene,cone,mat(0x303d57),x,3+(i%5),z,2+i%4,8+i%9,3)}
@@ -57,8 +50,44 @@ for(let j=0;j<18;j++){
  shard.castShadow=false
 }
 const arena=new T.Group()
-for(const obj of [...scene.children])if(obj.isMesh||obj===net||audience.includes(obj))arena.add(obj)
+for(const obj of [...scene.children])if(obj.isMesh||obj===net)arena.add(obj)
 arena.scale.set(1.45,1,1.1);scene.add(arena)
+const poroPairs=[[7,7],[13,13],[2,5],[1,2]]
+async function populateStand([skin,partner],variant){
+ const url='models/poro/poro'+skin+'_idle.glb'
+ const [jumpClip]=await loadGLBClips('models/poro/poro'+partner+'_jump.glb')
+ for(let seat=variant;seat<24;seat+=4){
+  const side=seat<12?-1:1,row=Math.floor(seat/6)%2
+  const {root,clips}=await loadGLB(url,{height:skin===1?1.19:.89,shareMaterials:true})
+  // Two file pairs have reversed labels. Embedded clip names identify the motion.
+  const motions=[clips[0],jumpClip]
+  const mixer=new T.AnimationMixer(root)
+  const idle=mixer.clipAction(motions.find(c=>/idle/i.test(c.name)))
+  const jump=mixer.clipAction(motions.find(c=>/jump/i.test(c.name)))
+  idle.time=Math.random()*idle.getClip().duration
+  idle.play()
+  root.rotation.y=-side*Math.PI/2
+  root.scale.set(1/1.45,1,1/1.1)
+  root.position.set(side*(5.65+row*1.1),.53+row*.89,(seat%6-2.5)*2.78+(row-.5)*1.2)
+  arena.add(root)
+  audience.push({mixer,idle,jump,left:0})
+ }
+}
+poroPairs.forEach((pair,i)=>populateStand(pair,i).catch(err=>console.warn('Poro',pair,err)))
+function celebrate(crowdShare){
+ for(const fan of audience){
+  if(Math.random()>=crowdShare)continue
+  fan.left=1.8+Math.random()
+  fan.jump.reset().play().crossFadeFrom(fan.idle,.14,false)
+ }
+}
+function animateAudience(dt){
+ for(const fan of audience){
+  if(fan.left>0&&(fan.left-=dt)<=0)fan.idle.play().crossFadeFrom(fan.jump,.24,false)
+  fan.mixer.update(dt)
+ }
+}
+const GLB_HEROES={2:{url:'models/zephyr.glb',height:1.68,rimColor:0x66ffd8,yaw:0,racketColor:0x6df6c3},4:{url:'models/volt.glb',height:1.68,rimColor:0xd088ff,yaw:0}}
 const modelPool=[new Map(),new Map()]
 function heroModel(id,slot=0){
  const cached=modelPool[slot].get(id)
@@ -69,7 +98,19 @@ function heroModel(id,slot=0){
  const g=new T.Group(),rig=champion(id,heroes[id]),art=makeAnimeLayer()
  const glow=ring(g,0,.155,0,.61,heroes[id].color)
  g.add(rig.root,art.halo,art.previous,art.sprite,art.shadow)
- g.userData={rig,art,glow,id};modelPool[slot].set(id,g);return g
+ g.userData={rig,art,glow,id,glb:null,glbReady:null}
+ if(GLB_HEROES[id]&&typeof fetch==='function'&&typeof URL!=='undefined'&&URL.createObjectURL){
+  const cfg=GLB_HEROES[id]
+  g.userData.glbReady=loadGLB(cfg.url,cfg).then(glb=>{
+   if(cfg.racketColor)attachRacket(glb,{color:cfg.racketColor,rimColor:cfg.rimColor})
+   if(glb.clips?.length){
+    glb.mixer=new T.AnimationMixer(glb.root)
+    glb.actions=Object.fromEntries(glb.clips.map(c=>[c.name,glb.mixer.clipAction(c).setEffectiveWeight(0)]))
+    glb.samples=Object.values(glb.bones).map(b=>[b,b.quaternion.clone()])
+   }
+   glb.root.visible=false;g.add(glb.root);g.userData.glb=glb;return glb}).catch(err=>{console.warn('GLB load failed:',err);return null})
+ }
+ modelPool[slot].set(id,g);return g
 }
 const models=[heroModel(0),heroModel(1,1)];models.forEach((m,i)=>{scene.add(m);m.position.set(0,0,i?-4:4);m.rotation.y=i?0:Math.PI});
 const serviceZone=new T.Group()
@@ -79,16 +120,67 @@ for(const d of [-1,1]){
  box(serviceZone,0,.117,d*.75,3.2,.012,.035,ink)
  box(serviceZone,d*1.6,.117,0,.035,.012,1.5,ink)
 }
-const markers=[ring(scene,0,.12,4,.50,0x72caff),ring(scene,0,.12,-4,.50,0xffb27e)],landing=ring(scene,0,.13,0,.38,0xffdc64),landing2=ring(scene,0,.13,0,.55,0xffdc64,.65);
+const markers=[ring(scene,0,.12,4,.50,0x72caff),ring(scene,0,.12,-4,.50,0xffb27e)],aims=[ring(scene,0,.16,0,.2,0xffffff,.9),ring(scene,0,.16,0,.2,0xffffff,.9)],landing=ring(scene,0,.13,0,.38,0xffdc64),landing2=ring(scene,0,.13,0,.55,0xffdc64,.65);
 const shadow=mesh(scene,spheregeo,new T.MeshBasicMaterial({color:0x101a28,transparent:true,opacity:.45}),0,.105,0,.15,.013,.15);
 const shuttle=new T.Group();scene.add(shuttle);mesh(shuttle,spheregeo,mat(0xfff9dd,.05,.35,0xd7b85b),0,0,0,.09,.09,.09);let skirt=mesh(shuttle,cone,mat(0xfff8e7),0,.16,0,.19,.27,.19);skirt.rotation.z=Math.PI;for(let i=0;i<8;i++){let a=i*Math.PI/4;beam(shuttle,V(0,.04,0),V(Math.cos(a)*.18,.28,Math.sin(a)*.18),.015,chalk)}shuttle.scale.setScalar(1.1);
-let trailPts=[],trailMeshes=[],fx=[];const fxGeo=new T.IcosahedronGeometry(1,0);for(let i=0;i<24;i++){const m=new T.Mesh(spheregeo,new T.MeshBasicMaterial({color:0xffe4a5,transparent:true,opacity:.6}));m.visible=false;scene.add(m);trailMeshes.push(m)}
+const axisX=V(1,0,0),axisY=V(0,1,0),direction=V(),previousBall=V(),effectPos=V()
+const boneEuler=new T.Euler(),boneDelta=new T.Quaternion(),thighDelta=new T.Quaternion()
+let trailCount=0
+const trailMeshes=[],fx=[],particlePool=[]
+const fxGeo=new T.IcosahedronGeometry(1,0);for(let i=0;i<24;i++){const m=new T.Mesh(spheregeo,new T.MeshBasicMaterial({color:0xffe4a5,transparent:true,opacity:.6}));m.visible=false;scene.add(m);trailMeshes.push(m)}
 const ghost=shuttle.clone();scene.add(ghost);ghost.visible=false;
-function particles(pos,color,n=18,force=2.4){if(!settings.effects)return;for(let i=0;i<n;i++){let m=new T.Mesh(fxGeo,new T.MeshBasicMaterial({color,transparent:true,opacity:1}));m.position.copy(pos);m.scale.setScalar(.035+Math.random()*.065);scene.add(m);fx.push({m,v:V((Math.random()-.5)*force,Math.random()*force,(Math.random()-.5)*force),life:.35+Math.random()*.5,max:.8})}}
+const decoyLanding=ring(scene,0,.13,0,.38,0xffdc64,.53)
+decoyLanding.visible=false
+ghost.traverse(o=>{
+ if(!o.isMesh)return
+ o.material=o.material.clone()
+ Object.assign(o.material,{transparent:true,opacity:.75,depthWrite:false})
+})
+const flashOverlay=document.createElement('div')
+flashOverlay.id='flashOverlay'
+flashOverlay.hidden=true
+$('world').append(flashOverlay)
+function renderFlash(){
+ const side=match.p[0].blind>0?0:1
+ const left=match.p[side].blind
+ flashOverlay.hidden=!left||!!cut||match.phase!=='rally'
+ if(flashOverlay.hidden)return
+ const fade=clamp(left/.4,0,1)
+ flashOverlay.className=(settings.softFlash?'soft ':'')+(side?'far':mode==='duo'?'near':'full')
+ flashOverlay.style.opacity=fade*fade*(3-2*fade)
+}
+function renderDecoy(b){
+ const d=b?.decoy
+ const visible=!!d?.active&&b.t<.76&&!cut
+ if(ghost.visible&&!visible)particles(ghost.position,0xc18aff,22)
+ ghost.visible=decoyLanding.visible=visible
+ if(!visible)return
+ const u=b.t+.18*b.t*(1-b.t)
+ const x=d.tx-b.sx,z=d.tz-b.sz
+ ghost.position.set(b.sx+x*u+d.curve*Math.sin(Math.PI*u),b.sy*(1-u)+4*d.arc*u*(1-u),b.sz+z*u)
+ ghost.quaternion.setFromUnitVectors(axisY,direction.set(-x-d.curve*Math.PI*Math.cos(Math.PI*u),b.sy-4*d.arc*(1-2*u),-z).normalize())
+ ghost.scale.setScalar(1.1+.035*Math.sin(b.t*56))
+ decoyLanding.position.set(d.tx,.13,d.tz)
+}
+function particles(pos,color,n=18,force=2.4){
+ if(!settings.effects)return
+ for(let i=0;i<n;i++){
+  const f=particlePool.pop()??{m:new T.Mesh(fxGeo,new T.MeshBasicMaterial({transparent:true})),v:V(),max:.8}
+  const m=f.m
+  m.material.color.set(color)
+  m.material.opacity=1
+  m.position.copy(pos)
+  m.scale.setScalar(.035+Math.random()*.065)
+  f.v.set((Math.random()-.5)*force,Math.random()*force,(Math.random()-.5)*force)
+  f.life=.35+Math.random()*.5
+  scene.add(m)
+  fx.push(f)
+ }
+}
 function shock(pos,col,r=.4){if(!settings.effects)return;let m=ring(scene,pos.x,.15,pos.z,r,col,.9);fx.push({m,life:.65,max:.65,ring:true})}
 let shake=0,zoom=0,noticeUntil=0,notices='',lastBall,mode='duo',ids=[0,1],selected=0,match=null,screen='lobby',keys=new Set(),holds={},portraits=[],audio,pausedFromModal=false;
-let settings={volume:.45,effects:true,quality:'high',bindings:[['KeyW','KeyA','KeyS','KeyD','KeyF','KeyG','KeyC','KeyV','KeyQ','KeyE','KeyR'],['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyJ','KeyK','KeyL','KeyM','KeyU','KeyI','KeyO']]};try{let stored=JSON.parse(localStorage.getItem('shuttlePrefs'));if(stored)settings={...settings,...stored}}catch{}
-if(!settings.rig29){settings.characterArt='mesh';settings.rig29=true;savePrefs()};if(!settings.rig30){settings.characterArt='mesh';settings.rig30=true;savePrefs()};let reviewFront=false;settings.music??=.32
+let settings={softFlash:false,volume:.45,effects:true,quality:'high',bindings:[['KeyW','KeyA','KeyS','KeyD','KeyF','KeyG','KeyC','KeyV','KeyQ','KeyE','KeyR'],['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyJ','KeyK','KeyL','KeyM','KeyU','KeyI','KeyO']]};try{let stored=JSON.parse(localStorage.getItem('shuttlePrefs'));if(stored)settings={...settings,...stored}}catch{}
+if(!settings.rig29){settings.characterArt='mesh';settings.rig29=true;savePrefs()};if(!settings.rig30){settings.characterArt='mesh';settings.rig30=true;savePrefs()};if(!settings.rig31){settings.characterArt='chibi';settings.rig31=true;savePrefs()};if(!settings.rig32){settings.characterArt='mesh';settings.rig32=true;savePrefs()};let reviewFront=false;settings.music??=.32
 settings.bindings=settings.bindings.map(k=>k.length===11?[...k.slice(0,6),k[9]]:k)
 if(!settings.layout22){
  const defaults=[['KeyF','KeyG','KeyE'],['KeyJ','KeyK','KeyI']]
@@ -114,7 +206,27 @@ function initAudio(){try{audio||=new AudioContext();audio.resume()}catch{}}
 function notice(t,d=1){notices=t;noticeUntil=performance.now()+d*1000}
 const shotNames={clear:'PHÔNG CẦU',drop:'BỎ NHỎ',net:'GÀI LƯỚI',smash:'SMASH',drive:'TẠT CẦU',serve:'GIAO CẦU',ultimate:'ULTIMATE'};
 let freeze=0,lesson=-1,lessonHits=0
+const slashGeo=[
+ new T.RingGeometry(.68,1.05,28,1,0,Math.PI*.72),
+ new T.RingGeometry(.82,1.55,28,1,0,Math.PI*1.15),
+ new T.RingGeometry(1,1.4,28,1,0,Math.PI*1.15)
+]
+function slashRibbon(p,col,strong,perfect){
+ if(!settings.effects)return
+
+ const dir=p.i?1:-1,y=strong?1.55:1.15
+ for(let layer=0;layer<(strong?2:1);layer++){
+  const g=slashGeo[strong?1+layer:0]
+  const mat=new T.MeshBasicMaterial({color:layer?(perfect?0xfff6b8:0xffffff):col,transparent:true,opacity:layer?.92:.78,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
+  const m=new T.Mesh(g,mat)
+  m.position.set(p.x,y,p.z+dir*.28)
+  m.rotation.set(strong?-.55*dir:-.95*dir,dir>0?0:Math.PI,strong?-.9:-.6)
+  scene.add(m)
+  fx.push({m,life:strong?.26:.17,max:strong?.26:.17,slash:true,spin:(strong?8.5:6.2)*dir})
+ }
+}
 function strike(p,strong,perfect){
+ slashRibbon(p,p.h.color,strong,perfect)
  const pos=V(match.ball.sx,match.ball.sy,match.ball.sz)
  particles(pos,strong?0xffcc6a:p.h.color,strong?32:9,strong?6:2.2)
  if(strong){
@@ -126,7 +238,7 @@ function strike(p,strong,perfect){
  }
  }
 }
-let tape=new Replay(),cut=null,cheer=0,auto=false,finalWinner=null,returnModal=false
+let tape=new Replay(),cut=null,auto=false,finalWinner=null,returnModal=false
 settings.voice=false;settings.stands??=.9;settings.crowd??=true;settings.cinema??=true;settings.replays??=true
 function callout(vi,en){
  if(!settings.voice||!settings.volume||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return
@@ -137,7 +249,6 @@ function callout(vi,en){
  speechSynthesis.cancel();speechSynthesis.speak(msg)
 }
 function roar(level){
- cheer=[.75,1.25,1.7][level]
  react(level,settings)
 }
 function setCinema(p,i,t=0){
@@ -166,11 +277,13 @@ function broadcast(type,i,d,p){
   cut={i,t:0};match.presentationHold=true;setCinema(p,i);callout(p.h.ult,'Ultimate!')
  }
  if(type==='point'){
+  if(mode==='training'||p.score<TARGET-1)celebrate(.5)
   tape.finish(match);roar(p.score===TARGET-1?2:1)
   auto=settings.replays&&(p.score===TARGET-1||match.rally>=8||match.ball.ultimate||(match.ball.type==='smash'&&match.rally>=4))
   if(p.score===TARGET-2)callout(p.sets?'Điểm quyết định trận đấu':'Điểm quyết định ván đấu',p.sets?'Match point!':'Set point!')
   else if(match.ball.ultimate&&p.score<TARGET-1)callout('Tuyệt kỹ ghi điểm!','Ultimate finish!')
  }
+ if(type==='set'||type==='over')celebrate(.8)
  if(type==='set')callout('Thắng ván đấu!','Set won!')
  if(type==='over'){finalWinner=i;callout('Chiến thắng!','Victory!')}
 }
@@ -179,19 +292,19 @@ function beginReplay(){
  if(!tape.start())return
  returnModal=!$('modal').hidden
  if(returnModal)$('modal').hidden=true
- $('playback').hidden=false;keys.clear();trailPts=[];lastBall=null
+ $('playback').hidden=false;keys.clear();trailCount=0;lastBall=null
  for(const f of fx)f.m.visible=false
 }
 function endReplay(){
- tape.playing=false;$('playback').hidden=true;trailPts=[];lastBall=null
+ tape.playing=false;$('playback').hidden=true;trailCount=0;lastBall=null
  for(const f of fx)f.m.visible=true
  if(returnModal)$('modal').hidden=false
  returnModal=false
  if(match){models.forEach((_,i)=>updateHero(i,0,match.time));renderBall();updateHUD()}
 }
-function resetShow(){silence();
+function resetShow(){silence();flashOverlay.hidden=true;ghost.visible=decoyLanding.visible=false;
  if(match)match.presentationHold=false;
- tape=new Replay();cut=null;cheer=0;auto=false;finalWinner=null;returnModal=false
+ tape=new Replay();cut=null;auto=false;finalWinner=null;returnModal=false
  $('playback').hidden=$('cinema').hidden=true
  window.speechSynthesis?.cancel()
 }
@@ -208,8 +321,7 @@ function playback(dt){
 }
 function showFrame(dt,now){
  if(!match)return
- if(!match.paused)cheer=Math.max(0,cheer-dt*.85)
- audience.forEach((person,j)=>{person.position.y=cheer*Math.max(0,Math.sin(now*.013+j*1.8))*.24})
+ if(!match.paused)animateAudience(dt)
  if(tape.playing){playback(dt);return true}
  if(match.paused)return true
  if(cut){
@@ -226,7 +338,7 @@ function showFrame(dt,now){
 }
 
 function event(type,i,data){const p=match.p[i],pos=V(p.x,1.5,p.z),co=p.h.color;broadcast(type,i,data,p);
-if(type==='hit'){trailPts=[];if(cut){models.forEach((_,j)=>updateHero(j,0,match.time));renderBall();updateHUD()}strike(p,['smash','ultimate'].includes(data.type),data.q==='perfect')
+if(type==='hit'){trailCount=0;if(cut){models.forEach((_,j)=>updateHero(j,0,match.time));renderBall();updateHUD()}strike(p,['smash','ultimate'].includes(data.type),data.q==='perfect')
 if(!i&&lesson>0){
  if(lesson===1&&++lessonHits>=3)lesson=2
  else if(lesson===2&&data.type==='smash'){lesson=3;p.rage=100}
@@ -241,26 +353,205 @@ if(type==='hit'&&data.q==='perfect')sound(980,.15,'sine',1420)
 if(type==='lowrage')notice('CHƯA ĐỦ 100 NỘ',.7);
 if(type==='point'){shock(V(match.ball.tx,0,match.ball.tz),co);sound(660,.18,'sine',880);notice(mode==='training'?'Lượt tiếp theo':p.h.name+' +1',1.2)}
 if(type==='set'){notice(p.h.name+' THẮNG SET '+match.set,5);sound(440,.4,'triangle',880)}
-if(type==='serve'){trailPts=[];notice('',0)}
+if(type==='serve'){trailCount=0;notice('',0)}
 
 }
+function animateGLB(glb,dt,name,speed){
+ const action=glb.actions[name]||glb.actions.idle||Object.values(glb.actions)[0]
+ if(action!==glb.current){
+  if(!action.isRunning())action.reset().play()
+  glb.current=action
+ }
+ const blend=glb.started&&dt?1-Math.exp(-dt*16):1
+ glb.started=true
+ for(const a of Object.values(glb.actions)){
+  if(a!==action&&!a.weight)continue
+  const weight=a.weight+((a===action?1:0)-a.weight)*blend
+  a.setEffectiveWeight(weight)
+  if(a!==action&&weight<.001)a.stop().setEffectiveWeight(0)
+ }
+ if(action===glb.actions.run)action.timeScale=.65+speed*.95
+ // Three skips unchanged samples. Restore them before applying this frame's offsets.
+ for(const [bone,q] of glb.samples)bone.quaternion.copy(q)
+ glb.mixer.update(dt)
+ for(const [bone,q] of glb.samples)q.copy(bone.quaternion)
+ for(const {bone,delta} of glb.grip||[])bone.quaternion.multiply(delta)
+}
+
 function updateHero(i,dt,time){
  const m=models[i],p=match?.p[i];if(!p)return
  const {rig,art,glow}=m.userData
  m.position.set(p.x,0,p.z)
  m.rotation.y=(i?0:Math.PI)+(p.aim[0]||0)*-.14
- rig.root.visible=!applyAnime(art,p,match.ball,match.phase,time,settings.characterArt==='anime',reviewFront,dt)
+ const useSprite=settings.characterArt==='anime'||(settings.characterArt==='chibi'&&CHIBI_2D_HEROES.has(p.id))
+ const spriteShown=applyAnime(art,p,match.ball,match.phase,time,useSprite,reviewFront,dt)
+ const glb=m.userData.glb
+ const useGlb=!spriteShown&&!!glb
+ rig.root.visible=!spriteShown&&!useGlb
+ if(glb){
+  glb.root.visible=useGlb
+  if(useGlb){
+   const t=rig.track
+   const delta=Math.hypot(p.x-(t.x??p.x),p.z-(t.z??p.z))
+   t.x=p.x;t.z=p.z
+   const smooth=dt?1-Math.exp(-dt*18):1
+   const moving=delta<1&&dt>0&&['serve','rally'].includes(match.phase)
+   t.speed=(t.speed||0)+((moving?Math.min(1,delta/dt/4.2):0)-(t.speed||0))*smooth
+   if(moving)t.step=(t.step||0)+delta*(p.dash>0?2.0:2.35)
+   const b=match.ball
+   const incoming=match.phase==='rally'&&b&&b.from!==p.i
+   const distToDrop=incoming?Math.hypot(b.tx-p.x,b.tz-p.z):99
+   const readyWind=incoming&&Math.hypot(b.x-p.x,b.z-p.z)<3.4&&b.y>1.2
+   t.wind=(t.wind||0)+(((readyWind||p.pending)?1:0)-(t.wind||0))*smooth
+   const run=t.speed||0,idle=1-Math.min(1,run*1.4),step=Math.sin(t.step||0)
+   const breath=Math.sin(time*2.2+p.id)
+   const hit=p.swing>0&&!p.pending&&p.last&&b?.from===p.i
+   const low=hit&&(['serve','net','drop','drive'].includes(p.last)||b?.sy<1.22)
+   const age=hit?.34-p.swing:1,e=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
+   const strike=hit?1-e(age/.174):0,follow=hit?e(age/.14)*(1-e((age-.145)/.195)):0
+   const strong=hit&&['smash','ultimate'].includes(p.last)
+   // Track Forehand vs Backhand per shot based on shuttle side relative to player facing net
+   if(hit&&age<.06){
+    const relX=((b?.sx??p.x)-p.x)*(p.i?-1:1)
+    t.bh=relX<-.14?1:0
+   }else if(!hit){
+    if(incoming){const relX=(b.tx-p.x)*(p.i?-1:1);t.bh=relX<-.22?1:0}
+    else t.bh=0
+   }
+   const bh=t.bh||0
+   // Contextual Dash: Sprint Burst for repositioning vs Lunge/Dive Save only when chasing a low/late incoming shuttle
+   const dash=p.dash>0?1:0
+   const urgentSave=dash&&incoming&&(b.t>.52||b.y<1.38)&&distToDrop>match.reach(p)*.72
+   const dive=urgentSave?1:0
+   const sprintDash=dash&&!urgentSave?1:0
+   // Win / Lose point emotes during point break / setbreak / match over
+   const pointBreak=['point','setbreak','over'].includes(match.phase)&&mode!=='training'
+   const wonPoint=pointBreak&&p.i===match.server?1:0
+   const lostPoint=pointBreak&&p.i!==match.server?1:0
+   // Split Idle into two authentic badminton stances:
+   // 1) Serve Idle (server before serve): calm breathing, left foot slightly forward, left arm extended holding shuttle, right arm low
+   // 2) Defensive Ready Stance (receiver / mid-rally idle): wide planted feet, steady low knees, torso pitched forward, racket held up in front
+   const isServeIdle=match.phase==='serve'&&p.i===match.server&&!hit&&!pointBreak?idle:0
+   const isReadyIdle=(!isServeIdle&&!hit&&!pointBreak)?idle:0
+
+   // Smooth directional yaw: turn body toward movement direction while running, slight diagonal on serve idle, face net on ready/hit
+   const baseYaw=i?0:Math.PI
+   let targetYaw=baseYaw+(p.aim[0]||0)*-.12+(isServeIdle*.24)
+   const running=run>.16&&!hit&&!dive&&!pointBreak
+   if(glb.mixer){
+    if(!lostPoint)t.lossClip=null
+    else t.lossClip??=['cry','defeat_03','complain_01'][Math.floor(Math.random()*3)]
+    animateGLB(glb,dt,t.lossClip||(running?'run':isServeIdle?'wait':'idle'),run)
+    const stance=lostPoint||running?0:isServeIdle?.78:.84
+    t.stance=(t.stance??stance)+(stance-(t.stance??stance))*smooth
+   }
+   if(moving&&running&&!readyWind){
+    const moveYaw=Math.atan2(p.dx||0,p.dz||0)
+    let diff=((moveYaw-baseYaw+Math.PI*3)%(Math.PI*2))-Math.PI
+    targetYaw=baseYaw+diff*.72
+   }
+   if(t.yaw==null)t.yaw=baseYaw
+   let yawDiff=((targetYaw-t.yaw+Math.PI*3)%(Math.PI*2))-Math.PI
+   t.yaw+=yawDiff*(dt?1-Math.exp(-dt*16):1)
+   m.rotation.y=t.yaw
+
+   const winHop=wonPoint?Math.abs(Math.sin(time*8.5))*.24:0
+   const jump=(low?0:strike)*(strong?.50:.24)+Math.abs(step)*(glb.mixer?0:.072)*run*(1-dive)+.025*sprintDash+winHop
+   const side=(p.i?1:-1)*(p.dx||0)
+   // Subtle breathing scale on idle (calm up/down chest rhythm, no bouncy hopping)
+   const sx=1+.08*sprintDash+.16*dive+.08*follow-.06*strike+(breath*.012*idle*(1-pointBreak))
+   const sy=1-.08*sprintDash-.18*dive-.08*follow+.10*strike-(breath*.014*idle*(1-pointBreak))
+   const crouchDrop=.045*isReadyIdle-.057*isServeIdle
+   const courtY=.074
+   glb.root.position.set(0,courtY+Math.max(0,jump)-crouchDrop-.025*(low?strike:0),.10*sprintDash+.22*dive+.08*(low?strike:0))
+   const pitch=.09*run*(1-dive)+.12*sprintDash+.37*dive+.10*(low?strike:0)-.22*(strong?strike:0)+(glb.mixer?0:.18)*lostPoint
+   const twist=bh?(.42*(t.wind||0)-(strong?1.05:.65)*follow):(-.52*(t.wind||0)+(strong?1.15:.68)*follow)
+   const roll=-.05*side*run*(1-dive)-.12*(low?0:strike)*(bh?-1:1)+.05*Math.sin(time*5+p.id)*wonPoint
+   glb.root.rotation.set(pitch,twist+.10*step*run*(1-dive),roll)
+   glb.root.scale.set(sx,sy,sx)
+
+   if(glb.bones){
+    const poseBone=(name,rx=0,ry=0,rz=0,undoThigh=0)=>{
+     const bBone=glb.bones[name],r=glb.rest[name];if(!bBone||!r)return
+     const delta=boneDelta.setFromEuler(boneEuler.set(rx,ry,rz,'XYZ'))
+     if(undoThigh)delta.multiply(thighDelta.setFromAxisAngle(axisX,-undoThigh))
+     const lower=/Hips|Leg|Foot/.test(name)
+     const weight=glb.mixer?Math.max(t.stance,dive,wonPoint,lower?0:Math.max(hit?1:0,t.wind||0)*(1-lostPoint)):1
+     if(!weight)return
+     const target=thighDelta.copy(r.q).multiply(r.invBindQ).multiply(delta).multiply(r.bindQ).normalize()
+     bBone.quaternion.slerp(target,weight)
+    }
+    const stride=step*run*(1-dive),lift=Math.cos(t.step||0)*run*(1-dive)
+    const ready=isReadyIdle,serve=isServeIdle,reach=low?strike:0
+    const lean=.30*ready+.09*serve+.018*breath*(ready+serve)
+    poseBone('mixamorig:Hips',0,.10*stride)
+    poseBone('mixamorig:Spine',.55*lean+.12*run+.12*sprintDash+.56*dive+.34*reach-.12*(strong?strike:0)+.24*lostPoint-.12*wonPoint,twist*.32-.10*stride)
+    poseBone('mixamorig:Spine1',.45*lean)
+    poseBone('mixamorig:Head',-lean-.19*run-.37*dive+.23*lostPoint-.10*wonPoint,-yawDiff*.45-.24*serve+.18*Math.sin(time*4.5)*lostPoint,.08*Math.sin(time*8.5)*wonPoint)
+
+    // Volt already has bent, staggered legs in bind pose. Undo the idle
+    // thigh and knee rotations at each ankle to preserve the sole angle.
+    for(const sign of [1,-1]){
+     const left=sign===1,prefix=left?'mixamorig:Left':'mixamorig:Right'
+     const thigh=(left?-.16:-.10)*ready+(left?.02:.61)*serve
+     const knee=(left?.31:.11)*ready-(left?.54:.80)*serve
+     const spread=sign*((left?.08:.01)*ready-.19*serve)
+     poseBone(prefix+'UpLeg',thigh-sign*.58*stride+(left?.10:-.22)*sprintDash+(left?.65:-.84)*dive+sign*.30*reach,0,spread)
+     poseBone(prefix+'Leg',knee+.58*Math.max(0,sign*lift)+(left?.48:-.12)*dive)
+     poseBone(prefix+'Foot',-knee-(left?1.50:-.59)*dive,0,-spread,thigh)
+    }
+
+    // +Z faces the net. The left elbow starts bent, the racket arm points out to -X.
+    const wind=t.wind||0
+    poseBone('mixamorig:LeftArm',.54*stride+.32*sprintDash+.28*dive-.35*wind-1.72*wonPoint+.28*lostPoint-.93*serve-.75*ready,
+     -.52*serve-.20*ready,-.36-.24*serve+.22*ready+.52*wonPoint-.23*lostPoint)
+    poseBone('mixamorig:LeftForeArm',.62*serve-.16*ready+.22*run+.55*lostPoint,.38*serve)
+    const high=low?0:strike
+    const swing=-.52*stride-(bh?1.18:1.48)*wind-(strong?2.22:1.82)*high-.94*reach-.70*follow
+    const armX=wonPoint?-2.35:lostPoint?.16:dive?-2.16:swing-.42*serve-1.08*ready-.27*sprintDash
+    const armY=.44+.46*serve+.42*ready+(bh?.90:-.38)*wind+(bh?.56:-.26)*high+(bh?-.68:.92)*follow+.42*dive
+    poseBone('mixamorig:RightArm',armX,armY,.55-.30*ready-.20*serve-.36*wonPoint+.14*lostPoint-.22*dive)
+    poseBone('mixamorig:RightForeArm',-.36*run-.43*wind-.27*serve-.88*ready-.18*wonPoint,.18*serve+.16*ready)
+   }
+   const pulse=p.rage>=100?.26+.14*Math.sin(time*7):0
+   for(const mat of glb.materials){mat.emissive.setHex(p.h.color);mat.emissiveIntensity=pulse}
+  }
+ }
  art.shadow.visible=true
  glow.visible=p.rage>=100
  rig.root.userData.rageTint=glow.visible?hex(p.h.color):null
  glow.scale.setScalar(1+.08*Math.sin(time*6))
  if(rig.root.visible)animate(rig,p,match.ball,match.phase,time,dt)
- markers[i].position.set(p.x,.14,p.z);markers[i].material.color.setHex(p.h.color);markers[i].scale.setScalar(p.ult>0?1.5:1);if(p.dash>0&&Math.random()<.5)particles(posOf(p),p.h.color,2,1);if(p.slow>0&&Math.random()<.06)particles(V(p.x,.2,p.z),0xa5eaff,3,1)}
-function posOf(p){return V(p.x,.4,p.z)}
-function renderBall(){elementFlight(match?.ball);if(!match){shuttle.visible=landing.visible=landing2.visible=shadow.visible=false;return}
-const b=match.ball,p=match.p[match.server],is=match.phase==='rally',v=is?V(b.x,b.y,b.z):V(p.x+.28,1.2,p.z+(p.i?.28:-.28));shuttle.visible=match.phase==='rally'||match.phase==='serve';shadow.visible=shuttle.visible;shuttle.position.copy(v);if(lastBall&&lastBall.distanceTo(v)>.01)shuttle.quaternion.setFromUnitVectors(V(0,1,0),lastBall.clone().sub(v).normalize());lastBall=v.clone();shadow.position.set(v.x,.115,v.z);landing.visible=landing2.visible=is;ghost.visible=!!(is&&b.ultimate&&match.p[b.from].id===4);if(ghost.visible){ghost.position.copy(v);ghost.position.x+=Math.sin(b.t*Math.PI)*1.5;ghost.quaternion.copy(shuttle.quaternion)}
-if(is){let quality=match.quality(match.p[1-b.from]);for(let r of [landing,landing2])r.material.color.setHex(quality==='miss'?0xffdc64:quality==='perfect'?0x40ff93:0x73efff);landing.position.set(b.tx,.13,b.tz);landing2.position.copy(landing.position);landing2.scale.setScalar(1+.18*Math.sin(performance.now()/90));if(settings.effects&&!cut){trailPts.unshift(v.clone());trailPts.length=Math.min(trailPts.length,b.ultimate?24:b.type==='smash'?18:10)}else trailPts=[]}else trailPts=[];
-trailMeshes.forEach((m,i)=>{m.visible=!!trailPts[i];if(m.visible){m.position.copy(trailPts[i]);m.material.color.setHex(b?.ultimate?match.p[b.from].h.color:0xffe8aa);m.material.opacity=.65*(1-i/24);m.scale.setScalar((b?.ultimate?.19:b?.type==='smash'?.145:.075)*(1-i/25))}})}
+ markers[i].position.set(p.x,.14,p.z);markers[i].material.color.setHex(p.h.color);markers[i].scale.setScalar(p.ult>0?1.5:1);if(p.dash>0&&Math.random()<.5)particles(effectPos.set(p.x,.4,p.z),p.h.color,2,1);if(p.slow>0&&Math.random()<.06)particles(effectPos.set(p.x,.2,p.z),0xa5eaff,3,1)}
+
+function renderBall(){elementFlight(match?.ball);for(const a of aims)a.visible=false;if(!match){shuttle.visible=landing.visible=landing2.visible=shadow.visible=false;return}
+const b=match.ball,p=match.p[match.server],is=match.phase==='rally',v=shuttle.position
+if(is)v.set(b.x,b.y,b.z)
+else v.set(p.x+.28,1.2,p.z+(p.i?.28:-.28))
+const server=models[match.server],glb=server?.userData.glb
+const hand=match.phase==='serve'&&server?.visible&&glb?.root.visible&&glb.bones?.['mixamorig:LeftHand']
+if(hand){
+ hand.getWorldPosition(v)
+ v.add(direction.set(0,-.045,.09).applyQuaternion(server.quaternion))
+ shuttle.quaternion.identity()
+}
+shuttle.visible=match.phase==='rally'||match.phase==='serve';shadow.visible=shuttle.visible;if(!hand&&lastBall&&lastBall.distanceTo(v)>.01)shuttle.quaternion.setFromUnitVectors(axisY,direction.subVectors(lastBall,v).normalize());lastBall=previousBall.copy(v);shadow.position.set(v.x,.115,v.z);landing.visible=landing2.visible=is&&!(match.p[1-b.from].blind>.38)
+renderFlash()
+renderDecoy(is?b:null)
+if(is&&settings.effects&&typeof match.preview==='function')for(let i=0;i<2;i++){if(b.from===i||(mode!=='duo'&&i===1))continue;const a=match.preview(i,5);if(!a)continue;aims[i].visible=true;aims[i].position.set(a.x,.16,a.z);aims[i].scale.setScalar(1.9+.2*Math.sin(performance.now()/130));aims[i].material.color.setHex(match.p[i].h.color)}
+if(is){let quality=match.quality(match.p[1-b.from]);landing.material.color.setHex(quality==='miss'?0xffdc64:quality==='perfect'?0x40ff93:0x73efff);landing2.material.color.copy(landing.material.color);landing.position.set(b.tx,.13,b.tz);landing2.position.copy(landing.position);landing2.scale.setScalar(1+.18*Math.sin(performance.now()/90));}
+trailCount=is&&settings.effects&&!cut?Math.min(trailCount+1,b.ultimate?24:b.type==='smash'?18:10):0
+// Shift backwards so each mesh can store its own sample.
+for(let i=trailMeshes.length-1;i>=0;i--){
+ const m=trailMeshes[i]
+ m.visible=i<trailCount
+ if(!m.visible)continue
+ m.position.copy(i?trailMeshes[i-1].position:v)
+ m.material.color.setHex(b.ultimate?match.p[b.from].h.color:0xffe8aa)
+ m.material.opacity=.65*(1-i/24)
+ m.scale.setScalar((b.ultimate?.19:b.type==='smash'?.145:.075)*(1-i/25))
+}
+}
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1.35?52:42;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 // Render original 3D portrait previews from the actual rig.
@@ -282,7 +573,7 @@ function profile(i){
 function selectUI(){
  const who=i=>i===1&&mode!=='duo'?'CPU':'P'+(i+1)
  $('turn').textContent='Chọn tướng cho '+who(selected)
- $('heroList').innerHTML=heroes.map((h,i)=>`<button aria-pressed="${ids[selected]===i}" class="hero-card" style="${cssHero(h)}" data-id="${i}"><img src="${portraits[i]}" alt=""><div class="picks">${ids.map((a,j)=>a===i?'<b class="side'+j+'">'+who(j)+'</b>':'').join('')}</div><div class="info"><strong>${h.name}</strong><span>${h.role}${i<2?" · Chibi":""}</span></div></button>`).join('')
+ $('heroList').innerHTML=heroes.map((h,i)=>`<button aria-pressed="${ids[selected]===i}" class="hero-card" style="${cssHero(h)}" data-id="${i}"><img src="${portraits[i]}" alt=""><div class="picks">${ids.map((a,j)=>a===i?'<b class="side'+j+'">'+who(j)+'</b>':'').join('')}</div><div class="info"><strong>${h.name}</strong><span>${h.role}${" · Little Legend"}</span></div></button>`).join('')
  $('heroList').querySelectorAll('button').forEach(b=>b.onclick=()=>{ids[selected]=+b.dataset.id;selectUI();sound(550,.08,'sine',740)})
  for(let i=0;i<2;i++){
   let h=heroes[ids[i]],panel=$('select'+i)
@@ -376,7 +667,17 @@ function elementFlight(b){
  m.position.lerpVectors(prev,q,.5);m.scale.y=q.distanceTo(prev);m.quaternion.setFromUnitVectors(axis,q.clone().sub(prev).normalize());prev=q})
 }
 $('modes').onclick=e=>{let b=e.target.closest('button');if(b){mode=b.dataset.mode;selectUI()}};
-let starting=false;async function start(tutor=false){if(starting)return;starting=true;initAudio();if(settings.characterArt==='anime'&&screen==='lobby'){const btn=$('start'),label=btn.textContent;btn.disabled=true;btn.textContent='ĐANG TẢI TƯỚNG…';await Promise.race([selectedAnimeReady(ids),new Promise(r=>setTimeout(r,3200))]);btn.disabled=false;btn.textContent=label}starting=false;loadVenue();resetShow();$('tutorial').hidden=true;lesson=tutor===true?0:-1;lessonHits=0;freeze=0;$('coach').hidden=lesson<0;initAudio();closeModal();screen='game';$('artReviewBtn').hidden=true;match=new Match(ids,mode,$('difficulty').value,event);match.lesson=lesson>=0;if(mode==='training'){match.server=1;match.p[0].rage=100}for(let i=0;i<2;i++){scene.remove(models[i]);models[i]=heroModel(ids[i],i);scene.add(models[i])}keys.clear();holds={};$('lobby').hidden=true;$('hud').hidden=false;$('pause').hidden=false;$('home').hidden=false;notice('VÀO TRẬN',.9);sound(440,.3,'triangle',880);updateHUD()}
+let starting=false;async function start(tutor=false){if(starting)return;starting=true;initAudio()
+ const picks=[...ids],next=picks.map((id,i)=>heroModel(id,i))
+ const pending=next.map(m=>m.userData.glbReady).filter(Boolean)
+ if(settings.characterArt==='anime'||(settings.characterArt==='chibi'&&picks.some(id=>CHIBI_2D_HEROES.has(id))))pending.push(selectedAnimeReady(picks))
+ if(pending.length){
+  const btn=$('start'),label=btn.textContent
+  btn.disabled=true;btn.textContent='?ANG T?I T??NG?'
+  await Promise.race([Promise.allSettled(pending),new Promise(r=>setTimeout(r,5000))])
+  btn.disabled=false;btn.textContent=label
+ }
+ starting=false;loadVenue();resetShow();$('tutorial').hidden=true;lesson=tutor===true?0:-1;lessonHits=0;freeze=0;$('coach').hidden=lesson<0;initAudio();closeModal();screen='game';$('artReviewBtn').hidden=true;match=new Match(picks,mode,$('difficulty').value,event);match.lesson=lesson>=0;if(mode==='training'){match.server=1;match.p[0].rage=100}for(let i=0;i<2;i++){scene.remove(models[i]);models[i]=next[i];scene.add(models[i])}keys.clear();holds={};$('lobby').hidden=true;$('hud').hidden=false;$('pause').hidden=false;$('home').hidden=false;notice('VÀO TRẬN',.9);sound(440,.3,'triangle',880);updateHUD()}
 $('start').onclick=()=>start()
 $('tutorial').onclick=()=>{mode='training';start(true)}
 function guide(dt){
@@ -445,7 +746,7 @@ $('close').onclick=closeModal;
 function pause(){if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=start}
 $('pause').onclick=pause;
 $('help').onclick=()=>modal('<h2>Ba nút để vào trận</h2><p>Di chuyển tới vòng vàng. Khi vòng chuyển xanh, nhấn Đánh hoặc Tấn công. Bạn có thể bấm sớm tối đa 0,3 giây.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Đánh</b> để giao cầu, phông cầu từ cuối sân hoặc gài cầu sát lưới. Giữ trái hoặc phải để điều hướng.</p><p><b>Tấn công</b> để đập cầu cao. Với cầu thấp, tướng bỏ nhỏ ở nửa sân trước hoặc tạt nhanh từ phía sau. Thiếu thể lực sẽ chuyển sang tạt.</p><p><b>Kỹ năng</b> dùng chiêu chủ động. Khi đủ 100 nộ, bấm một lần để chuẩn bị tuyệt kỹ, sau đó đánh trả bằng một trong hai nút. Bấm lần nữa để hủy.</p><p>Khi cầu đang bay, nhấn Shift để lướt theo hướng di chuyển. P1 dùng Shift trái, P2 dùng Shift phải. Có 3 lượt, hồi lần lượt mỗi 2,5 giây. Người giao cầu chỉ được di chuyển trong khung vàng. Thắng 2 set để thắng trận, mỗi set chạm 8 điểm.</p>')
-$('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input type="range" id="bgm" min="0" max="1" step=".01" value="'+settings.music+'"></label><label>Hiệu ứng âm thanh <input id="volume" type="range" min="0" max="1" step=".05" value="'+settings.volume+'"></label><label>Âm lượng khán đài <input id="stands" type="range" min="0" max="1" step=".05" value="'+settings.stands+'"></label><div class="listen"><button id="attackTest">Nghe cú đập</button> <button id="winTest">Nghe thắng set</button></div><label>Hiệu ứng kỹ năng <input type="checkbox" id="effects" '+(settings.effects?'checked':'')+'></label><label>Phong cách nhân vật <select id="characterArt"><option value="anime">Anime 2.5D</option><option value="mesh">3D · Lyra/Kael Chibi V3.0a</option></select></label><label>Chất lượng đồ họa <select id="quality"><option value="high">Cao</option><option value="low">Thấp</option></select></label><h3>Đổi phím</h3><p>Chọn ô và nhấn phím mới. Phím trùng sẽ được hoán đổi.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td>'+[0,1].map(p=>'<td><button class="rebind" data-p="'+p+'" data-k="'+i+'">'+keyLabel(settings.bindings[p][i])+'</button></td>').join('')+'</tr>').join('')+'</table>');for(const [k,label] of Object.entries({crowd:'Tiếng khán giả',cinema:'Ảnh cắt Ultimate (tạm dừng cầu)',replays:'Tự động phát lại pha nổi bật'})){
+$('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input type="range" id="bgm" min="0" max="1" step=".01" value="'+settings.music+'"></label><label>Hiệu ứng âm thanh <input id="volume" type="range" min="0" max="1" step=".05" value="'+settings.volume+'"></label><label>Âm lượng khán đài <input id="stands" type="range" min="0" max="1" step=".05" value="'+settings.stands+'"></label><div class="listen"><button id="attackTest">Nghe cú đập</button> <button id="winTest">Nghe thắng set</button></div><label>Hiệu ứng kỹ năng <input type="checkbox" id="effects" '+(settings.effects?'checked':'')+'></label><label>Phong cách nhân vật <select id="characterArt"><option value="mesh">3D Chibi · Ionic Spark V3.2</option><option value="chibi">Chibi 2.5D (Volt · 20 frame)</option><option value="anime">Anime 2.5D (Cả 5 tướng)</option></select></label><label>Chất lượng đồ họa <select id="quality"><option value="high">Cao</option><option value="low">Thấp</option></select></label><h3>Đổi phím</h3><p>Chọn ô và nhấn phím mới. Phím trùng sẽ được hoán đổi.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td>'+[0,1].map(p=>'<td><button class="rebind" data-p="'+p+'" data-k="'+i+'">'+keyLabel(settings.bindings[p][i])+'</button></td>').join('')+'</tr>').join('')+'</table>');for(const [k,label] of Object.entries({softFlash:'Giảm chớp sáng (Soft/Dark Flash)',crowd:'Tiếng khán giả',cinema:'Ảnh cắt Ultimate (tạm dừng cầu)',replays:'Tự động phát lại pha nổi bật'})){
  const row=document.createElement('label'),toggle=document.createElement('input')
  row.textContent=label;toggle.type='checkbox';toggle.checked=settings[k];row.append(toggle)
  $('modalContent').querySelector('h3').before(row)
@@ -478,7 +779,7 @@ serviceZone.position.z=match.server?-4:4
 const showing=showFrame(dt,now);if(match&&!showing){if(mode==='training')match.p[0].rage=Math.min(100,match.p[0].rage+dt*12);if(freeze>0)freeze-=dt
 else if(lesson<0||!guide(dt))match.update(dt,dirs());if(!cut&&match.phase==="rally")tape.record(match);models.forEach((_,i)=>updateHero(i,dt,match.time));renderBall();hudTick+=dt;if(hudTick>.06){updateHUD();hudTick=0}}
 else if(!match){models.forEach((m,i)=>{m.position.set(0,0,i?-4:4);m.userData.rig.root.position.y=Math.sin(now/350+i)*.03});renderBall()}
-if(!match?.paused&&!cut){for(let i=fx.length-1;i>=0;i--){let f=fx[i];f.life-=dt;if(f.life<=0){scene.remove(f.m);f.m.material.dispose();if(f.ring)f.m.geometry.dispose();fx.splice(i,1);continue}f.m.material.opacity=f.life/f.max;if(f.ring)f.m.scale.addScalar(dt*3);else{f.m.position.addScaledVector(f.v,dt);f.v.y-=dt*4}}}
+if(!match?.paused&&!cut){for(let i=fx.length-1;i>=0;i--){let f=fx[i];f.life-=dt;if(f.life<=0){scene.remove(f.m);if(f.v&&particlePool.length<128)particlePool.push(f);else f.m.material.dispose();if(f.ring)f.m.geometry.dispose();fx[i]=fx[fx.length-1];fx.pop();continue}f.m.material.opacity=f.life/f.max;if(f.slash){f.m.rotation.z+=dt*f.spin;f.m.scale.addScalar(dt*1.8)}else if(f.ring)f.m.scale.addScalar(dt*3);else{f.m.position.addScaledVector(f.v,dt);f.v.y-=dt*4}}}
 shake=Math.max(0,shake-dt);zoom=Math.max(0,zoom-dt);const target=defaultCam.clone();if(screen==='lobby')target.set(5,10,15.4);else if(settings.effects&&zoom>0)target.multiplyScalar(1-.10*zoom/.5);if(renderer.isSoftware){camera.position.copy(defaultCam);renderer.domElement.style.transform=settings.effects&&shake>0?`scale(1.012) translate(${(Math.random()-.5)*shake*20}px,${(Math.random()-.5)*shake*16}px)`:""}else camera.position.lerp(target,.09);if(!renderer.isSoftware&&settings.effects&&shake>0){camera.position.x+=(Math.random()-.5)*shake*.3;camera.position.y+=(Math.random()-.5)*shake*.3}camera.lookAt(0,.1,-.6)
 $('message').textContent=!cut&&!tape.playing&&now<noticeUntil?notices:''
 renderer.render(scene,camera)
@@ -560,7 +861,7 @@ function stageUltimate(){
  layer.scale.setScalar(.76+.26*f)
 
  worlds.forEach(g=>g.visible=false);aura.visible=false;arena.visible=false;markers.forEach(m=>m.visible=false);models[1-cut.i].visible=false
- shuttle.visible=landing.visible=landing2.visible=shadow.visible=ghost.visible=false
+ shuttle.visible=landing.visible=landing2.visible=shadow.visible=ghost.visible=decoyLanding.visible=false
  trailMeshes.forEach(m=>m.visible=false)
 }
 function restoreUltimate(){ultimateLayers.forEach(g=>g.visible=false);worlds.forEach((g,i)=>g.visible=i===venue);sigil.visible=false;arena.visible=true;markers.forEach(m=>m.visible=true);models[1-cut.i].visible=true}
@@ -571,7 +872,7 @@ async function artReview(){
  document.body.append(page);$('app').hidden=true
  document.body.style.overflow='auto';document.documentElement.style.overflow='auto'
  const software=!!renderer.isSoftware
- page.innerHTML=`<div class="reviewhead"><div><a href="./">Về game</a> · <a href="?art-review=1">Chi tiết</a> · <a href="?art-review=1&compact=1">Bảng tổng hợp</a><h1>Art Review · V3.0a</h1><p>Lyra và Kael · Chibi 3D Fantasy thử nghiệm. Zephyr, Titan và Volt giữ model V2.9. Đối chiếu Splash Art, nhân vật trên sân và hiệu ứng riêng. Xem Cut-in Ultimate (màn review giữ hình lâu hơn; trong trận 0,68 giây).</p></div><span class="renderstatus">${software?'Canvas 2D · WebGL không khả dụng':'Three.js · WebGL'}</span></div><div id="reviewRows"></div>`
+ page.innerHTML=`<div class="reviewhead"><div><a href="./">Về game</a> · <a href="?art-review=1">Chi tiết</a> · <a href="?art-review=1&compact=1">Bảng tổng hợp</a><h1>Art Review · V3.1</h1><p>Cả 5 tướng · Little Legend 3D (V3.1). Đối chiếu Splash Art, nhân vật trên sân và hiệu ứng riêng. Xem Cut-in Ultimate (màn review giữ hình lâu hơn; trong trận 0,68 giây).</p></div><span class="renderstatus">${software?'Canvas 2D · WebGL không khả dụng':'Three.js · WebGL'}</span></div><div id="reviewRows"></div>`
  renderer.setPixelRatio(1);camera.fov=42
  function snapshot(w,h){
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
@@ -580,13 +881,16 @@ async function artReview(){
   return renderer.domElement.toDataURL('image/png')
  }
  const list=$('reviewRows')
+ const reviewModels=heroes.map((_,id)=>heroModel(id))
+ await Promise.all(reviewModels.map(m=>m.userData.glbReady))
  venue=0;loadVenue();mode='duo';serviceZone.visible=false
  settings.characterArt='mesh';
  const labels=['Splash Art','3D (góc trước)','Ultimate (khung tiếp xúc)','Sân đấu (camera mặc định)']
  const capture=(src,label,name)=>`<figure><img src="${src}" alt="${label} — ${name}"><figcaption>${label} <a download="${name}-${label.startsWith('Ultimate')?'ultimate':label.startsWith('Sân')?'court':label.startsWith('3D')?'model':'splash'}.${label==='Splash Art'?'webp':'png'}" href="${src}">Lưu ảnh</a></figcaption></figure>`
  for(let id=0;id<heroes.length;id++){
   const h=heroes[id]
-  scene.remove(models[0]);models[0]=heroModel(id);scene.add(models[0])
+  scene.remove(models[0]);models[0]=reviewModels[id];scene.add(models[0])
+
   match=new Match([id,1],'duo');match.p[0].rage=100
   match.server=1;match.hit(1);match.ball.x=0;match.ball.y=1.15;match.ball.z=4
   match.p[0].rage=0;updateHero(0,0,0);updateHero(1,0,0);renderBall()
@@ -603,10 +907,13 @@ async function artReview(){
   cut={i:0,t:.34};reviewFront=true;updateHero(0,0,cut.t);renderBall();stageUltimate()
   const ultimate=snapshot(420,510);restoreUltimate();cut=null;reviewFront=false
   const section=document.createElement('section');section.className='reviewrow'
-  section.style.setProperty('--tone',hex(h.color));section.innerHTML=`<h2>${h.name} ${id<2?'· Chibi V3.0a':'· V2.9'} <small>${h.title} · ${h.ult}</small></h2><div class="reviewgrid">${capture(portraits[id],labels[0],h.name)}${capture(front,labels[1],h.name)}${capture(ultimate,labels[2],h.name)}${capture(court,labels[3],h.name)}</div>`
+  section.style.setProperty('--tone',hex(h.color));section.innerHTML=`<h2>${h.name} ${'· Little Legend V3.1'} <small>${h.title} · ${h.ult}</small></h2><div class="reviewgrid">${capture(portraits[id],labels[0],h.name)}${capture(front,labels[1],h.name)}${capture(ultimate,labels[2],h.name)}${capture(court,labels[3],h.name)}</div>`
   const demo=document.createElement('button');demo.className='demoCut';demo.textContent='Xem Cut-in Ultimate';demo.onclick=()=>demoCinema(id);section.querySelector('h2').append(demo)
   const details=document.createElement('details');details.className='reviewposes'
-  details.innerHTML='<summary>Tham khảo bộ pose 2.5D cũ</summary><div class="pose-grid">'+['front','back'].map(side=>['ready','run','run2','windup','contact','low','recover'].map((pose,j)=>'<figure><img loading="lazy" src="art/anime/'+id+'-'+side+'-'+pose+'.webp" alt="'+side+' '+pose+'"><figcaption>'+(['Chờ cầu','Chạy 1','Chạy 2','Lấy đà','Tiếp xúc','Đón cầu thấp','Kết thúc'][j])+' · '+(side==='front'?'Trước':'Sau')+'</figcaption></figure>').join('')).join('')+'</div>'
+  const isNewChibi=CHIBI_2D_HEROES.has(id)
+  const poseList=isNewChibi?['ready','run','run2','dash','windup','contact','recover','serve','low','ultimate']:['ready','run','run2','windup','contact','low','recover']
+  const poseNames=isNewChibi?['Chờ cầu','Chạy 1','Chạy 2','Lướt (Dash)','Lấy đà','Đập cầu','Thu vợt','Giao cầu','Đón thấp','Tuyệt kỹ']:['Chờ cầu','Chạy 1','Chạy 2','Lấy đà','Tiếp xúc','Đón cầu thấp','Kết thúc']
+  details.innerHTML='<summary>'+(isNewChibi?'Bộ 20 pose Chibi Ionic Spark mới (10 tư thế × 2 góc)':'Tham khảo bộ pose 2.5D cũ')+'</summary><div class="pose-grid">'+['front','back'].map(side=>poseList.map((pose,j)=>'<figure><img loading="lazy" src="art/anime/'+id+'-'+side+'-'+pose+'.webp" alt="'+side+' '+pose+'"><figcaption>'+poseNames[j]+' · '+(side==='front'?'Trước':'Sau')+'</figcaption></figure>').join('')).join('')+'</div>'
   section.append(details)
   list.append(section)
   await new Promise(r=>requestAnimationFrame(r))
