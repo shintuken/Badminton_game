@@ -4,7 +4,7 @@ let m=new Match();assert(m.hit(0));assert.equal(m.phase,'rally');assert.equal(m.
 while(m.phase==='rally')m.update(.016);assert.equal(m.p[0].score,1);
 for(let s=1;s<=2;s++){if(s===2){m.update(5.1);assert.equal(m.set,2);assert.equal(m.p[0].score,0);assert.equal(m.p[0].rage,0)}else m.update(1.4);while(m.phase!=='setbreak'&&m.phase!=='over'){if(m.phase==='serve')m.hit(m.server);else if(m.phase==='rally')m.point(0);else m.update(1.4)}}
 assert.equal(m.phase,'over');assert.equal(m.p[0].sets,2);assert.deepEqual(m.history,[[8,0],[8,0]]);
-for(let id=0;id<5;id++){let m=new Match([id,(id+1)%5]);let p=m.p[0];assert(m.active(0));assert(p.cd>0);assert(!m.active(0));p.dash=0;assert(!m.dash(0));assert.equal(p.charges,3);m.server=1;m.hit(1);m.ball.x=0;m.ball.y=1.5;m.ball.z=4;p.x=0;p.z=4;p.rage=99;assert(!m.hit(0,'ultimate'));p.rage=100;assert(m.hit(0,'ultimate'));assert.equal(p.rage,0);assert.equal(m.ball.type,'ultimate');assert.equal(p.stats.ult,1);}
+for(let id=0;id<5;id++){let m=new Match([id,(id+1)%5]);let p=m.p[0];assert(m.active(0));assert(p.cd>0);assert(!m.active(0));p.dash=0;assert(!m.dash(0));assert.equal(p.charges,3);m.server=1;m.hit(1);m.ball.x=0;m.ball.y=1.5;m.ball.z=4;p.x=0;p.z=4;p.rage=99;assert(!m.hit(0,'ultimate'));p.rage=100;assert(m.hit(0,id===1?'smash':'ultimate'));assert.equal(p.rage,0);assert(m.ball.ultimate);assert.equal(p.stats.ult,1);}
 for(let type of ['clear','drop','smash','drive','net']){let m=new Match();m.server=1;m.hit(1);Object.assign(m.ball,{x:0,y:2,z:4});assert(m.hit(0,type));assert.equal(m.ball.type,type);assert(m.ball.duration>0);}
 let a=new Match([0,1],'ai','normal',()=>{},{rng:()=>.5});a.hit(0);for(let i=0;i<200;i++)a.update(.016);assert(a.p[1].stats.hits>0,'AI must return serve');
 let t=new Match([0,1],'training');t.hit(0);t.point(0);assert.equal(t.p[0].score,0);t.update(1.3);assert.equal(t.server,1);
@@ -15,7 +15,7 @@ for(let i of [0,1])for(let id=0;id<5;id++){
  const g=new Match([id,id]);g.server=1-i;assert(g.action(1-i,4))
  assert.equal(scoreScene(g),'fight');g.p[i].score=6;assert.equal(scoreScene(g),'clutch')
  g.set=3;g.p[i].score=0;assert.equal(scoreScene(g),'clutch')
- g.p[i].rage=100;Object.assign(g.ball,{x:0,y:2,z:g.p[i].z});assert(g.action(i,6));assert.equal(g.ball.type,'ultimate');assert(!g.p[i].armed)
+ g.p[i].rage=100;Object.assign(g.ball,{x:0,y:2,z:g.p[i].z});assert(g.action(i,id===1?5:6));assert(g.ball.ultimate);assert(!g.p[i].armed)
 }
 for(let [k,y,z,name] of [[4,1,1,'net'],[4,2,4,'clear'],[5,2,4,'smash'],[5,1,5,'drive']]){
  const g=new Match();g.server=1;g.action(1,4);Object.assign(g.ball,{x:0,y,z});g.p[0].z=z;assert(g.action(0,k));assert.equal(g.ball.type,name)
@@ -27,8 +27,8 @@ for(let id=0;id<5;id++){
   for(let f=0;f<600&&!(g.phase==='rally'&&g.ball.from===1&&g.ball.t>=.83);f++)g.update(1/60)
   assert.notEqual(g.quality(g.p[0]),'miss')
   if(step===4){g.p[0].rage=100}
-  assert(g.action(0,step===4?6:step===3?5:4))
-  assert.equal(g.ball.type,step===4?'ultimate':step===3?'smash':'clear')
+  assert(g.action(0,step===4?(id===1?5:6):step===3?5:4))
+  assert.equal(g.ball.type,step===4&&id!==1?'ultimate':step>=3?'smash':'clear')
  }
 }
 console.log('Tutorial shots passed')
@@ -75,8 +75,8 @@ for(let id=0;id<5;id++)for(let i=0;i<2;i++){
   if(e==='ultimate')g.presentationHold=true
  })
  g.server=1-i;assert(g.action(1-i,4));g.p[i].rage=100
- Object.assign(g.ball,{x:10,y:2,z:g.p[i].z});assert(!g.action(i,6));assert(!g.presentationHold,'miss must not freeze');assert.equal(g.p[i].rage,100)
- Object.assign(g.ball,{x:0,y:2,z:g.p[i].z});assert(g.action(i,6))
+ Object.assign(g.ball,{x:10,y:2,z:g.p[i].z});assert(!g.action(i,id===1?5:6));assert(!g.presentationHold,'miss must not freeze');assert.equal(g.p[i].rage,100)
+ Object.assign(g.ball,{x:0,y:2,z:g.p[i].z});assert(g.action(i,id===1?5:6))
  assert(g.presentationHold);assert.equal(g.ball.t,0);assert.equal(g.p[i].rage,0)
  const state=JSON.stringify(g)
  for(let n=0;n<60;n++)g.update(.016,[[1,1],[-1,-1]])
@@ -86,7 +86,7 @@ for(let id=0;id<5;id++)for(let i=0;i<2;i++){
  g.presentationHold=false;g.update(.016)
  assert(g.ball.t>0);assert.equal(g.p[i].stats.ult,1)
  assert.equal(viewSide(i),i?'front':'back')
- assert.equal(poseState(g.p[i],g.ball,g.phase,g.time).key,'ultimate')
+ assert.equal(poseState(g.p[i],g.ball,g.phase,g.time).key,id===1?'contact':'ultimate')
 }
 // The AI may launch an Ultimate from inside update(). Verify t is still exactly zero.
 {
@@ -177,12 +177,12 @@ for(let id=0;id<5;id++){
  const g=new Match([0,1],'ai','normal')
  g.ball={x:0,y:2,z:4,from:1}
  g.launch(0,'ultimate','good',0)
- assert.equal(g.p[1].blind,0)
- assert.equal(g.ball.glare.active,false)
- g.update(.39);assert.equal(g.ball.glare.active,false)
- g.update(.01);assert.equal(g.ball.glare.active,true)
- assert(g.p[1].blind>0)
- g.resetPoint();assert.equal(g.p[1].blind,0)
+ assert.equal(g.p[1].frost,0)
+ assert.equal(g.ball.frost.applied,false)
+ g.aiDelay=10;g.update(.2);assert.equal(g.ball.frost.applied,false)
+ while(!g.ball.frost.applied)g.update(.01)
+ assert.equal(g.p[1].frost,2.5)
+ g.resetPoint();assert.equal(g.p[1].frost,2.5)
 
 }
 for(const aim of [-1,0,1]){
@@ -205,7 +205,7 @@ for(const aim of [-1,0,1]){
  g.update(.34*b.duration)
  assert(!b.decoy.active)
 }
-console.log('PASS Lyra blind, Volt split and AI recovery')
+console.log('PASS Lyra frost, Volt split and AI recovery')
 import {readFile} from 'node:fs/promises'
 import {loadGLB,loadGLBClips} from './dist/glb.mjs'
 {

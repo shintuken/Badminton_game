@@ -1,7 +1,7 @@
 import {champion,animate} from './rig.mjs'
 import {loadGLB,loadGLBClips,attachRacket} from './glb.mjs'
 import {react,silence} from './stands.mjs'
-import {TARGET,CHARGE_MAX,COURT_WIDTHS,AI_PROFILES,AI_LIMITS,aiProfile} from './engine.mjs'
+import {TARGET,CHARGE_MAX,COURT_WIDTHS,AI_PROFILES,AI_LIMITS,aiProfile,flightPosition} from './engine.mjs'
 import {animeReady,selectedAnimeReady,makeAnimeLayer,applyAnime,CHIBI_2D_HEROES} from './anime.mjs';
 import {CUT_DURATION,cutPresentation,poseState,viewSide} from './presentation.mjs';
 import {Replay} from './replay.mjs';
@@ -137,24 +137,11 @@ ghost.traverse(o=>{
  o.material=o.material.clone()
  Object.assign(o.material,{transparent:true,opacity:.75,depthWrite:false})
 })
-const flashOverlay=document.createElement('div')
-flashOverlay.id='flashOverlay'
-flashOverlay.hidden=true
-$('world').append(flashOverlay)
-const glareWorld=ring(scene,0,.16,0,1.65,0xffe6a2,.85);glareWorld.visible=false
-const glareProject=V(),glareEdge=V();
-function renderFlash(){
- const b=match?.ball,g=b?.glare
- const visible=!!g?.active&&!cut&&match.phase==='rally';
- flashOverlay.hidden=!visible;glareWorld.visible=visible;
- if(!visible)return;
- glareWorld.position.set(b.tx,.16,b.tz);glareWorld.scale.setScalar(1+.05*Math.sin(match.time*10));
- camera.updateMatrixWorld();glareProject.set(b.tx,.5,b.tz).project(camera);glareEdge.set(b.tx+g.radius,.5,b.tz).project(camera);
- const x=(glareProject.x+1)*innerWidth/2,y=(1-glareProject.y)*innerHeight/2;
- const radius=Math.max(35,Math.abs(glareEdge.x-glareProject.x)*innerWidth/2);
- flashOverlay.className=settings.softFlash?'soft':'';
- flashOverlay.style.cssText='left:'+x+'px;top:'+y+'px;width:'+radius*2.2+'px;height:'+radius*1.65+'px;opacity:.94';
-}
+const frostRings=[0,1].map(()=>ring(scene,0,.16,0,.84,0x8beaff,.9))
+const titanRings=[0,1].map(()=>ring(scene,0,.16,0,1.4,0xd9b56f,.85))
+const decoyBolts=Array.from({length:6},()=>mesh(scene,cyl,new T.MeshBasicMaterial({color:0xc68aff,transparent:true,opacity:.86}),0,0,0,.026,1,.026))
+decoyBolts.forEach(m=>m.visible=false);frostRings.concat(titanRings).forEach(m=>m.visible=false)
+function renderFlash(){for(let i=0;i<2;i++){const p=match?.p[i];for(const [r,show] of [[frostRings[i],p?.frost>0],[titanRings[i],p?.id===3&&p?.ult>0]]){r.visible=!!show&&settings.effects;if(r.visible){r.position.set(p.x,.17,p.z);r.material.opacity=.7+.2*Math.sin(match.time*12);}}}}
 const craterMeshes=[]
 function drawCraters(){
  const holes=match?.holes||[];
@@ -174,6 +161,7 @@ function renderDecoy(b){
  const visible=!!d?.active&&b.t<.76&&!cut
  if(ghost.visible&&!visible)particles(ghost.position,0xc18aff,22)
  ghost.visible=decoyLanding.visible=visible
+ decoyBolts.forEach(m=>m.visible=visible&&settings.effects)
  if(!visible)return
  const u=b.t+.18*b.t*(1-b.t)
  const x=d.tx-b.sx,z=d.tz-b.sz
@@ -181,6 +169,9 @@ function renderDecoy(b){
  ghost.quaternion.setFromUnitVectors(axisY,direction.set(-x-d.curve*Math.PI*Math.cos(Math.PI*u),b.sy-4*d.arc*(1-2*u),-z).normalize())
  ghost.scale.setScalar(1.1+.035*Math.sin(b.t*56))
  decoyLanding.position.set(d.tx,.13,d.tz)
+ let prev=ghost.position.clone()
+ decoyBolts.forEach((m,j)=>{const v=Math.max(0,u-(j+1)*.024),q=V(b.sx+x*v+d.curve*Math.sin(Math.PI*v)+Math.sin(b.t*58+j*3)*.16,b.sy*(1-v)+4*d.arc*v*(1-v)+Math.cos(b.t*39+j*3)*.14,b.sz+z*v)
+ m.position.lerpVectors(prev,q,.5);m.scale.y=q.distanceTo(prev);m.quaternion.setFromUnitVectors(axisY,q.clone().sub(prev).normalize());prev=q})
 }
 function particles(pos,color,n=18,force=2.4){
  if(!settings.effects)return
@@ -324,7 +315,7 @@ function endReplay(){
  returnModal=false
  if(match){models.forEach((_,i)=>updateHero(i,0,match.time));renderBall();updateHUD()}
 }
-function resetShow(){silence();flashOverlay.hidden=true;glareWorld.visible=false;craterMeshes.forEach(g=>g.visible=false);ghost.visible=decoyLanding.visible=false;
+function resetShow(){silence();frostRings.concat(titanRings,decoyBolts).forEach(r=>r.visible=false);craterMeshes.forEach(g=>g.visible=false);ghost.visible=decoyLanding.visible=false;
  if(match)match.presentationHold=false;
  tape=new Replay();cut=null;auto=false;finalWinner=null;returnModal=false
  $('playback').hidden=$('cinema').hidden=true
@@ -359,14 +350,14 @@ function showFrame(dt,now){
  return false
 }
 
-function event(type,i,data){const p=match.p[i],pos=V(p.x,1.5,p.z),co=p.h.color;if(type==='crater'){shock(V(data.x,.15,data.z),0xff7733,.55);particles(V(data.x,.3,data.z),0xff8242,28,3);notice('HỐ LỬA · '+match.holes.filter(h=>h.owner===i).length+'/2',1.05);return}if(type==='glare'){shock(V(match.ball.tx,.15,match.ball.tz),0xffe6a2,1.2);return}if(type==='tempo'){shock(V(match.ball.x,.15,match.ball.z),0x72ffcb,.4);sound(510,.18,'sine',210);notice('ĐẢO NHỊP',.65);return}if(type==='chargeMax'){sound(700,.12,'sine',1120);return}broadcast(type,i,data,p);
+function event(type,i,data){const p=match.p[i],pos=V(p.x,1.5,p.z),co=p.h.color;if(type==='crater'){shock(V(data.x,.15,data.z),0xff7733,.55);particles(V(data.x,.3,data.z),0xff8242,28,3);notice('HỐ LỬA · '+match.holes.filter(h=>h.owner===i).length+'/2',1.05);return}if(type==='frost'){shock(V(p.x,.15,p.z),0x92edff,.7);particles(pos,0x93dfff,18,1.5);notice('BĂNG GIÁ · CHẬM 25%',1.1);return}if(type==='rageRefund'){notice('KAEL · HOÀN 40 NỘ',1);sound(640,.18,'sine',940);return}if(type==='counter'){shock(pos,0xffdc84,.5);notice('TITAN · PHẢN CÔNG',.8);return}if(type==='autoReady'){notice('SMASH ĐỂ TỰ TUNG TUYỆT KỸ',1);return}if(type==='tempo'){shock(V(match.ball.x,.15,match.ball.z),0x72ffcb,.4);sound(510,.18,'sine',210);notice('ĐỔI HƯỚNG',.65);return}if(type==='chargeMax'){sound(700,.12,'sine',1120);return}broadcast(type,i,data,p);
 if(type==='hit'){trailCount=0;if(cut){models.forEach((_,j)=>updateHero(j,0,match.time));renderBall();updateHUD()}strike(p,['smash','ultimate'].includes(data.type),data.q==='perfect')
 if(!i&&lesson>0){
  if(lesson===1&&++lessonHits>=3)lesson=2
  else if(lesson===2&&data.type==='smash'){lesson=3;p.rage=100}
- else if(lesson===3&&data.type==='ultimate'){lesson=4;match.lesson=false}
+ else if(lesson===3&&data.ultimate){lesson=4;match.lesson=false}
 }
-const tones={clear:[850,.19,'sine',310],net:[1120,.055,'triangle',700],drop:[970,.075,'sine',550],smash:[250,.13,'triangle',95],drive:[530,.10,'triangle',175],serve:[700,.12,'sine',260],ultimate:[160,.23,'triangle',85]};sound(...tones[data.type]);if(data.type!=='ultimate')notice((data.q==='perfect'?'PERFECT · ':'')+(data.charge>=.95?'MAX POWER · ':data.charge>=.45?'CHARGED · ':'')+shotNames[data.type],.65)}
+const tones={clear:[850,.19,'sine',310],net:[1120,.055,'triangle',700],drop:[970,.075,'sine',550],smash:[250,.13,'triangle',95],drive:[530,.10,'triangle',175],serve:[700,.12,'sine',260],ultimate:[160,.23,'triangle',85]};sound(...tones[data.type]);if(data.kaelUltimate){sound(90,.29,'triangle',45);sound(420,.10,'sawtooth',95);shake=Math.max(shake,.4)}if(!data.ultimate&&!data.counter)notice((data.q==='perfect'?'PERFECT · ':'')+(data.charge>=.95?'MAX POWER · ':data.charge>=.45?'CHARGED · ':'')+shotNames[data.type],.65)}
 if(type==='ultimate'){notice(p.h.ult.toUpperCase(),1.35);particles(pos,co,48,5);shock(pos,co);for(let n=0;n<4;n++){let a=n*Math.PI/2;shock(V(p.x+Math.cos(a)*.55,0,p.z+Math.sin(a)*.55),co,.25+n*.12)}shake=.34;zoom=.5;sound(130,.5,'sawtooth',880)}
 if(type==='active'||type==='dash'){particles(pos,co,24,3);shock(pos,co);sound(380,.26,'sine',850);if(type==='active')notice(p.h.active+' · Nội tại',.65)}
 if(type==='early')notice('P'+(i+1)+(Math.hypot(match.ball.tx-p.x,match.ball.tz-p.z)>match.reach(p)?' · Đến gần vòng hơn':' · Bấm sớm quá'),.48)
@@ -404,7 +395,7 @@ function updateHero(i,dt,time){
  const m=models[i],p=match?.p[i];if(!p)return
  const {rig,art,glow}=m.userData
  m.position.set(p.x,0,p.z)
- const scale=p.id===3&&p.ult>0?1.55:1;m.scale.lerp(V(scale,scale,scale),dt?Math.min(1,dt*10):1)
+ m.scale.setScalar(1)
  m.rotation.y=(i?0:Math.PI)+(p.aim[0]||0)*-.14
  const useSprite=settings.characterArt==='anime'||(settings.characterArt==='chibi'&&CHIBI_2D_HEROES.has(p.id))
  const spriteShown=applyAnime(art,p,match.ball,match.phase,time,useSprite,reviewFront,dt)
@@ -545,7 +536,7 @@ function updateHero(i,dt,time){
  rig.root.userData.rageTint=glow.visible?hex(p.h.color):null
  glow.scale.setScalar(1+.08*Math.sin(time*6))
  if(rig.root.visible)animate(rig,p,match.ball,match.phase,time,dt)
- const cr=chargeRings[i],power=(p.chargeInput?.age||0)/CHARGE_MAX;cr.visible=!!p.chargeInput&&settings.effects&&match.phase==='rally';cr.position.set(p.x,.15,p.z);cr.scale.setScalar(1+.32*power);cr.material.color.setHex(power>=.95?0x7cffb1:0xffd76a);cr.material.opacity=.4+.55*power;markers[i].position.set(p.x,.14,p.z);markers[i].material.color.setHex(p.h.color);markers[i].scale.setScalar(p.ult>0?1.5:1);if(p.dash>0&&Math.random()<.5)particles(effectPos.set(p.x,.4,p.z),p.h.color,2,1);if(p.slow>0&&Math.random()<.06)particles(effectPos.set(p.x,.2,p.z),0xa5eaff,3,1)}
+ const cr=chargeRings[i],power=(p.chargeInput?.age||0)/CHARGE_MAX;cr.visible=!!p.chargeInput&&settings.effects&&match.phase==='rally';cr.position.set(p.x,.15,p.z);cr.scale.setScalar(1+.32*power);cr.material.color.setHex(power>=.95?0x7cffb1:0xffd76a);cr.material.opacity=.4+.55*power;markers[i].position.set(p.x,.14,p.z);markers[i].material.color.setHex(p.h.color);markers[i].scale.setScalar(1);if(p.dash>0&&Math.random()<.5)particles(effectPos.set(p.x,.4,p.z),p.h.color,2,1);if(p.slow>0&&Math.random()<.06)particles(effectPos.set(p.x,.2,p.z),0xa5eaff,3,1)}
 
 function renderBall(){elementFlight(match?.ball);for(const a of aims)a.visible=false;if(!match){shuttle.visible=landing.visible=landing2.visible=shadow.visible=false;return}
 const b=match.ball,p=match.p[match.server],is=match.phase==='rally',v=shuttle.position
@@ -560,11 +551,11 @@ if(hand){
 }
 shuttle.visible=match.phase==='rally'||match.phase==='serve';shadow.visible=shuttle.visible;if(!hand&&lastBall&&lastBall.distanceTo(v)>.01)shuttle.quaternion.setFromUnitVectors(axisY,direction.subVectors(lastBall,v).normalize());lastBall=previousBall.copy(v);shadow.position.set(v.x,.115,v.z);landing.visible=landing2.visible=is
 renderFlash()
-if(is&&b.glare?.active&&Math.hypot(b.x-b.tx,b.z-b.tz)<b.glare.radius)shuttle.visible=shadow.visible=false;
+
 renderDecoy(is?b:null)
 if(is&&settings.effects&&typeof match.preview==='function')for(let i=0;i<2;i++){if(b.from===i||(mode!=='duo'&&i===1))continue;const a=match.preview(i,match.p[i].chargeInput?.key??5);if(!a)continue;aims[i].visible=true;aims[i].position.set(a.x,.16,a.z);aims[i].scale.setScalar(1.9+.2*Math.sin(performance.now()/130));aims[i].material.color.setHex(match.p[i].h.color)}
 if(is){let quality=match.quality(match.p[1-b.from]);landing.material.color.setHex(quality==='miss'?0xffdc64:quality==='perfect'?0x40ff93:0x73efff);landing2.material.color.copy(landing.material.color);landing.position.set(b.tx,.13,b.tz);landing2.position.copy(landing.position);landing2.scale.setScalar(1+.18*Math.sin(performance.now()/90));}
-trailCount=is&&shuttle.visible&&settings.effects&&!cut?Math.min(trailCount+1,b.ultimate?24:b.type==='smash'?18:10):0
+trailCount=is&&shuttle.visible&&settings.effects&&!cut&&!(b.ultimate&&match.p[b.from].id===4)?Math.min(trailCount+1,b.ultimate?24:b.type==='smash'?18:10):0
 // Shift backwards so each mesh can store its own sample.
 for(let i=trailMeshes.length-1;i>=0;i--){
  const m=trailMeshes[i]
@@ -668,10 +659,10 @@ const bolt=Array.from({length:10},()=>mesh(aura,cyl,new T.MeshBasicMaterial({col
 const winds=Array.from({length:3},()=>ring(aura,0,0,0,.36,0x8effce,.84))
 const axis=V(0,1,0)
 function elementFlight(b){
- aura.visible=!!(b?.ultimate&&settings.effects&&match?.phase==='rally'&&!cut)
+ aura.visible=!!(b?.ultimate&&settings.effects&&match?.phase==='rally'&&!cut&&match.p[b.from].id!==4)
  if(!aura.visible)return
  const p=match.p[b.from],id=p.id,t=b.t
- const at=u=>V(b.sx+(b.tx-b.sx)*u+b.curve*Math.sin(Math.PI*u),b.sy*(1-u)+4*b.arc*u*(1-u),b.sz+(b.tz-b.sz)*u)
+ const at=u=>{const q=flightPosition(b,u);return V(q.x,q.y,q.z)}
  const head=t+.18*t*(1-t)
  orbit.forEach((m,j)=>{
   const r=(j+1)/18,a=j*2.4+t*14
@@ -723,7 +714,7 @@ function guide(dt){
   p.stamina=100
   match.move(p,...dirs()[0],dt);match.tickInput(0,dt)
  }
- const tips=['Di chuyển bằng '+k.slice(0,4).join(' '),'Nhấn '+k[4]+' để đỡ cầu · '+lessonHits+'/3','Nhấn '+k[5]+' khi cầu cao để đập','Nhấn '+k[6]+' khi cầu trong tầm để tung tuyệt kỹ','Hoàn thành! Tiếp tục tập tự do hoặc về sảnh']
+ const tips=['Di chuyển bằng '+k.slice(0,4).join(' '),'Nhấn '+k[4]+' để đỡ cầu · '+lessonHits+'/3','Nhấn '+k[5]+' khi cầu cao để đập','Nhấn '+k[p.id===1?5:6]+' khi cầu trong tầm để tung tuyệt kỹ','Hoàn thành! Tiếp tục tập tự do hoặc về sảnh']
  $('coach').textContent=(lesson<4?'Bước '+(lesson+1)+'/4 · ':'')+(stop&&match.quality(p)==='miss'?'Di chuyển vào vòng vàng':tips[lesson])
  return stop
 }
@@ -748,8 +739,8 @@ function updateHUD(){
     el.querySelector('i').style.width=value+'%';el.querySelector('b').textContent=value
   })
   ab.style.cssText=cssHero(h)
-  const status=a.rage>=100?'Tuyệt kỹ':'Nộ '+Math.floor(a.rage)+'%'
-  const keycaps=[serve&&i===match.server?'Giao cầu':'Phông / Bỏ nhỏ',a.stamina<15?'Tạt cầu':'Smash / Tạt',status].map((label,j)=>'<div class="ability '+(j===2?(a.rage>=100?'ready':'waiting'):'')+'"><em>'+k[j+4]+'</em><b>'+label+'</b></div>').join('')
+  const status=a.rage>=100?(a.id===1?'AUTO SMASH':'Tuyệt kỹ'):'Nộ '+Math.floor(a.rage)+'%'
+  const keycaps=[serve&&i===match.server?'Giao cầu':'Phông / Bỏ nhỏ',a.stamina<15?'Tạt cầu':'Smash / Tạt',status].map((label,j)=>'<div class="ability '+(j===2?(a.rage>=100?'ready':'waiting'):'')+'"><em>'+(j===2&&a.id===1?'AUTO':k[j+4])+'</em><b>'+label+'</b></div>').join('')
   const dash='<span class="dashes">'+[0,1,2].map(j=>'<i style="--fill:'+(j<a.charges?100:j===a.charges?100*(1-a.recharge/2.5):0)+'%"></i>').join('')+'</span>'
   const markup=cpu?'':'<div class="ability-row '+(i?'right':'')+'">'+keycaps+'</div><div class="movehint '+(i?'right':'')+'">'+k.slice(0,4).join(' ')+'　 Shift'+(mode==='duo'?(i?' phải':' trái'):'')+' '+dash+'</div>'
   if(ab.dataset.markup!==markup){ab.innerHTML=markup;ab.dataset.markup=markup}
@@ -776,7 +767,7 @@ function closeModal(){rebind=null;$('modal').hidden=true;if(match&&pausedFromMod
 $('close').onclick=closeModal;
 function pause(){if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=start}
 $('pause').onclick=pause;
-$('help').onclick=()=>modal('<h2>Ba nút · Tích lực</h2><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. Bấm nhanh nút phông khi gần lưới để bỏ nhỏ; giữ để phông sâu. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Bỏ nhỏ</b>: lực thấp (tối đa 25%) khi sát lưới sẽ bỏ nhỏ; gồng lực để phông sâu. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Nội tại kích hoạt tự động.</p><p>Shift lướt 3 lượt, hồi mỗi 2,5 giây. Chọn sân ×1.35, ×1.45 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
+$('help').onclick=()=>modal('<h2>Ba nút · Tích lực</h2><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. Bấm nhanh nút phông khi gần lưới để bỏ nhỏ; giữ để phông sâu. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Bỏ nhỏ</b>: lực thấp (tối đa 25%) khi sát lưới sẽ bỏ nhỏ; gồng lực để phông sâu. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Riêng Kael tự tung chiêu khi Smash hợp lệ ở 100 nộ; không cần K. Nội tại kích hoạt tự động.</p><p>Shift lướt 3 lượt, hồi mỗi 2,5 giây. Chọn sân ×1.35, ×1.45 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
 $('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input type="range" id="bgm" min="0" max="1" step=".01" value="'+settings.music+'"></label><label>Hiệu ứng âm thanh <input id="volume" type="range" min="0" max="1" step=".05" value="'+settings.volume+'"></label><label>Âm lượng khán đài <input id="stands" type="range" min="0" max="1" step=".05" value="'+settings.stands+'"></label><div class="listen"><button id="attackTest">Nghe cú đập</button> <button id="winTest">Nghe thắng set</button></div><label>Hiệu ứng kỹ năng <input type="checkbox" id="effects" '+(settings.effects?'checked':'')+'></label><label>Phong cách nhân vật <select id="characterArt"><option value="mesh">3D Chibi · Ionic Spark V3.3b</option><option value="chibi">Chibi 2.5D (Volt · 20 frame)</option><option value="anime">Anime 2.5D (Cả 5 tướng)</option></select></label><label>Chất lượng đồ họa <select id="quality"><option value="high">Cao</option><option value="low">Thấp</option></select></label><label>Vị trí thanh tích lực <select id="chargePosition"><option value="head">Trên đầu nhân vật</option><option value="bottom">Giữa dưới màn hình</option></select></label><h3>Đổi phím</h3><p>Chọn ô và nhấn phím mới. Phím trùng sẽ được hoán đổi.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td>'+[0,1].map(p=>'<td><button class="rebind" data-p="'+p+'" data-k="'+i+'">'+keyLabel(settings.bindings[p][i])+'</button></td>').join('')+'</tr>').join('')+'</table>');for(const [k,label] of Object.entries({softFlash:'Giảm chớp sáng (Soft/Dark Flash)',crowd:'Tiếng khán giả',cinema:'Ảnh cắt Ultimate (tạm dừng cầu)',replays:'Tự động phát lại pha nổi bật'})){
  const row=document.createElement('label'),toggle=document.createElement('input')
  row.textContent=label;toggle.type='checkbox';toggle.checked=settings[k];row.append(toggle)
@@ -814,7 +805,7 @@ if(e.code.startsWith('Shift')){
  if(!e.repeat&&!cut)match.dash(i,dirs()[i])
  return
 }
-for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;let k=settings.bindings[i].indexOf(e.code);if(k<0)continue;e.preventDefault();keys.add(e.code);if(e.repeat||cut)return;if(k>=4){if(lesson>=0&&lesson<4&&k!==[null,4,5,6][lesson])return;let d=dirs()[i];if(d.some(Boolean))match.p[i].aim=d;match.press(i,k)}}
+for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;let k=settings.bindings[i].indexOf(e.code);if(k<0)continue;e.preventDefault();keys.add(e.code);if(e.repeat||cut)return;if(k>=4){if(lesson>=0&&lesson<4&&k!==[null,4,5,match.p[0].id===1?5:6][lesson])return;let d=dirs()[i];if(d.some(Boolean))match.p[i].aim=d;match.press(i,k)}}
 });
 addEventListener('keyup',e=>{keys.delete(e.code);if(!match||match.paused||cut||tape.playing)return;for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;const k=settings.bindings[i].indexOf(e.code);if(k===4||k===5)match.release(i,k)}});
 addEventListener('blur',()=>{keys.clear();holds={};if(tape.playing)endReplay();if(match&&!match.paused&&match.phase!=='over')pause()});

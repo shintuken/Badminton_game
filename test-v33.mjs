@@ -24,8 +24,8 @@ for(const width of COURT_WIDTHS)for(const i of [0,1]){
  p.dash=0;p.burst=null
  m.move(p,1,0,10);assert.equal(p.x,4.42*width)
  p.x=0;assert(m.press(i,4));m.release(i,4);m.tickInput(i,.01);assert(p.pending);assert.equal(p.pending.charge,0)
- m.cancelInput(i);p.rage=100;assert(!m.action(i,6));assert.equal(p.rage,100);assert(p.pending)
- Object.assign(m.ball,{x:p.x,y:2,z:p.z});assert(m.action(i,6));assert.equal(p.rage,0);assert.equal(m.ball.type,'ultimate')
+ m.cancelInput(i);p.rage=100;assert(!m.action(i,6));assert.equal(p.rage,100);assert(!p.pending);assert(!m.action(i,5));assert(p.pending)
+ Object.assign(m.ball,{x:p.x,y:2,z:p.z});assert(m.action(i,5));assert.equal(p.rage,0);assert(m.ball.kaelUltimate)
 }
 // Net tap, charged clear from the same position, light and full clear depth, both sides and widths.
 for(const width of COURT_WIDTHS)for(const i of [0,1]){
