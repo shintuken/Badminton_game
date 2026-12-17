@@ -1,7 +1,9 @@
 export const TARGET=8
-export const COURT_WIDTHS=[1.35,1.5]
+export const COURT_WIDTHS=[1.35,1.45,1.5]
 export const CHARGE_MAX=.8
-export const CHORD_WINDOW=.085
+export const INPUT_WINDOW=.085
+export const NET_CHARGE_LIMIT=.25
+export const NET_RANGE=2.2
 const AI_PROFILES={easy:{reaction:[.45,.72],late:.29,error:1.6,speed:.49,hit:.8},normal:{reaction:[.22,.40],late:.20,error:1.03,speed:.79,hit:.60},hard:{reaction:[.12,.25],late:.085,error:.55,speed:.94,hit:.55}}
 export const heroes=[
 {name:'Lyra',title:'Nữ hoàng băng giá',role:'Kiểm soát',color:0x74d9ff,armor:0x215988,s:[6,5,9,8,8],passives:['Hàn khí – bỏ nhỏ làm chậm trong 1,4s','Băng tâm – đánh trả lần thứ 3 nhận +8 nộ'],active:'Vùng băng',activeDesc:'Tự động khi bỏ nhỏ Perfect: làm chậm 2s',ult:'Hào Quang Toả Sáng',ultDesc:'Làm chói mắt đối thủ trong thoáng chốc, khó đoán hướng cầu',cd:9},
@@ -13,7 +15,7 @@ export const heroes=[
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const SHOTS={clear:[1.7,3.9],drop:[1.23,1.65],smash:[.91,.72],drive:[1.12,1.0],net:[1.05,1.15],serve:[1.75,2.9],ultimate:[.94,1.15]};
 export class Match{
-constructor(ids=[0,1],mode='duo',difficulty='normal',event=()=>{},options={}){this.width=COURT_WIDTHS.includes(options.width)?options.width:1.35;this.rng=options.rng||Math.random;this.mode=mode;this.difficulty=difficulty;this.event=event;this.ids=ids;this.p=ids.map((id,i)=>({id,i,h:heroes[id],x:0,z:i?-4:4,score:0,sets:0,rage:mode==='training'?100:0,stamina:100,cd:0,blind:0,slow:0,buff:0,ult:0,charges:3,recharge:0,dash:0,swing:0,recovery:0,aim:[0,0],last:'',streak:0,stats:{hits:0,perfect:0,smash:0,ult:0,points:0}}));this.history=[];this.set=1;this.server=0;this.phase='serve';this.rally=0;this.maxRally=0;this.ball=null;this.wait=0;this.time=0;this.aiDelay=.7;this.paused=false;this.presentationHold=false}
+constructor(ids=[0,1],mode='duo',difficulty='normal',event=()=>{},options={}){this.width=COURT_WIDTHS.includes(options.width)?options.width:1.45;this.rng=options.rng||Math.random;this.mode=mode;this.difficulty=difficulty;this.event=event;this.ids=ids;this.p=ids.map((id,i)=>({id,i,h:heroes[id],x:0,z:i?-4:4,score:0,sets:0,rage:mode==='training'?100:0,stamina:100,cd:0,blind:0,slow:0,buff:0,ult:0,charges:3,recharge:0,dash:0,swing:0,recovery:0,aim:[0,0],last:'',streak:0,stats:{hits:0,perfect:0,smash:0,ult:0,points:0}}));this.history=[];this.set=1;this.server=0;this.phase='serve';this.rally=0;this.maxRally=0;this.ball=null;this.wait=0;this.time=0;this.aiDelay=.7;this.paused=false;this.presentationHold=false}
 resetPoint(){this.fooled=false;this.late=false;this.readX=this.readZ=null;this.phase='serve';this.ball=null;this.rally=0;this.aiDelay=.65;for(const p of this.p){p.x=0;p.z=p.i?-4:4;p.blind=0;p.slow=0;p.dash=0;p.swing=0;p.recovery=0;p.buff=0;p.ult=0;p.streak=0;p.pending=null;p.chargeInput=null;p.armed=false;p.burst=null;p.aim=[0,0]}this.event('serve',this.server)}
 gain(p,n){p.rage=clamp(p.rage+n,0,100)}
 move(p,x,z,dt){if(this.presentationHold||this.phase!=='serve'&&this.phase!=='rally')return;if(p.dash>0&&p.burst)[x,z]=p.burst;let n=Math.hypot(x,z);if(n){x/=n;z/=n;p.aim=[x,z];p.moving=true}else p.moving=false;p.dx=x;p.dz=z;let speed=(4.05+p.h.s[0]*.24)*(p.slow>0?(p.id===3?.9:.72):1)*(p.stamina<8?.72:1)*(p.ult>0&&p.id===2?1.42:1)*(p.dash>0?2.8:1)*(p.chargeInput?.held?1-.35*clamp(p.chargeInput.age/CHARGE_MAX,0,1):1);if(p.i&&this.mode==="ai")speed*=AI_PROFILES[this.difficulty].speed;p.x=clamp(p.x+x*speed*dt,-4.42*this.width,4.42*this.width);p.z=clamp(p.z+z*speed*dt,p.i?-7.1:.65,p.i?-.65:7.1)
@@ -21,10 +23,9 @@ if(this.phase==='serve'&&p.i===this.server){
  const center=p.i?-4:4
  p.x=clamp(p.x,-1.6,1.6);p.z=clamp(p.z,center-.75,center+.75)
 }}
-shotType(p,k){
+shotType(p,k,charge=0){
  if(k===6)return 'ultimate'
- if(k===7)return Math.abs(p.z)<2.2?'net':'drop'
- if(k===4)return Math.abs(p.z)<2.2?'net':'clear'
+ if(k===4)return Math.abs(p.z)<NET_RANGE&&charge<=NET_CHARGE_LIMIT?'net':'clear'
  return this.ball.y>=1.25&&p.stamina>=15?'smash':Math.abs(p.z)<2.2?'net':'drive'
 }
 action(i,k,charge=0){
@@ -33,33 +34,31 @@ action(i,k,charge=0){
  if(this.phase==='serve'){if(k===6){this.event('lowrage',i);return false}return this.server===i&&(k===4||k===5)&&this.hit(i)}
  if(!this.ball||this.ball.from===i)return false
  if(k===6){if(p.rage<100){this.event('lowrage',i);return false}this.cancelInput(i);return this.hit(i,'ultimate')}
- return this.hit(i,this.shotType(p,k),charge)
+ if(![4,5].includes(k))return false
+ const ok=this.hit(i,this.shotType(p,k,charge),charge);if(!ok&&p.pending)p.pending.key=k;return ok
 }
-// Keyboard input is distinct from direct action() used by AI and tests. A chord can
-// change the queued stroke before contact; holding never causes repeated strokes.
+// First held stroke wins; no combinations. Holding never causes repeated strokes.
 press(i,k){
  const p=this.p[i]
  if(k===6||this.phase==='serve')return this.action(i,k)
  if(this.paused||this.presentationHold||this.phase!=='rally'||!this.ball||this.ball.from===i||![4,5].includes(k))return false
  const c=p.chargeInput
- if(c&&c.held&&c.key!==k){c.key=7;c.held=true;c.keys|=1<<(k-4);return true}
  if(c?.held)return false
- p.pending=null;p.chargeInput={key:k,keys:1<<(k-4),held:true,age:0,release:false};return true
+ p.pending=null;p.chargeInput={key:k,held:true,age:0,release:false};return true
 }
 release(i,k){
- const c=this.p[i].chargeInput;if(!c||![4,5].includes(k))return false
- c.keys&=~(1<<(k-4));if(c.keys)return true
+ const c=this.p[i].chargeInput;if(!c||c.key!==k)return false
  c.held=false;c.release=true;return true
 }
 cancelInput(i){const p=this.p[i];p.chargeInput=null;p.pending=null}
 tickInput(i,dt){
  const p=this.p[i],c=p.chargeInput;if(!c)return
  if(this.phase!=='rally'||this.ball?.from===i){p.chargeInput=null;return}
- if(c.held)c.age=Math.min(CHARGE_MAX,c.age+dt)
+ if(c.held){const prev=c.age;c.age=Math.min(CHARGE_MAX,c.age+dt);if(prev<CHARGE_MAX&&c.age===CHARGE_MAX)this.event('chargeMax',i)}
  if(c.release){p.chargeInput=null;this.action(i,c.key,clamp(c.age/CHARGE_MAX,0,1));return}
- if(c.age>=CHORD_WINDOW&&this.quality(p)!=='miss'&&p.recovery<=0){p.chargeInput=null;this.action(i,c.key,clamp(c.age/CHARGE_MAX,0,1))}
+ if(c.age>=INPUT_WINDOW&&this.quality(p)!=='miss'&&p.recovery<=0){p.chargeInput=null;this.action(i,c.key,clamp(c.age/CHARGE_MAX,0,1))}
 }
-preview(i,k=4){const b=this.ball,p=this.p[i],o=this.p[1-i];if(!b||this.phase!=='rally'||b.from===i)return null;const type=this.shotType(p,p.chargeInput?.key??k);const dist=p.aim[0],toward=p.aim[1]*(i?1:-1);const tx=Math.abs(dist)>.15?Math.sign(dist)*(p.id===4?4.02:3.65)*this.width:clamp(-o.x*.35,-1.2*this.width,1.2*this.width);let base=type==='drop'||type==='net'?1.3:type==='clear'?6.25:type==='drive'?4.15:4.8;if(toward>.4&&type!=='net')base=Math.max(1.2,base-1.1);else if(toward<-.4)base=Math.min(6.85,base+.6);return{x:tx,z:base*(i?1:-1),type}}
+preview(i,k=4){const b=this.ball,p=this.p[i],o=this.p[1-i];if(!b||this.phase!=='rally'||b.from===i)return null;const charge=p.chargeInput?clamp(p.chargeInput.age/CHARGE_MAX,0,1):0;const type=this.shotType(p,p.chargeInput?.key??k,charge);const dist=p.aim[0],toward=p.aim[1]*(i?1:-1);const tx=Math.abs(dist)>.15?Math.sign(dist)*(p.id===4?4.02:3.65)*this.width:clamp(-o.x*.35,-1.2*this.width,1.2*this.width);let base=type==='drop'||type==='net'?1.3:type==='clear'?5.35+1.4*charge:type==='drive'?4.15:4.8;if(toward>.4&&type!=='net')base=Math.max(1.2,base-1.1);else if(toward<-.4&&type!=='net')base=Math.min(6.85,base+.6);if(type==='net')base=.98+.42*charge;return{x:tx,z:base*(i?1:-1),type}}
  dash(i,dir=[0,0]){
  const p=this.p[i]
  if(this.paused||this.presentationHold||this.phase!=='rally'||!p.charges||p.dash>0)return false
@@ -74,11 +73,11 @@ hit(i,type='clear',charge=0,buffer=true){if(this.paused||this.presentationHold)r
 launch(i,type,q,charge){let p=this.p[i],o=this.p[1-i],prev=this.ball,serve=type==='serve';const ultimate=type==='ultimate';
 if(ultimate){p.armed=false;p.rage=0;p.stats.ult++;p.ult=p.id===2?5:p.id===3?3:0;if(p.id===0)o.blind=.82;this.event('ultimate',i)}
 charge=clamp(charge,0,1);let dist=p.aim[0],toward=p.aim[1]*(i?1:-1),tx=Math.abs(dist)>.15?Math.sign(dist)*(p.id===4?4.02:3.65)*this.width:clamp(-o.x*.35,-1.2*this.width,1.2*this.width);if(q!=='perfect'&&!serve)tx=clamp(tx+(this.rng()-.5)*(11-p.h.s[2])*.09*(1-.55*charge),-4.22*this.width,4.22*this.width);
-let base=type==='drop'||type==='net'?1.3:type==='clear'||serve?6.25:type==='drive'?4.15:4.8;
-if(toward>.4&&!serve&&type!=='net')base=Math.max(1.2,base-1.1);else if(toward<-.4)base=Math.min(6.85,base+.6);
+let base=type==='drop'||type==='net'?1.3:type==='clear'?5.35+1.4*charge:serve?6.25:type==='drive'?4.15:4.8;
+if(toward>.4&&!serve&&type!=='net')base=Math.max(1.2,base-1.1);else if(toward<-.4&&type!=='net')base=Math.min(6.85,base+.6);
 const easy=this.mode==='ai'&&this.difficulty==='easy'
 if(i&&(easy||this.lesson)){tx=this.lesson?0:(Math.random()-.5)*(serve?2.3:4.6);base=this.lesson?5:4.6+Math.random()*.9}
-if(type==='clear')base=Math.min(6.85,base+.5*charge);if(['net','drop'].includes(type))base=Math.max(.78,base-.42*charge);let tz=base*(i?1:-1),sx=serve?p.x:prev.x,sz=serve?p.z:prev.z,sy=serve?1.3:prev.y;
+if(type==='net'&&(!i||(!easy&&!this.lesson)))base=.98+.42*charge;else if(type==='drop')base=Math.max(.78,base-.42*charge);let tz=base*(i?1:-1),sx=serve?p.x:prev.x,sz=serve?p.z:prev.z,sy=serve?1.3:prev.y;
 let [duration,arc]=SHOTS[type];duration+=Math.hypot(tx-sx,tz-sz)*.033;
 if(q==='perfect')duration*=.93;if(type==='smash'){p.stamina-=15;p.stats.smash++;duration*=1-(p.h.s[1]-5)*.023;if(p.id===1)duration*=.88;}
 if(type==='ultimate'&&p.id===1)duration*=.78;if(type==='ultimate'&&p.id===2)duration*=1.22;
@@ -136,7 +135,7 @@ if(this.mode==='duo')this.move(this.p[1],...dirs[1],dt);else this.ai(dt);
 if(this.presentationHold||this.phase!=='rally')return;let b=this.ball;b.t+=dt/b.duration;let t=clamp(b.t,0,1);if(this.fooled&&t>=.42){this.readX=b.tx;this.readZ=b.tz;this.fooled=false}
 if(b.decoy?.active&&t>=.76)b.decoy={...b.decoy,active:false}
 let u=b.type==='smash'||b.ultimate?t+.18*t*(1-t):t;b.x=b.sx+(b.tx-b.sx)*u+b.curve*Math.sin(Math.PI*u);b.z=b.sz+(b.tz-b.sz)*u;b.y=b.sy*(1-u)+4*b.arc*u*(1-u);
-for(const p of this.p){if(p.pending){p.pending.left-=dt;if(p.pending.left<=0){p.pending=null;this.event("early",p.i)}else this.hit(p.i,p.pending.type,p.pending.charge,false)}}
+for(const p of this.p){if(p.pending){p.pending.left-=dt;if(p.pending.left<=0){p.pending=null;this.event("early",p.i)}else this.hit(p.i,p.pending.key?this.shotType(p,p.pending.key,p.pending.charge):p.pending.type,p.pending.charge,false)}}
 if(b!==this.ball)return;for(const p of this.p){this.tickInput(p.i,dt);if(b!==this.ball||this.presentationHold)return}if(t>=1)this.point(b.from)}
 ai(dt){let p=this.p[1],b=this.ball;if(this.phase==='serve'){if(this.server===1&&this.aiDelay<=0)this.hit(1);return}if(!b)return;
 const easy=this.mode==='ai'&&this.difficulty==='easy'

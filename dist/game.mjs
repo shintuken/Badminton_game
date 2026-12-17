@@ -182,7 +182,8 @@ function shock(pos,col,r=.4){if(!settings.effects)return;let m=ring(scene,pos.x,
 let shake=0,zoom=0,noticeUntil=0,notices='',lastBall,mode='duo',ids=[0,1],selected=0,match=null,screen='lobby',keys=new Set(),holds={},portraits=[],audio,pausedFromModal=false;
 let settings={softFlash:false,volume:.45,effects:true,quality:'high',bindings:[['KeyW','KeyA','KeyS','KeyD','KeyF','KeyG','KeyC','KeyV','KeyQ','KeyE','KeyR'],['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyJ','KeyK','KeyL','KeyM','KeyU','KeyI','KeyO']]};try{let stored=JSON.parse(localStorage.getItem('shuttlePrefs'));if(stored)settings={...settings,...stored}}catch{}
 if(!settings.rig29){settings.characterArt='mesh';settings.rig29=true;savePrefs()};if(!settings.rig30){settings.characterArt='mesh';settings.rig30=true;savePrefs()};if(!settings.rig31){settings.characterArt='chibi';settings.rig31=true;savePrefs()};if(!settings.rig32){settings.characterArt='mesh';settings.rig32=true;savePrefs()};let reviewFront=false;settings.music??=.32
-settings.courtWidth=COURT_WIDTHS.includes(settings.courtWidth)?settings.courtWidth:1.35;
+settings.courtWidth=COURT_WIDTHS.includes(settings.courtWidth)?settings.courtWidth:1.45;
+settings.chargePosition=settings.chargePosition==='bottom'?'bottom':'head';
 settings.bindings=settings.bindings.map(k=>k.length===11?[...k.slice(0,6),k[9]]:k)
 if(!settings.layout22){
  const defaults=[['KeyF','KeyG','KeyE'],['KeyJ','KeyK','KeyI']]
@@ -194,9 +195,9 @@ if(!settings.layout22){
  settings.layout22=true;savePrefs()
 }
 if(!settings.layout33){const old=settings.bindings;const defaults=[['KeyF','KeyG','KeyE'],['KeyJ','KeyK','KeyI']];if(defaults.every((a,i)=>a.every((v,j)=>old[i][j+4]===v))){old[0].splice(4,3,'KeyH','KeyJ','KeyK');old[1].splice(4,3,'Digit8','Digit9','Digit0')}settings.layout33=true;savePrefs()}
-function introKeys(){$('keyIntro').textContent=settings.bindings.map((k,i)=>'P'+(i+1)+'  '+k.slice(4).map(keyLabel).join(' / ')).join('　 ·　 ')+'　 Phông · Đập · Ultimate · Giữ tích lực · Shift lướt'}
+function introKeys(){$('keyIntro').textContent=settings.bindings.map((k,i)=>'P'+(i+1)+'  '+k.slice(4).map(keyLabel).join(' / ')).join('　 ·　 ')+'　 Phông / Bỏ nhỏ · Đập · Ultimate · Giữ tích lực · Shift lướt'}
 introKeys()
-const labels=['Lên','Trái','Xuống','Phải','Đánh / Giao cầu','Tấn công','Tuyệt kỹ (100 nộ)']
+const labels=['Lên','Trái','Xuống','Phải','Phông / Bỏ nhỏ / Giao cầu','Tấn công','Tuyệt kỹ (100 nộ)']
 const playMusic=soundtrack(()=>match,settings)
 let musicStarted=false
 function musicLabel(){$('music').textContent=musicStarted&&settings.music?'♫ Tắt nhạc':'♫ Bật nhạc'}
@@ -338,7 +339,7 @@ function showFrame(dt,now){
  return false
 }
 
-function event(type,i,data){const p=match.p[i],pos=V(p.x,1.5,p.z),co=p.h.color;broadcast(type,i,data,p);
+function event(type,i,data){const p=match.p[i],pos=V(p.x,1.5,p.z),co=p.h.color;if(type==='chargeMax'){sound(700,.12,'sine',1120);return}broadcast(type,i,data,p);
 if(type==='hit'){trailCount=0;if(cut){models.forEach((_,j)=>updateHero(j,0,match.time));renderBall();updateHUD()}strike(p,['smash','ultimate'].includes(data.type),data.q==='perfect')
 if(!i&&lesson>0){
  if(lesson===1&&++lessonHits>=3)lesson=2
@@ -726,11 +727,9 @@ function updateHUD(){
   })
   ab.style.cssText=cssHero(h)
   const status=a.rage>=100?'Tuyệt kỹ':'Nộ '+Math.floor(a.rage)+'%'
-  const keycaps=[serve&&i===match.server?'Giao cầu':'Phông / Kê',a.stamina<15?'Tạt cầu':'Smash / Tạt',status].map((label,j)=>'<div class="ability '+(j===2?(a.rage>=100?'ready':'waiting'):'')+'"><em>'+k[j+4]+'</em><b>'+label+'</b></div>').join('')
+  const keycaps=[serve&&i===match.server?'Giao cầu':'Phông / Bỏ nhỏ',a.stamina<15?'Tạt cầu':'Smash / Tạt',status].map((label,j)=>'<div class="ability '+(j===2?(a.rage>=100?'ready':'waiting'):'')+'"><em>'+k[j+4]+'</em><b>'+label+'</b></div>').join('')
   const dash='<span class="dashes">'+[0,1,2].map(j=>'<i style="--fill:'+(j<a.charges?100:j===a.charges?100*(1-a.recharge/2.5):0)+'%"></i>').join('')+'</span>'
-  const power=Math.round(Math.min(1,(a.chargeInput?.age||0)/CHARGE_MAX)*100)
-  const charge='<div class="charge-readout '+(power>=95?'max':'')+'" '+(!a.chargeInput?'hidden':'')+'><b>'+(a.chargeInput?.key===7?'BỎ NHỎ':power>=95?'MAX POWER':'TÍCH LỰC')+' '+power+'%</b><div><i style="width:'+power+'%"></i></div></div>'
-  const markup=cpu?'':charge+'<div class="ability-row '+(i?'right':'')+'">'+keycaps+'</div><div class="movehint '+(i?'right':'')+'">'+k.slice(0,4).join(' ')+'　 Shift'+(mode==='duo'?(i?' phải':' trái'):'')+' '+dash+'</div>'
+  const markup=cpu?'':'<div class="ability-row '+(i?'right':'')+'">'+keycaps+'</div><div class="movehint '+(i?'right':'')+'">'+k.slice(0,4).join(' ')+'　 Shift'+(mode==='duo'?(i?' phải':' trái'):'')+' '+dash+'</div>'
   if(ab.dataset.markup!==markup){ab.innerHTML=markup;ab.dataset.markup=markup}
  }
  const deciding=p.filter(a=>a.score===TARGET-1),live=serve||match.phase==='rally'
@@ -755,13 +754,14 @@ function closeModal(){rebind=null;$('modal').hidden=true;if(match&&pausedFromMod
 $('close').onclick=closeModal;
 function pause(){if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=start}
 $('pause').onclick=pause;
-$('help').onclick=()=>modal('<h2>Ba nút · Tích lực</h2><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. Giữ hai nút đánh cùng lúc để bỏ nhỏ. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Kê</b>: phông sâu, tự kê khi sát lưới. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Nội tại kích hoạt tự động.</p><p>Shift lướt 3 lượt, hồi mỗi 2,5 giây. Chọn sân ×1.35 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
-$('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input type="range" id="bgm" min="0" max="1" step=".01" value="'+settings.music+'"></label><label>Hiệu ứng âm thanh <input id="volume" type="range" min="0" max="1" step=".05" value="'+settings.volume+'"></label><label>Âm lượng khán đài <input id="stands" type="range" min="0" max="1" step=".05" value="'+settings.stands+'"></label><div class="listen"><button id="attackTest">Nghe cú đập</button> <button id="winTest">Nghe thắng set</button></div><label>Hiệu ứng kỹ năng <input type="checkbox" id="effects" '+(settings.effects?'checked':'')+'></label><label>Phong cách nhân vật <select id="characterArt"><option value="mesh">3D Chibi · Ionic Spark V3.3a</option><option value="chibi">Chibi 2.5D (Volt · 20 frame)</option><option value="anime">Anime 2.5D (Cả 5 tướng)</option></select></label><label>Chất lượng đồ họa <select id="quality"><option value="high">Cao</option><option value="low">Thấp</option></select></label><h3>Đổi phím</h3><p>Chọn ô và nhấn phím mới. Phím trùng sẽ được hoán đổi.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td>'+[0,1].map(p=>'<td><button class="rebind" data-p="'+p+'" data-k="'+i+'">'+keyLabel(settings.bindings[p][i])+'</button></td>').join('')+'</tr>').join('')+'</table>');for(const [k,label] of Object.entries({softFlash:'Giảm chớp sáng (Soft/Dark Flash)',crowd:'Tiếng khán giả',cinema:'Ảnh cắt Ultimate (tạm dừng cầu)',replays:'Tự động phát lại pha nổi bật'})){
+$('help').onclick=()=>modal('<h2>Ba nút · Tích lực</h2><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. Bấm nhanh nút phông khi gần lưới để bỏ nhỏ; giữ để phông sâu. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Bỏ nhỏ</b>: lực thấp (tối đa 25%) khi sát lưới sẽ bỏ nhỏ; gồng lực để phông sâu. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Nội tại kích hoạt tự động.</p><p>Shift lướt 3 lượt, hồi mỗi 2,5 giây. Chọn sân ×1.35, ×1.45 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
+$('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input type="range" id="bgm" min="0" max="1" step=".01" value="'+settings.music+'"></label><label>Hiệu ứng âm thanh <input id="volume" type="range" min="0" max="1" step=".05" value="'+settings.volume+'"></label><label>Âm lượng khán đài <input id="stands" type="range" min="0" max="1" step=".05" value="'+settings.stands+'"></label><div class="listen"><button id="attackTest">Nghe cú đập</button> <button id="winTest">Nghe thắng set</button></div><label>Hiệu ứng kỹ năng <input type="checkbox" id="effects" '+(settings.effects?'checked':'')+'></label><label>Phong cách nhân vật <select id="characterArt"><option value="mesh">3D Chibi · Ionic Spark V3.3a.1</option><option value="chibi">Chibi 2.5D (Volt · 20 frame)</option><option value="anime">Anime 2.5D (Cả 5 tướng)</option></select></label><label>Chất lượng đồ họa <select id="quality"><option value="high">Cao</option><option value="low">Thấp</option></select></label><label>Vị trí thanh tích lực <select id="chargePosition"><option value="head">Trên đầu nhân vật</option><option value="bottom">Giữa dưới màn hình</option></select></label><h3>Đổi phím</h3><p>Chọn ô và nhấn phím mới. Phím trùng sẽ được hoán đổi.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td>'+[0,1].map(p=>'<td><button class="rebind" data-p="'+p+'" data-k="'+i+'">'+keyLabel(settings.bindings[p][i])+'</button></td>').join('')+'</tr>').join('')+'</table>');for(const [k,label] of Object.entries({softFlash:'Giảm chớp sáng (Soft/Dark Flash)',crowd:'Tiếng khán giả',cinema:'Ảnh cắt Ultimate (tạm dừng cầu)',replays:'Tự động phát lại pha nổi bật'})){
  const row=document.createElement('label'),toggle=document.createElement('input')
  row.textContent=label;toggle.type='checkbox';toggle.checked=settings[k];row.append(toggle)
  $('modalContent').querySelector('h3').before(row)
  toggle.onchange=()=>{settings[k]=toggle.checked;savePrefs();if(k==='crowd'&&!toggle.checked)silence()}
 }
+$('chargePosition').value=settings.chargePosition;$('chargePosition').onchange=e=>{settings.chargePosition=e.target.value;savePrefs()};
 $('stands').oninput=e=>{settings.stands=+e.target.value;silence();savePrefs()}
 $('attackTest').onclick=()=>react(0,settings,true);$('winTest').onclick=()=>react(2,settings,true)
 $('bgm').oninput=e=>{settings.music=+e.target.value;musicStarted=true;playMusic();musicLabel();savePrefs()};$('quality').value=settings.quality;$('characterArt').value=settings.characterArt;$('characterArt').onchange=e=>{settings.characterArt=e.target.value;savePrefs();if(match)models.forEach((_,i)=>updateHero(i,0,match.time))};$('volume').oninput=e=>{settings.volume=+e.target.value;silence();savePrefs()};$('effects').onchange=e=>{settings.effects=e.target.checked;savePrefs()};$('quality').onchange=e=>{settings.quality=e.target.value;applyQuality();savePrefs()};document.querySelectorAll('.rebind').forEach(b=>b.onclick=()=>{rebind=b;b.textContent='Nhấn phím…'})};
@@ -783,7 +783,27 @@ addEventListener('keyup',e=>{keys.delete(e.code);if(!match||match.paused||cut||t
 addEventListener('blur',()=>{keys.clear();holds={};if(tape.playing)endReplay();if(match&&!match.paused&&match.phase!=='over')pause()});
 function dirs(){return settings.bindings.map(k=>[+keys.has(k[3])- +keys.has(k[1]),+keys.has(k[2])- +keys.has(k[0])])}
 selectUI();let last=performance.now(),hudTick=0;
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;if(!match)return;
+const chargeNodes=[0,1].map(i=>$('charge'+i)),chargeProjection=V(0,0,0);
+function updateChargeHUD(){
+ camera.updateMatrixWorld();
+ for(let i=0;i<2;i++){
+  const el=chargeNodes[i],p=match?.p[i],c=p?.chargeInput;
+  const show=!!c&&screen==='game'&&match.phase==='rally'&&!match.paused&&!cut&&!tape.playing&&(i===0||mode==='duo');
+  el.hidden=!show;if(!show)continue;
+  const power=Math.min(1,c.age/CHARGE_MAX),pct=Math.floor(power*100),max=power>=1;
+  el.classList.toggle('max',max);el.classList.toggle('bottom-charge',settings.chargePosition==='bottom');
+  el.querySelector('b').textContent=(mode==='duo'?'P'+(i+1)+' · ':'')+(max?'MAX CHARGE':pct+'%');
+  el.querySelector('i').style.width=pct+'%';
+  if(settings.chargePosition==='head'){
+   chargeProjection.set(p.x,2.85,p.z).project(camera);
+   const x=Math.max(64,Math.min(innerWidth-64,(chargeProjection.x+1)*innerWidth/2)),y=Math.max(152,Math.min(innerHeight-115,(1-chargeProjection.y)*innerHeight/2));
+   el.style.left=x+'px';el.style.top=y+'px';
+  }else{
+   el.style.left=mode==='duo'?(i?'calc(50% + 66px)':'calc(50% - 66px)'):'50%';el.style.top='';
+  }
+ }
+}
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;if(!match){chargeNodes.forEach(el=>el.hidden=true);return;}
 serviceZone.visible=match.phase==='serve'&&!tape.playing
 serviceZone.position.z=match.server?-4:4
 const showing=showFrame(dt,now);if(match&&!showing){if(mode==='training')match.p[0].rage=Math.min(100,match.p[0].rage+dt*12);if(freeze>0)freeze-=dt
@@ -792,7 +812,7 @@ else if(!match){models.forEach((m,i)=>{m.position.set(0,0,i?-4:4);m.userData.rig
 if(!match?.paused&&!cut){for(let i=fx.length-1;i>=0;i--){let f=fx[i];f.life-=dt;if(f.life<=0){scene.remove(f.m);if(f.v&&particlePool.length<128)particlePool.push(f);else f.m.material.dispose();if(f.ring)f.m.geometry.dispose();fx[i]=fx[fx.length-1];fx.pop();continue}f.m.material.opacity=f.life/f.max;if(f.slash){f.m.rotation.z+=dt*f.spin;f.m.scale.addScalar(dt*1.8)}else if(f.ring)f.m.scale.addScalar(dt*3);else{f.m.position.addScaledVector(f.v,dt);f.v.y-=dt*4}}}
 shake=Math.max(0,shake-dt);zoom=Math.max(0,zoom-dt);const target=defaultCam.clone();if(screen==='lobby')target.set(5,10,15.4);else if(settings.effects&&zoom>0)target.multiplyScalar(1-.10*zoom/.5);if(renderer.isSoftware){camera.position.copy(defaultCam);renderer.domElement.style.transform=settings.effects&&shake>0?`scale(1.012) translate(${(Math.random()-.5)*shake*20}px,${(Math.random()-.5)*shake*16}px)`:""}else camera.position.lerp(target,.09);if(!renderer.isSoftware&&settings.effects&&shake>0){camera.position.x+=(Math.random()-.5)*shake*.3;camera.position.y+=(Math.random()-.5)*shake*.3}camera.lookAt(0,.1,-.6)
 $('message').textContent=!cut&&!tape.playing&&now<noticeUntil?notices:''
-renderer.render(scene,camera)
+renderer.render(scene,camera);updateChargeHUD()
 }
 // Cinematic-only elemental geometry. Never affects shuttle physics.
 const ultimateLayers=heroes.map((h,id)=>{

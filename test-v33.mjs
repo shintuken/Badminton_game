@@ -6,16 +6,16 @@ function incoming(i=0,width=1.35){
  Object.assign(m.ball,{x:9,y:2,z:p.z});return [m,p]
 }
 for(const width of COURT_WIDTHS)for(const i of [0,1]){
- for(const k of [4,5,7]){
+ for(const k of [4,5]){
   const [m,p]=incoming(i,width)
-  assert(m.press(i,k===7?4:k))
-  if(k===7)assert(m.press(i,5))
+  assert(m.press(i,k))
+  assert(!m.press(i,k===4?5:4));assert.equal(p.chargeInput.key,k)
   m.tickInput(i,.4);assert.equal(p.chargeInput.age,.4)
-  // Same accumulated charge must survive switching to the chord.
+  // A second key is ignored and cannot steal accumulated charge.
   m.tickInput(i,.8);assert.equal(p.chargeInput.age,CHARGE_MAX)
   Object.assign(m.ball,{x:p.x,y:2,z:p.z})
   m.tickInput(i,.016);assert.equal(m.ball.from,i)
-  assert.equal(m.ball.type,k===4?'clear':k===5?'smash':'drop')
+  assert.equal(m.ball.type,k===4?'clear':'smash')
   assert.equal(m.ball.charge,1);assert.equal(p.chargeInput,null)
   const hits=p.stats.hits;m.tickInput(i,.5);assert.equal(p.stats.hits,hits)
  }
@@ -27,6 +27,16 @@ for(const width of COURT_WIDTHS)for(const i of [0,1]){
  m.cancelInput(i);p.rage=100;assert(!m.action(i,6));assert.equal(p.rage,100);assert(p.pending)
  Object.assign(m.ball,{x:p.x,y:2,z:p.z});assert(m.action(i,6));assert.equal(p.rage,0);assert.equal(m.ball.type,'ultimate')
 }
+// Net tap, charged clear from the same position, light and full clear depth, both sides and widths.
+for(const width of COURT_WIDTHS)for(const i of [0,1]){
+ function shot(z,charge,key=4){const [m,p]=incoming(i,width);p.z=z*(i?-1:1);Object.assign(m.ball,{x:p.x,y:2,z:p.z});assert(m.action(i,key,charge));return m.ball}
+ const light=shot(1.5,0),heavy=shot(1.5,1),farLight=shot(4,0),farHeavy=shot(4,1)
+ assert.equal(light.type,'net');assert(Math.abs(light.tz)<1.2);assert.equal(heavy.type,'clear');assert(Math.abs(heavy.tz)>6)
+ assert.equal(farLight.type,'clear');assert(Math.abs(farHeavy.tz)>Math.abs(farLight.tz));assert.equal(shot(1.5,.25).type,'net');assert.equal(shot(1.5,.26).type,'clear')
+ const [m,p]=incoming(i,width);p.z=1.5*(i?-1:1);assert(m.press(i,4));assert(m.release(i,4));Object.assign(m.ball,{x:p.x,y:1.2,z:p.z});m.tickInput(i,.01);assert.equal(m.ball.type,'net')
+}
+{const events=[];const [m,p]=incoming();m.event=(t)=>events.push(t);m.press(0,5);m.tickInput(0,.4);m.tickInput(0,.4);m.tickInput(0,.2);assert.equal(events.filter(x=>x==='chargeMax').length,1)}
+assert.equal(new Match().width,1.45)
 // Charge forces position trade-off and faster attack without shrinking recovery/physics windows to zero.
 {const [a,p]=incoming(),[b,q]=incoming();a.press(0,5);a.tickInput(0,.8);a.move(p,1,0,.1);b.move(q,1,0,.1);assert(p.x<q.x*.66);Object.assign(a.ball,{x:p.x,y:2,z:p.z});Object.assign(b.ball,{x:q.x,y:2,z:q.z});a.tickInput(0,.01);b.action(0,5);assert(a.ball.duration<b.ball.duration);assert(a.ball.duration>=.57)}
 // New active passives trigger automatically on valid contacts; K not armed and doesn't activate on low rage.
@@ -51,4 +61,4 @@ for(const width of COURT_WIDTHS){
  assert(rates.easy<rates.normal&&rates.normal<rates.hard)
  assert(rates.normal>0&&rates.normal<120&&rates.hard<120,'both bots must be beatable in corner test')
 }
-console.log('PASS V3.3a controls, charge, chord, direct Ultimate, court bounds, automatic passives and AI stress')
+console.log('PASS V3.3a controls, charge, single-key drop, direct Ultimate, court bounds, automatic passives and AI stress')
