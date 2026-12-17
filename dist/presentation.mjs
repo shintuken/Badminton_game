@@ -31,7 +31,7 @@ export function poseState(p,ball,phase,time){
  if(p.dash>0&&['serve','rally'].includes(phase)){
   return {key:'dash',bounce:.075,lean:(p.dx||0)*-.12,scale:1}
  }
- if(p.pending||high&&!p.moving)return {key:low?'low':'windup',bounce:0,lean:0,scale:1}
+ if(p.pending||p.chargeInput||high&&!p.moving)return {key:low?'low':'windup',bounce:0,lean:0,scale:1}
  if(p.moving&&movement>.05&&['serve','rally'].includes(phase)){
   const step=Math.sin(time*17)
   return {key:step>=0?'run':'run2',bounce:Math.abs(step)*.065,lean:(p.dx||0)*-.07,scale:1}
