@@ -4,7 +4,7 @@ export class Replay {
  record(m){
   if(!m.ball||this.playing)return
   const time=m.time
-  const frame={time,ball:{...m.ball},p:m.p.map(p=>({...p,aim:[...p.aim]}))}
+  const frame={time,ball:{...m.ball,glare:m.ball.glare?{...m.ball.glare}:null,tempo:m.ball.tempo?{...m.ball.tempo}:null},holes:(m.holes||[]).map(h=>({...h})),p:m.p.map(p=>({...p,aim:[...p.aim]}))}
   if(this.frames.at(-1)?.time===time)this.frames.pop()
   this.frames.push(frame)
   while(this.frames.length>2&&time-this.frames[1].time>2.5)this.frames.shift()

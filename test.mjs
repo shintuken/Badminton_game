@@ -90,7 +90,7 @@ for(let id=0;id<5;id++)for(let i=0;i<2;i++){
 }
 // The AI may launch an Ultimate from inside update(). Verify t is still exactly zero.
 {
- const g=new Match([0,1],'ai','hard',(e)=>{if(e==='ultimate')g.presentationHold=true})
+ const g=new Match([0,1],'ai','hard',(e)=>{if(e==='ultimate')g.presentationHold=true},{rng:()=>.5})
  g.action(0,4);g.p[1].rage=100;g.aiDelay=0;g.late=false
  g.readX=g.p[1].x;g.readZ=g.p[1].z
  Object.assign(g.ball,{x:0,y:2,z:g.p[1].z,t:.9})
@@ -177,16 +177,13 @@ for(let id=0;id<5;id++){
  const g=new Match([0,1],'ai','normal')
  g.ball={x:0,y:2,z:4,from:1}
  g.launch(0,'ultimate','good',0)
- assert.equal(g.p[1].blind,.82)
- assert(g.aiDelay>=.54&&g.aiDelay<=1.1)
- g.update(.42)
- assert(Math.abs(g.p[1].blind-.4)<1e-8)
- g.update(.41)
  assert.equal(g.p[1].blind,0)
- g.ball={x:0,y:2,z:4,from:1}
- g.launch(0,'ultimate','good',0)
- g.resetPoint()
- assert.equal(g.p[1].blind,0)
+ assert.equal(g.ball.glare.active,false)
+ g.update(.39);assert.equal(g.ball.glare.active,false)
+ g.update(.01);assert.equal(g.ball.glare.active,true)
+ assert(g.p[1].blind>0)
+ g.resetPoint();assert.equal(g.p[1].blind,0)
+
 }
 for(const aim of [-1,0,1]){
  const g=new Match([4,1],'ai','normal',()=>{},{rng:()=>.1})
