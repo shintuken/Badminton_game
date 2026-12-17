@@ -66,8 +66,10 @@ export function animatePose(track,p,ball,phase,time,dt){
  if(pose.key==='windup')pose.lean=.024
  if(pose.key==='contact'||pose.key==='recover'){
   const progress=1-p.swing/.34
-  pose.lean=-.048*Math.sin(progress*Math.PI*1.5)
-  pose.bounce=.095*Math.max(0,1-progress*2.1)**2
+  const strength=p.last==='smash'?1.25:p.last==='clear'?.82:.65
+  pose.lean=-.048*strength*Math.sin(progress*Math.PI*1.5)
+  pose.bounce=.095*strength*Math.max(0,1-progress*2.1)**2
+  pose.scale=1+.025*strength*Math.sin(Math.PI*Math.max(0,Math.min(1,progress)))
  }
  const ease=1-Math.exp(-step*30)
  for(const key of ['scale','lean','bounce']){

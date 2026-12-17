@@ -109,3 +109,9 @@ body{background:#070e1b}header{height:62px;padding:10px 3%;border-bottom:1px sol
 #roundInfo.timed{background:#63ebb9;color:#06291f;border-color:white}
 @media(max-width:970px){.ability{min-width:0;flex-direction:column;height:48px;padding:4px 6px;gap:2px}.ability b{font-size:10px}.ability em{font-size:12px;padding:2px 5px}.fighter,.fighter.right{grid-template-columns:1fr}.fighter img{display:none}.score-top{grid-template-columns:1fr 145px 1fr;gap:6px}.movehint{font-size:10px}.dashes i{width:14px}}
 @media(max-height:730px){.score-top{top:47px}.scorebox #score{font-size:25px}.fighter,.fighter.right{padding:4px 7px}.fighter img{height:53px}.meter{margin-top:2px}.scorebox{padding:3px}#message{top:126px}.bottomhud{bottom:6px}}
+
+#roundBanner{position:absolute;top:43%;left:-2%;width:104%;padding:16px;text-align:center;color:#f6fff9;font:900 clamp(25px,5vw,68px)/1.1 Arial;letter-spacing:.09em;background:linear-gradient(90deg,transparent,#07734fe8 22%,#0b9164ee 78%,transparent);border-block:2px solid #8fffce;text-shadow:0 3px 12px #102b22;pointer-events:none;z-index:18}
+#roundBanner.loss{background:linear-gradient(90deg,transparent,#922f3ce8 22%,#9d2539ee 78%,transparent);border-color:#ffa2a7}
+#roundBanner[hidden]{display:none}
+/* Panoramic concept art shows only the skyline; court and net are true 3D. */
+#vista{height:31%;background-position:center top;background-size:cover;mask-image:linear-gradient(black 52%,transparent);opacity:.9}

@@ -28,3 +28,6 @@ node test.mjs
 The chibi models are procedural 3D prototypes, not final sculpted GLB characters. Automated gameplay and rig tests pass. Browser inspection used the Canvas fallback; WebGL device performance still requires verification.
 
 The Three.js license is included in `dist/THREE-LICENSE`. The game is a standalone static site; no backend or secret credentials are required.
+
+### Balance tuning (V3.3c)
+Edit [dist/skill-balance.mjs](dist/skill-balance.mjs). The five sections are Lyra, Kael, Zephyr, Titan and Volt. Values named `Time` are seconds; speed multipliers use 1 = normal; rage uses 0–100; opacity and probability use 0–1. Hero stats array order is speed, power, accuracy, defence, rage. Reload after updating the source; staging requires deployment of the changed source. Keep a copy of the current defaults before experimenting. Run `node test.mjs && node test-v33.mjs && node test-v33b.mjs` to check defaults (balance assertions must be revised deliberately when defaults change).
