@@ -16,8 +16,8 @@ for(const [type,charge,perfect,ultimate,counter,freeze,shake] of [
  ['drop',0,false,false,false,.025,0],
  ['net',0,true,false,false,.042,0],
  ['drive',.45,false,false,false,.042,.1],
- ['smash',0,false,false,false,.072,.22],
- ['ultimate',0,true,true,false,.095,.3],
+ ['smash',0,false,false,false,.040,.22],
+ ['ultimate',0,true,true,false,.110,.3],
  ['clear',0,false,false,true,.072,.22],
 ]){
  const impact=strokeImpact(type,charge,perfect,ultimate,counter)

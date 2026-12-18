@@ -1,8 +1,9 @@
 import {DashFeel} from './dash-feel.mjs'
+import {SmashFeel,racketPoints} from './smash-feel.mjs'
 import {OnlineClient} from './net.mjs'
 import {MatchFlow,ROUND_TIME,START_TIME,FINISH,reactionClip} from './flow.mjs'
 import {SKILL_BALANCE as S,FLOW_BALANCE,DASH_BALANCE,VFX_BALANCE} from './skill-balance.mjs'
-import {shotFeel,strokeImpact} from './shot-feel.mjs'
+import {shotFeel,strokeImpact,smashProfile,smashMotion} from './shot-feel.mjs'
 import {champion,animate} from './rig.mjs'
 import {loadGLB,loadGLBClips,attachRacket,trimClip,cloneCompanionClip} from './glb.mjs'
 import {react,silence} from './stands.mjs'
@@ -140,7 +141,7 @@ function heroModel(id,slot=0){
  if(GLB_HEROES[id]&&typeof fetch==='function'&&typeof URL!=='undefined'&&URL.createObjectURL){
   const cfg=GLB_HEROES[id]
   g.userData.glbReady=loadGLB(cfg.url,cfg).then(async glb=>{
-   if(cfg.racketColor)attachRacket(glb,{color:cfg.racketColor,rimColor:cfg.rimColor})
+   if(cfg.racketColor)glb.racket=attachRacket(glb,{color:cfg.racketColor,rimColor:cfg.rimColor})
    if(cfg.companion){
     const list=Array.isArray(cfg.companion)?cfg.companion:[{url:cfg.companion,names:['run','wait']}]
     const restHip=glb.rest['mixamorig:Hips']?.p.y||.366
@@ -170,6 +171,7 @@ function heroModel(id,slot=0){
  modelPool[slot].set(id,g);return g
 }
 const dashFeel=new DashFeel(playLayer)
+const smashFeel=new SmashFeel(playLayer)
 const models=[heroModel(0),heroModel(1,1)];models.forEach((m,i)=>{playLayer.add(m);m.position.set(0,0,i?-4:4);m.rotation.y=i?0:Math.PI});
 const serviceZone=new T.Group()
 playLayer.add(serviceZone)
@@ -207,10 +209,10 @@ function hideTrails(){
  for(const m of trailMeshes)m.visible=false
  for(const trail of beamTrails)for(const pair of trail)for(const {segment} of pair)segment.visible=false
 }
-function renderBeam(trail,b,head,color,position){
+function renderBeam(trail,b,head,color,position,profile=null){
  let prev=position(head)
  for(const [i,pair] of trail.entries()){
-  const t=Math.max(0,head-(i+1)*VFX_BALANCE.smashTrailSpan/(b.duration*trail.length))
+  const t=Math.max(0,head-(i+1)*(profile?.span??VFX_BALANCE.smashTrailSpan)/(b.duration*trail.length))
   const next=position(t),fade=(1-i/trail.length)**.85
   beamEnd.set(prev.x,prev.y,prev.z)
   beamDelta.set(next.x-prev.x,next.y-prev.y,next.z-prev.z)
@@ -223,7 +225,8 @@ function renderBeam(trail,b,head,color,position){
    segment.position.copy(beamEnd)
    segment.quaternion.setFromUnitVectors(beamAxis,beamDelta)
    // The glow and brighter core overlap the neighboring segments at each joint.
-   segment.scale.set(radius*fade,length+.045,radius*fade)
+   const r=radius*fade*(profile?.beam??1)
+   segment.scale.set(r,length+.045,r)
    segment.material.color.setHex(layer?0xffedcf:color)
    segment.material.opacity=(layer?.86:.36)*fade
   }
@@ -339,7 +342,7 @@ function firstMusic(e){if(e.target===$('music'))return;musicStarted=true;musicLa
 addEventListener('pointerdown',firstMusic);addEventListener('keydown',firstMusic)
 $('music').onclick=()=>{if(musicStarted&&settings.music){settings.lastMusic=settings.music;settings.music=0}else settings.music=settings.lastMusic||settings.music||.32;musicStarted=true;playMusic();musicLabel();savePrefs()}
 function keyLabel(k){return (k||'').replace('Key','').replace('ArrowUp','↑').replace('ArrowDown','↓').replace('ArrowLeft','←').replace('ArrowRight','→').replace('Digit','')}
-function sound(freq=500,d=.12,type='triangle',end=200){if(!audio||!settings.volume)return;let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(end,audio.currentTime+d);g.gain.setValueAtTime(settings.volume*.17,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}
+function sound(freq=500,d=.12,type='triangle',end=200,gainScale=1){if(!audio||!settings.volume)return;let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(end,audio.currentTime+d);g.gain.setValueAtTime(settings.volume*.17*gainScale,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}
 let noiseSample
 function contactNoise(duration,frequency,amount){
  if(!audio||!settings.volume)return
@@ -382,13 +385,22 @@ function strike(p,data){
  const impact=strokeImpact(data.type,data.charge,perfect,data.ultimate,data.counter)
  const {strong}=impact
  freeze=Math.max(freeze,impact.freeze)
- shake=Math.max(shake,impact.shake)
- slashRibbon(p,strong?p.h.color:feel.color,strong,perfect)
+ const profile=smashProfile(data.type,data.charge,perfect,data.ultimate)
+ shake=Math.max(shake,impact.shake*(profile&&settings.softFlash ? .5 : 1))
+ const racket=racketPoints(playLayer,models[p.i])
+ smashFeel.start(p.i,data,match.ball,p.h.color,settings.effects,settings.softFlash,racket)
+ if(!profile||!racket)slashRibbon(p,strong?p.h.color:feel.color,strong,perfect)
  const pos=V(match.ball.sx,match.ball.sy,match.ball.sz)
- particles(pos,strong?0xffcc6a:feel.color,feel.particles,feel.force)
+ particles(pos,strong?0xffcc6a:feel.color,profile?Math.round(profile.sparks*(settings.softFlash ? .65 : 1)):feel.particles,feel.force)
  const sampledHit=playHitSfx(audio,data,settings.volume)
  if(!sampledHit)contactNoise(...feel.noise)
- if(strong){
+ if(profile){
+ if(!sampledHit&&!data.ultimate)exertion(p.id,data.charge||0)
+ // A brief low-end transient and crisp string snap, layered under the sample.
+ sound(180+35*profile.audio,.105,'triangle',55,.45*profile.audio)
+ contactNoise(.045,3100,.10*profile.audio)
+ }
+ if(strong&&!profile){
  if(!sampledHit){exertion(p.id,data.charge||0);sound(180,.19,'triangle',42);sound(1250,.055,'sawtooth',130)}
  if(settings.effects){
  const m=ring(playLayer,pos.x,pos.y,pos.z,.3,perfect?0xffdf81:0xffffff)
@@ -502,7 +514,7 @@ function present(dt,skip=false){
 }
 function beginReplay(){
  if(cut)return
- dashFeel.clear()
+ dashFeel.clear();smashFeel.clear()
  if(!tape.start())return
  net.visible=true
  returnModal=!$('modal').hidden
@@ -517,7 +529,7 @@ function endReplay(){
  returnModal=false
  if(match){models.forEach((_,i)=>updateHero(i,0,match.time));renderBall();updateHUD()}
 }
-function resetShow(){dashFeel.clear();silence();$('roundBanner').getAnimations().forEach(a=>a.cancel());$('roundBanner').hidden=true;frostRings.concat(titanRings,decoyBolts).forEach(r=>r.visible=false);craterMeshes.forEach(g=>g.visible=false);ghost.visible=decoyLanding.visible=false;
+function resetShow(){dashFeel.clear();smashFeel.clear();silence();$('roundBanner').getAnimations().forEach(a=>a.cancel());$('roundBanner').hidden=true;frostRings.concat(titanRings,decoyBolts).forEach(r=>r.visible=false);craterMeshes.forEach(g=>g.visible=false);ghost.visible=decoyLanding.visible=false;
  if(match)match.presentationHold=false;
  tape=new Replay();cut=null;flow=new MatchFlow();resetCamera();returnModal=false
  $('playback').hidden=$('cinema').hidden=$('celebrationPrompt').hidden=true
@@ -556,7 +568,7 @@ function showFrame(dt,now){
 }
 
 function event(type,i,data){const p=match.p[i],pos=V(p.x,1.5,p.z),co=p.h.color;if(type==='crater'){shock(V(data.x,.15,data.z),0xff7733,.55);particles(V(data.x,.3,data.z),0xff8242,28,3);notice('HỐ LỬA · '+match.holes.filter(h=>h.owner===i).length+'/'+S.kael.craterLimit,1.05);return}if(type==='frost'){shock(V(p.x,.15,p.z),0x92edff,.7);particles(pos,0x93dfff,18,1.5);notice('BĂNG GIÁ · CHẬM '+Math.round((1-S.lyra.ultimateSpeed)*100)+'%',1.1);return}if(type==='rageRefund'){notice('KAEL · HOÀN '+S.kael.refundRage+' NỘ',1);sound(640,.18,'sine',940);return}if(type==='counter'){shock(pos,0xffdc84,.5);notice('TITAN · PHẢN CÔNG',.8);return}if(type==='autoReady'){notice('SMASH ĐỂ TỰ TUNG TUYỆT KỸ',1);return}if(type==='tempo'){shock(V(match.ball.x,.15,match.ball.z),0x72ffcb,.4);sound(510,.18,'sine',210);notice('ĐỔI HƯỚNG',.65);return}if(type==='chargeMax'){if(!playSfx(audio,'charge_max',settings.volume))sound(700,.12,'sine',1120);return}broadcast(type,i,data,p);
-if(type==='hit'){trailCount=0;if(mode!=='training')tape.record(match);if(cut){models.forEach((_,j)=>updateHero(j,0,match.time));renderBall();updateHUD()}strike(p,data);if(data.type==='smash'&&!data.ultimate)playVoice(audio,p.id,'smash',settings.volume)
+if(type==='hit'){trailCount=0;if(mode!=='training')tape.record(match);if(cut){models.forEach((_,j)=>updateHero(j,0,match.time));renderBall();updateHUD()}strike(p,data);if(data.type==='smash'&&!data.ultimate)playVoice(audio,p.id,'smash',settings.volume,{gainScale:.85+.25*(smashProfile(data.type,data.charge,data.q==='perfect')?.audio??1)})
 if(!i&&lesson>0){
  if(lesson===1&&++lessonHits>=3)lesson=2
  else if(lesson===2&&data.type==='smash'){lesson=3;p.rage=100}
@@ -622,6 +634,14 @@ function smoothBodyYaw(m,p,t,i,running,allowTurn,serveTilt,dt){
  return {baseYaw,yawDiff,ux,uz,mLen}
 }
 
+function smashWind(i){
+ const p=match?.p[i],b=match?.ball
+ if(!p||!b||b.from===i||match.phase!=='rally'||p.dash>0)return 0
+ const c=p.chargeInput
+ if(c?.key===5&&match.preview(i,5)?.type==='smash')return Math.max(.08,Math.min(1,c.age/CHARGE_MAX))
+ if(p.pending?.type==='smash'&&b.y>=1.25&&p.stamina>=15)return Math.max(.08,p.pending.charge||0)
+ return 0
+}
 function updateHero(i,dt,time){
  const m=models[i],p=match?.p[i];if(!p)return
  const {rig,art,glow}=m.userData
@@ -672,7 +692,9 @@ function updateHero(i,dt,time){
    const dive=urgentSave?1:0
    const sprintDash=dash&&!urgentSave?1:0
      const clip=reacting&&glb.mixer?reactionClip(Object.keys(glb.actions),winning,flow.reactionSeed||0):null
-   const smashClip=strong&&!reacting&&glb.actions?.smash?1:0
+   const windup=!hit&&!reacting&&!dash?smashWind(i):0
+   const smashClip=(strong||windup>0)&&!reacting&&glb.actions?.smash?1:0
+   const smashPose=smashClip?smashMotion(age,windup,windup>0):null
    const wonPoint=winning&&!clip?1:0
    const lostPoint=reacting&&!winning&&!clip?1:0
    // Split Idle into two authentic badminton stances:
@@ -689,7 +711,7 @@ function updateHero(i,dt,time){
    if(glb.mixer){
     const strafeOrBack=backRun>.35||(!p.dash&&(run<.55||Math.abs(uz)<.38))
     const moveClip=glb.actions.walk&&(strafeOrBack||!glb.actions.run)?'walk':'run'
-    animateGLB(glb,dt,clip||(smashClip?'smash':running?moveClip:isServeIdle?'wait':'idle'),run,smashClip?Math.min(1,age/.34):null,running&&backRun>.35)
+    animateGLB(glb,dt,clip||(smashClip?'smash':running?moveClip:isServeIdle?'wait':'idle'),run,smashPose?.progress??null,running&&backRun>.35)
     const stance=reacting||running||smashClip?0:isServeIdle?.78:.84
     t.stance=(t.stance??stance)+(stance-(t.stance??stance))*smooth
    }
@@ -700,11 +722,11 @@ function updateHero(i,dt,time){
    // Subtle breathing scale on idle (calm up/down chest rhythm, no bouncy hopping)
    const sx=1+.08*sprintDash+.16*dive+.08*follow-.06*strike+(breath*.012*idle*(1-reacting))
    const sy=1-.08*sprintDash-.18*dive-.08*follow+.10*strike-(breath*.014*idle*(1-reacting))
-   const crouchDrop=.045*isReadyIdle-.057*isServeIdle
+   const crouchDrop=.045*isReadyIdle-.057*isServeIdle+(smashPose?.crouch??0)
    const courtY=.074
    glb.root.position.set(0,courtY+Math.max(0,jump)-crouchDrop-.025*(low?strike:0),.08*sprintDash*fwdRun+.22*dive+.08*(low?strike:0))
    const pitch=(glb.mixer?0:.07*run*fwdRun*(1-dive))+.08*sprintDash*fwdRun+.37*dive+.10*(low?strike:0)-.22*(strong&&!smashClip?strike:0)+(glb.mixer?0:.18)*lostPoint
-   const twist=smashClip?0:bh?(.42*(t.wind||0)-(strong?1.05:.65)*follow):(-.52*(t.wind||0)+(strong?1.15:.68)*follow)
+   const twist=smashClip?smashPose.twist:bh?(.42*(t.wind||0)-(strong?1.05:.65)*follow):(-.52*(t.wind||0)+(strong?1.15:.68)*follow)
    const roll=-.08*side*run*(1-dive)-.12*(low||smashClip?0:strike)*(bh?-1:1)+.05*Math.sin(time*5+p.id)*wonPoint
    glb.root.rotation.set(pitch,twist+.08*step*run*fwdRun*(1-dive),roll)
    glb.root.scale.set(sx,sy,sx)
@@ -800,8 +822,9 @@ if(is){let quality=match.quality(match.p[1-b.from]);landing.material.color.setHe
 const feel=shotFeel(b?.type,b?.charge)
 const showTrail=is&&shuttle.visible&&settings.effects&&!cut
 if(showTrail&&(b.type==='smash'||b.ultimate||b.counter||(b.charge||0)>=.7)){
- const head=clamp(b.t,0,1),color=b.ultimate||b.counter?match.p[b.from].h.color:0xff984a
- renderBeam(beamTrails[0],b,head,color,t=>flightPosition(b,t))
+ const profile=b.type==='smash'?smashFeel.profile(b):null
+ const head=clamp(b.t,0,1),color=b.ultimate||b.counter?match.p[b.from].h.color:profile?.tier==='perfect'?0xffda83:0xff984a
+ renderBeam(beamTrails[0],b,head,color,t=>flightPosition(b,t),profile)
  if(b.decoy?.active){
   const decoy={...b,...b.decoy}
   renderBeam(beamTrails[1],b,head,color,t=>flightPosition(decoy,t))
@@ -1678,7 +1701,11 @@ if(!showing){
  models.forEach((_,i)=>updateHero(i,frozen||freeze>0?0:dt,match.time))
  renderBall()
 }else accumulator=0
-if(!match.paused&&!cut)dashFeel.frame(freeze>0?0:dt,models,match.p,settings.effects,!tape.playing&&flow.stage==='live'&&match.phase==='rally')
+if(!match.paused&&!cut){
+ const live=!tape.playing&&flow.stage==='live'&&match.phase==='rally'
+ dashFeel.frame(freeze>0?0:dt,models,match.p,settings.effects,live)
+ smashFeel.frame(dt,models,match.p,settings.effects,live,smashWind,settings.softFlash)
+}
 if(mode==='online'&&!isGuest()){
  snapshotTick+=dt
  if(snapshotTick>=.033){snapshotTick%=.033;online.sendSnapshot(captureState())}

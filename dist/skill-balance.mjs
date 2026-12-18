@@ -79,3 +79,13 @@ export const ULT_BALANCE={
   zephyrTurn:zephyr.ultimateTurnAt,zephyrAngle:zephyr.ultimateAngle,zephyrSpeed:zephyr.ultimateSecondSpeed,
   titanTime:titan.ultimateTime,titanReach:titan.ultimateReach,titanSpeed:titan.ultimateSpeed,titanCounter:titan.counterSpeed,
 }
+
+// V4.3 – chỉ trình diễn, không tham gia tính quỹ đạo hay phạm vi đỡ cầu.
+export const SMASH_FEEL = {
+ normal:  {freeze:.040, shake:.22, span:.30, beam:.72, radius:.32, sparks:6,  audio:.65},
+ max:     {freeze:.070, shake:.26, span:.43, beam:1,   radius:.43, sparks:9,  audio:.85},
+ perfect: {freeze:.095, shake:.30, span:.56, beam:1.2, radius:.53, sparks:12, audio:1},
+ ultimate:{freeze:.110, shake:.30, span:.56, beam:1.2, radius:.62, sparks:14, audio:1.1},
+ maxCharge:.95, windStart:.25, windEnd:.45, contactPose:.57, followPose:.67, recoverTime:.34,
+ ribbonTime:.14, burstTime:.23,
+}

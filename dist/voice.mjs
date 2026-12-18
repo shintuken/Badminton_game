@@ -211,7 +211,7 @@ export function playVoice(ctx, heroId, eventKey, masterVolume, opts = {}) {
   const rate = Math.max(0.75, Math.min(1.35, cfg.rate || 1))
   src.buffer = buf
   src.playbackRate.value = rate
-  const vol = Math.min(1.6, masterVolume * (rules.masterVolume ?? 1) * cfg.volume)
+  const vol = Math.min(1.6, masterVolume * (rules.masterVolume ?? 1) * cfg.volume * (opts.gainScale ?? 1))
   gain.gain.setValueAtTime(vol, ctx.currentTime)
   src.connect(gain)
   gain.connect(ctx.destination)
