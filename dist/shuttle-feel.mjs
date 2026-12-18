@@ -17,6 +17,15 @@ export function orientShuttle(shuttle,ball){
 }
 export function trueShuttlePlain(ball){return !!(ball?.ultimate&&ball.decoy)}
 export function contactStyle(type){return C[type]&&typeof C[type]==='object'?C[type]:null}
+// Smaller while held. Ease to regular flight size just after contact.
+export function shuttleVisualScale(phase,ball){
+ if(phase==='serve')return C.serveScale
+ if(phase==='rally'&&ball?.type==='serve'){
+  const t=Math.min(1,Math.max(0,(ball.t||0)*(ball.duration||1)/C.serveReveal))
+  return C.serveScale+(C.shuttleScale-C.serveScale)*t*t*(3-2*t)
+ }
+ return C.shuttleScale
+}
 export function makeShuttle(){
  const g=new T.Group()
  const white=new T.MeshStandardMaterial({color:0xfff8eb,roughness:.58,emissive:0xffebbd,emissiveIntensity:.46})

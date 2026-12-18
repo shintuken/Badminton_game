@@ -1,10 +1,11 @@
-import {makeShuttle,orientShuttle,contactStyle,trueShuttlePlain} from './shuttle-feel.mjs'
+import {motionState,updateMotion,gaitProgress,centerLocomotionClip,applyPlant} from './movement-feel.mjs'
+import {makeShuttle,orientShuttle,contactStyle,trueShuttlePlain,shuttleVisualScale} from './shuttle-feel.mjs'
 import {Scoreboard,scoreboardState} from './scoreboard.mjs'
 import {DashFeel} from './dash-feel.mjs'
 import {SmashFeel,racketPoints} from './smash-feel.mjs'
 import {OnlineClient} from './net.mjs'
 import {MatchFlow,ROUND_TIME,START_TIME,FINISH,reactionClip} from './flow.mjs'
-import {SKILL_BALANCE as S,FLOW_BALANCE,DASH_BALANCE,VFX_BALANCE,CONTACT_FEEL} from './skill-balance.mjs'
+import {SKILL_BALANCE as S,FLOW_BALANCE,DASH_BALANCE,VFX_BALANCE,CONTACT_FEEL,MOVEMENT_FEEL as MF} from './skill-balance.mjs'
 import {shotFeel,strokeImpact,smashProfile,smashMotion} from './shot-feel.mjs'
 import {champion,animate} from './rig.mjs'
 import {loadGLB,loadGLBClips,attachRacket,trimClip,cloneCompanionClip} from './glb.mjs'
@@ -160,6 +161,8 @@ function heroModel(id,slot=0){
     if(base)glb.clips.push(trimClip(base,'smash',cfg.smashRange[0],cfg.smashRange[1]))
    }
    if(glb.clips?.length){
+    const neutral=glb.rest['mixamorig:Hips']?.p
+    glb.clips=glb.clips.map(c=>centerLocomotionClip(c,neutral))
     glb.mixer=new T.AnimationMixer(glb.root)
     glb.actions=Object.fromEntries(glb.clips.map(c=>{
      const act=glb.mixer.clipAction(c).setEffectiveWeight(0)
@@ -629,9 +632,9 @@ function animateGLB(glb,dt,name,speed,progress=null,reverse=false){
  for(const [bone,q] of glb.samples)q.copy(bone.quaternion)
  for(const {bone,delta} of glb.grip||[])bone.quaternion.multiply(delta)
 }
-function smoothBodyYaw(m,p,t,i,running,allowTurn,serveTilt,dt){
+function smoothBodyYaw(m,p,t,i,running,allowTurn,serveTilt,dt,motion=null){
  const baseYaw=i?0:Math.PI,netDirZ=i?1:-1
- const mx=(p.dx||0)*netDirZ,mz=(p.dz||0)*netDirZ,mLen=Math.hypot(mx,mz)
+ const mx=(motion?.dirX??p.dx??0)*netDirZ,mz=(motion?.dirZ??p.dz??0)*netDirZ,mLen=Math.hypot(mx,mz)
  const ux=mLen>1e-4?mx/mLen:0,uz=mLen>1e-4?mz/mLen:0
  let targetYaw=baseYaw+(p.aim[0]||0)*-.12+serveTilt
  if(allowTurn&&running&&mLen>1e-4){
@@ -644,7 +647,7 @@ function smoothBodyYaw(m,p,t,i,running,allowTurn,serveTilt,dt){
  }
  if(t.yaw==null)t.yaw=baseYaw
  const yawDiff=((targetYaw-t.yaw+Math.PI*3)%(Math.PI*2))-Math.PI
- t.yaw+=yawDiff*(dt?1-Math.exp(-dt*11):1)
+ t.yaw+=yawDiff*(dt>0?1-Math.exp(-dt*(motion?.turn>0.2?19:11)):0)
  m.rotation.y=t.yaw
  return {baseYaw,yawDiff,ux,uz,mLen}
 }
@@ -662,6 +665,9 @@ function updateHero(i,dt,time){
  const {rig,art,glow}=m.userData
  const reacting=!tape.playing&&(flow.stage==='celebration'||flow.stage==='result')
  const winning=reacting&&i===flow.winner
+ const motionAllowed=!reacting&&!p.dash&&!dashFeel.states[i]&&!p.swing
+ const motion=updateMotion(rig.track.motion??=motionState(),p,match.phase,match.paused?0:dt,motionAllowed,(p.chargeInput?.age||0)/CHARGE_MAX)
+ if(motion.dust&&settings.effects&&!match.paused&&!tape.playing&&!cut)particles(V(p.x-motion.dirX*.15,.115,p.z-motion.dirZ*.15),0xd9e8df,3,.45)
  m.position.set(p.x,0,p.z)
  m.scale.setScalar(1)
  m.rotation.y=(i?0:Math.PI)+(p.aim[0]||0)*-.14
@@ -685,7 +691,7 @@ function updateHero(i,dt,time){
    const distToDrop=incoming?Math.hypot(b.tx-p.x,b.tz-p.z):99
    const readyWind=incoming&&Math.hypot(b.x-p.x,b.z-p.z)<3.4&&b.y>1.2
    t.wind=(t.wind||0)+(((readyWind||p.pending||p.chargeInput)?1:0)-(t.wind||0))*smooth
-   const run=t.speed||0,idle=1-Math.min(1,run*1.4),step=Math.sin(t.step||0)
+   const run=motionAllowed?motion.speed:(t.speed||0),idle=1-Math.min(1,run*1.4),step=Math.sin(t.step||0)
    const breath=Math.sin(time*2.2+p.id)
    const hit=p.swing>0&&!p.pending&&p.last&&b?.from===p.i
    const low=hit&&(['serve','net','drop','drive'].includes(p.last)||b?.sy<1.22)
@@ -720,14 +726,15 @@ function updateHero(i,dt,time){
    const isReadyIdle=(!isServeIdle&&!hit&&!reacting)?idle:0
 
    // Smooth directional yaw (Mario Tennis GBA style): upright lateral strafe and zero-flip backpedal
-   const running=run>.16&&!hit&&!dive&&!reacting
-   const {baseYaw,yawDiff,uz}=smoothBodyYaw(m,p,t,i,running,moving&&!readyWind,isServeIdle*.24,dt)
+   const running=run>.16&&!hit&&!dive&&!reacting&&(!motionAllowed||motion.moving)
+   const {baseYaw,yawDiff,uz}=smoothBodyYaw(m,p,t,i,running,moving&&!readyWind,isServeIdle*.24,dt,motionAllowed?motion:null)
    const fwdRun=running?Math.max(0,uz):0
    const backRun=running&&uz<-.22?Math.min(1,(-uz-.22)/.5):0
    if(glb.mixer){
     const strafeOrBack=backRun>.35||(!p.dash&&(run<.55||Math.abs(uz)<.38))
     const moveClip=glb.actions.walk&&(strafeOrBack||!glb.actions.run)?'walk':'run'
-    animateGLB(glb,dt,clip||(smashClip?'smash':running?moveClip:isServeIdle?'wait':'idle'),run,smashPose?.progress??null,running&&backRun>.35)
+    const gait=running&&motionAllowed&&!smashClip&&!clip?gaitProgress(motion):null
+    animateGLB(glb,dt,clip||(smashClip?'smash':running?moveClip:isServeIdle?'wait':'idle'),run,smashPose?.progress??gait,running&&backRun>.35)
     const stance=reacting||running||smashClip?0:isServeIdle?.78:.84
     t.stance=(t.stance??stance)+(stance-(t.stance??stance))*smooth
    }
@@ -738,12 +745,14 @@ function updateHero(i,dt,time){
    // Subtle breathing scale on idle (calm up/down chest rhythm, no bouncy hopping)
    const sx=1+.08*sprintDash+.16*dive+.08*follow-.06*strike+(breath*.012*idle*(1-reacting))
    const sy=1-.08*sprintDash-.18*dive-.08*follow+.10*strike-(breath*.014*idle*(1-reacting))
-   const crouchDrop=.045*isReadyIdle-.057*isServeIdle+(smashPose?.crouch??0)
+   const crouchDrop=.045*isReadyIdle-.057*isServeIdle+(smashPose?.crouch??0)+(motionAllowed?MF.brakeDrop*motion.brake+MF.chargeDrop*motion.charge:0)
    const courtY=.074
    glb.root.position.set(0,courtY+Math.max(0,jump)-crouchDrop-.025*(low?strike:0),.08*sprintDash*fwdRun+.22*dive+.08*(low?strike:0))
-   const pitch=(glb.mixer?0:.07*run*fwdRun*(1-dive))+.08*sprintDash*fwdRun+.37*dive+.10*(low?strike:0)-.22*(strong&&!smashClip?strike:0)+(glb.mixer?0:.18)*lostPoint
+   const movingLean=motionAllowed&&!smashClip?(MF.travelLean+MF.startLean*motion.start)*motion.leanZ*(i?1:-1):0
+   const turnLean=motionAllowed&&!smashClip?(MF.travelLean*motion.leanX*(i?1:-1)+MF.turnLean*motion.turn*motion.turnSign):0
+   const pitch=movingLean+(motionAllowed?.07*motion.brake+.07*motion.charge:0)+(glb.mixer?0:.07*run*fwdRun*(1-dive))+.08*sprintDash*fwdRun+.37*dive+.10*(low?strike:0)-.22*(strong&&!smashClip?strike:0)+(glb.mixer?0:.18)*lostPoint
    const twist=smashClip?smashPose.twist:bh?(.42*(t.wind||0)-(strong?1.05:.65*finish)*follow):(-.52*(t.wind||0)+(strong?1.15:.68*finish)*follow)
-   const roll=-.08*side*run*(1-dive)-.12*(low||smashClip?0:strike)*(bh?-1:1)+.05*Math.sin(time*5+p.id)*wonPoint
+   const roll=-turnLean-.08*side*run*(1-dive)-.12*(low||smashClip?0:strike)*(bh?-1:1)+.05*Math.sin(time*5+p.id)*wonPoint
    glb.root.rotation.set(pitch,twist+.08*step*run*fwdRun*(1-dive),roll)
    glb.root.scale.set(sx,sy,sx)
 
@@ -790,6 +799,7 @@ function updateHero(i,dt,time){
     poseBone('mixamorig:RightArm',armX,armY,.55-.30*ready-.20*serve-.36*wonPoint+.14*lostPoint-.22*dive)
     poseBone('mixamorig:RightForeArm',-.36*run-.43*wind-.27*serve-.88*ready-.18*wonPoint,.18*serve+.16*ready+wrist*strike)
    }
+   if(glb.mixer&&glb.bones)applyPlant(glb,motion,motionAllowed&&!smashClip&&!tape.playing,dt)
    const pulse=p.rage>=100?.26+.14*Math.sin(time*7):0
    for(const mat of glb.materials){mat.emissive.setHex(p.h.color);mat.emissiveIntensity=pulse}
   }
@@ -801,7 +811,15 @@ function updateHero(i,dt,time){
  if(rig.root.visible){
   animate(rig,p,match.ball,match.phase,time,dt)
   const hit=p.swing>0&&!p.pending
-  if(!reacting)smoothBodyYaw(m,p,rig.track,i,(rig.track.speed||0)>.16&&!hit,!hit&&!(rig.track.wind>.5),0,dt)
+  if(!reacting)smoothBodyYaw(m,p,rig.track,i,(rig.track.speed||0)>.16&&!hit,!hit&&!(rig.track.wind>.5),0,dt,motionAllowed?motion:null)
+  if(motionAllowed){
+   const forward=motion.leanZ*(i?1:-1),side=motion.leanX*(i?1:-1)
+   rig.hip.position.y-=MF.brakeDrop*motion.brake+MF.chargeDrop*motion.charge
+   rig.chest.rotation.x+=forward*(MF.travelLean+MF.startLean*motion.start)
+   rig.chest.rotation.z-=side*MF.travelLean+MF.turnLean*motion.turn*motion.turnSign
+   rig.cape.rotation.x+=.16*motion.start-.15*motion.brake
+   rig.tail.rotation.z+=.22*motion.turn*motion.turnSign
+  }
  }
  if(reacting){
   const turn=Math.min(1,flow.time/.78)
@@ -826,10 +844,11 @@ const server=models[match.server],glb=server?.userData.glb
 const hand=match.phase==='serve'&&server?.visible&&glb?.root.visible&&glb.bones?.['mixamorig:LeftHand']
 if(hand){
  hand.getWorldPosition(v)
- v.add(direction.set(0,-.045,.09).applyQuaternion(server.quaternion))
+ playLayer.worldToLocal(v)
+ v.add(direction.set(0,-.025,.045).applyQuaternion(server.quaternion))
  shuttle.quaternion.identity()
 }
-shuttle.visible=match.phase==='rally'||match.phase==='serve';shadow.visible=shuttle.visible;if(is)orientShuttle(shuttle,b);else if(!hand)shuttle.quaternion.identity();shadow.position.set(v.x,.115,v.z);shadow.scale.set(.18,.013,.18);landing.visible=landing2.visible=is
+shuttle.scale.setScalar(shuttleVisualScale(match.phase,b));shuttle.visible=match.phase==='rally'||match.phase==='serve';shadow.visible=is;if(is)orientShuttle(shuttle,b);else if(!hand)shuttle.quaternion.identity();shadow.position.set(v.x,.115,v.z);shadow.scale.set(.15,.013,.15);landing.visible=landing2.visible=is
 renderFlash()
 
 renderDecoy(is?b:null)
