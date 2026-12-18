@@ -107,3 +107,16 @@ export const MOVEMENT_FEEL = {
  brakeDrop:.065,chargeDrop:.07,hipSway:.045,
  plantMax:.14,plantTime:.13,dustCooldown:.22,
 }
+
+// V4.6: emergency-return visuals only. Thresholds never drive Match.quality/reach.
+export const DEFENSE_FEEL={
+ lowHeight:1.05,netDepth:2.05,wideRatio:.62,backDepth:.28,backhandOffset:.26,
+ recover:.34,maxCrouch:.20,maxLean:.40,
+ profiles:{
+  low:{drop:.19,pitch:.38,roll:.10,leg:.62,arm:.78},
+  forehand:{drop:.10,pitch:.13,roll:.34,leg:.53,arm:.86},
+  backhand:{drop:.10,pitch:.15,roll:.29,leg:.47,arm:.84},
+  rear:{drop:.055,pitch:-.23,roll:.14,leg:.33,arm:.78},
+  block:{drop:.11,pitch:.15,roll:.07,leg:.34,arm:.65},
+ },
+}

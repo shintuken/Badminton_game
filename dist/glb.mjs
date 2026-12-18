@@ -250,7 +250,7 @@ export async function loadGLB(url,{height=1.68,rimColor=0xd088ff,yaw=0,shareMate
  return {root,materials,bones,rest,clips}
 }
 
-export function attachRacket(glb,{color=0x6df6c3,rimColor=0x66ffd8}={}){
+export function attachRacket(glb,{color=0x6df6c3,rimColor=0x66ffd8,reverseGrip=false}={}){
  const hand=glb.bones['mixamorig:RightHand']
  if(!hand)return null
  const racket=new T.Group()
@@ -263,6 +263,8 @@ export function attachRacket(glb,{color=0x6df6c3,rimColor=0x66ffd8}={}){
  const axis=joint('Index').clone().sub(joint('Pinky')).normalize().addScaledVector(fingers,.22).normalize()
  const palm=axis.clone().cross(fingers).normalize()
  racket.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(axis.clone().cross(palm),axis,palm))
+ // Lyra has the opposite local hand axis; keep the grip center and rotate the shaft.
+ if(reverseGrip)racket.quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.PI))
  racket.position.copy(joint('Middle')).multiplyScalar(.88).addScaledVector(palm,.021/scale)
  racket.scale.setScalar(1/scale)
  hand.add(racket)

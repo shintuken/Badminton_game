@@ -32,19 +32,27 @@ export class Scoreboard{
    }
   }
   const h=this.root.querySelector('#setHistory')
-  const historyKey=JSON.stringify(history)
+  const historyKey=JSON.stringify([history,players.map(p=>p.tag)])
   if(h.dataset.key!==historyKey){
    h.dataset.key=historyKey
-   h.replaceChildren(...history.map(item=>{
-    const span=h.ownerDocument.createElement('span')
-    span.className='set-winner side-'+item.slot
-    span.textContent='V'+item.set+' · '+item.tag
-    span.title='Ván '+item.set+': '+item.tag+' · '+item.name+' thắng '+item.score
-    span.setAttribute('aria-label',span.title)
-    return span
+   h.replaceChildren(...[0,1].map(slot=>{
+    const group=h.ownerDocument.createElement('div')
+    group.className='set-pips side-'+slot
+    group.setAttribute('aria-label',players[slot].tag+' thắng '+history.filter(item=>item.slot===slot).length+' ván')
+    const dots=Array.from({length:3},(_,j)=>{
+     const item=history.find(v=>v.set===j+1),won=item?.slot===slot
+     const dot=h.ownerDocument.createElement('span')
+     dot.className='set-pip'+(won?' won':'')
+     dot.title='Ván '+(j+1)+': '+(won?'Thắng':item?'Thua':'Chưa đấu')
+     dot.setAttribute('aria-label',dot.title)
+     if(motion&&won&&!prev?.history.some(v=>v.set===item.set&&v.slot===slot))dot.animate?.([{transform:'scale(.7)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:260})
+     return dot
+    })
+    group.replaceChildren(...dots)
+    return group
    }))
   }
-  h.hidden=history.length===0
+  h.hidden=training
   this.previous=state
  }
 }

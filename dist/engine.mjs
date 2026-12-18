@@ -148,7 +148,7 @@ if(!i&&this.mode==='ai'){
 }
 this.fooled=!!(decoy&&!i&&this.mode==='ai'&&this.rng()<S.volt.aiFooled[this.difficulty])
 if(this.fooled){this.readX=decoy.tx;this.readZ=decoy.tz;this.late=false}
-this.ball={decoy,x:sx,z:sz,y:sy,sx,sz,sy,tx,tz,arc,duration,t:0,from:i,type,curve,ultimate,charge,elapsed:0,kaelUltimate,counter,frost:ultimate&&p.id===0?{applied:false}:null,turn:ultimate&&p.id===2?{started:false}:null,crater:p.id===1&&(kaelUltimate||type==='smash'&&q==='perfect'&&charge>=S.kael.craterCharge)};p.pending=null;p.chargeInput=null;p.swing=.34;p.recovery=.19;p.stats.hits++;p.streak++;if(q==='perfect')p.stats.perfect++;
+this.ball={returnFrom:serve?null:prev?.type??null,returnX:p.x,returnZ:p.z,returnReach:this.reach(p),decoy,x:sx,z:sz,y:sy,sx,sz,sy,tx,tz,arc,duration,t:0,from:i,type,curve,ultimate,charge,elapsed:0,kaelUltimate,counter,frost:ultimate&&p.id===0?{applied:false}:null,turn:ultimate&&p.id===2?{started:false}:null,crater:p.id===1&&(kaelUltimate||type==='smash'&&q==='perfect'&&charge>=S.kael.craterCharge)};p.pending=null;p.chargeInput=null;p.swing=.34;p.recovery=.19;p.stats.hits++;p.streak++;if(q==='perfect')p.stats.perfect++;
 if(!ultimate){let n=R.base+(q==='perfect'?R.perfect:0)+(type==='smash'?R.smash:0)+(prev?.type==='smash'?R.returnSmash:0);
 if(p.id===0&&p.streak%S.lyra.streakEvery===0)n+=S.lyra.streakRage;if(p.id===1&&type==='smash'&&q==='perfect')n+=S.kael.perfectRage;if(p.id===3&&prev?.type==='smash')n+=S.titan.smashReturnRage;if(p.id===4&&p.last&&p.last!==type)n+=S.volt.changeShotRage;this.gain(p,n*(R.baseMultiplier+p.h.s[4]*R.statMultiplier))}
 if(p.id===0&&['drop','net'].includes(type))o.slow=Math.max(o.slow,S.lyra.dropSlowTime);if(!ultimate&&!serve&&p.cd<=0){

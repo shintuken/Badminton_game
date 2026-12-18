@@ -13,12 +13,24 @@
 .scoreboard44 .score-middle{display:grid;grid-template-rows:auto 1fr;justify-items:center;align-items:center;padding:10px 2px 5px;background:#101b2b}
 .scoreboard44 #setLabel{font:800 13px/1.2 Arial,Helvetica,sans-serif;letter-spacing:.5px;color:#f9e3aa;white-space:nowrap}
 .scoreboard44 .score-divider{color:#91a2b9;font:900 32px/1 Arial,Helvetica,sans-serif}
-.scoreboard44 #setHistory{display:flex;justify-content:center;align-items:center;gap:5px;flex-wrap:wrap;min-height:0;margin:0;padding:6px;background:#101b2b;border-top:1px solid #ffffff20;border-radius:0 0 7px 7px;letter-spacing:0}
+.scoreboard44 #setHistory{display:grid;grid-template-columns:minmax(0,1fr) 100px minmax(0,1fr);align-items:center;min-height:0;margin:0;padding:7px 0;background:#101b2b;border-top:1px solid #ffffff20;border-radius:0 0 7px 7px}
 .scoreboard44 #setHistory[hidden]{display:none!important}
-.scoreboard44 .set-winner{color:#9af2fb;background:#15374a;border:1px solid #6ce8f488;border-radius:3px;padding:3px 8px;font:800 12px/1 Arial,Helvetica,sans-serif;white-space:nowrap}
-.scoreboard44 .set-winner.side-1{color:#ffb0bb;background:#4d2636;border-color:#ff829388}
+.scoreboard44 .set-pips{display:flex;gap:8px;justify-content:center;align-items:center;grid-column:1}
+.scoreboard44 .set-pips.side-1{grid-column:3}
+.scoreboard44 .set-pip{display:block;width:18px;height:18px;border:4px solid #68798a;background:#111b28;border-radius:50%;box-sizing:border-box;flex-shrink:0}
+.scoreboard44 .set-pip.won{border-color:#54e868;background:#42db68;box-shadow:0 0 8px #42db6866}
+@media(max-width:480px){.scoreboard44 #setHistory{grid-template-columns:minmax(0,1fr) 82px minmax(0,1fr)}.scoreboard44 .set-pips{gap:5px}.scoreboard44 .set-pip{width:15px;height:15px;border-width:3px}}
 .scoreboard44.practice .score-main{grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr)}
 @media(max-width:480px){.scoreboard44 .score-main{grid-template-columns:minmax(0,1fr) 82px minmax(0,1fr)}.scoreboard44 .score-side strong{font-size:12px}.scoreboard44 .score-point{font-size:42px}.scoreboard44 #setLabel{font-size:12px}.scoreboard44 .score-side{padding:5px 3px}.scoreboard44 .score-middle{padding-top:8px}}
 /* Legacy cinematic CSS hides the entire HUD. Keep only the score visible above it. */
 #app .score-top .scoreboard44{z-index:6;visibility:visible}
 #app:has(#playback:not([hidden])) .scoreboard44{top:18px}
+
+/* Actual game-rendered pose review, separate from playable match. */
+.review-score{display:flex;justify-content:center;margin:15px auto 22px}
+.review-score .scoreboard44{width:min(440px,100%);padding:0;background:#0b1424;border:1px solid #9eb2c466;border-radius:8px}
+.defense-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;max-width:1440px;margin:auto}
+.defense-grid figure{margin:0;overflow:hidden;border:1px solid #4a607a;border-radius:8px;background:#101b2b}
+.defense-grid img{display:block;width:100%;aspect-ratio:3/2;object-fit:contain}
+.defense-grid figcaption{padding:9px 12px;font-weight:700}
+@media(max-width:800px){.defense-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

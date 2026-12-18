@@ -36,16 +36,16 @@ nodes.setHistory.ownerDocument={createElement:node}
 const root={querySelector:k=>nodes[k.slice(1)],querySelectorAll:()=>[nodes.score0,nodes.score1],classList:{toggle(){}}}
 const sb=new Scoreboard(root),match=new Match([0,1],'ai')
 sb.render(scoreboardState(match,'ai'))
-assert.equal(nodes.score0.textContent,0);assert.equal(nodes.setHistory.hidden,true)
+assert.equal(nodes.score0.textContent,0);assert.equal(nodes.setHistory.hidden,false)
 match.phase='rally';match.ball={};match.point(0)
 sb.render(scoreboardState(match,'ai'));assert.equal(nodes.score0.textContent,1);assert.equal(nodes.score0.animated,1)
 sb.render(scoreboardState(match,'ai'));assert.equal(nodes.score0.animated,1)
 match.p[1].score=7;match.phase='rally';match.ball={};match.point(1)
 sb.render(scoreboardState(match,'ai'));assert.equal(nodes.score1.textContent,8)
-assert.equal(nodes.setHistory.children[0].textContent,'V1 · BOT')
+assert.equal(nodes.setHistory.children[1].children[0].className,'set-pip won')
 assert.equal(nodes.setHistory.hidden,false)
 match.update(match.wait);sb.render(scoreboardState(match,'ai'));assert.equal(nodes.score0.textContent,0);assert.equal(nodes.score1.textContent,0)
-sb.reset();sb.render(scoreboardState(new Match([2,3],'duo'),'duo'));assert.equal(nodes.setHistory.hidden,true)
+sb.reset();sb.render(scoreboardState(new Match([2,3],'duo'),'duo'));assert.equal(nodes.setHistory.hidden,false)
 assert.equal(nodes.scoreName0.textContent,'P1 · Zephyr')
 
 for(const type of ['clear','drive','drop','net','smash','serve','ultimate'])for(const side of [-1,1]){

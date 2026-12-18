@@ -1,3 +1,4 @@
+import {defenseProfile,aimDefenseRacket} from './defense-feel.mjs'
 import {motionState,updateMotion,gaitProgress,centerLocomotionClip,applyPlant} from './movement-feel.mjs'
 import {makeShuttle,orientShuttle,contactStyle,trueShuttlePlain,shuttleVisualScale} from './shuttle-feel.mjs'
 import {Scoreboard,scoreboardState} from './scoreboard.mjs'
@@ -125,7 +126,7 @@ const SHARED_COMPANIONS=[
 const SMASH_RANGE=[1.38,2.10]
 const GLB_HEROES={
  ...heroes.map(h=>({url:'models/'+h.name.toLowerCase()+'.glb',height:1.68,rimColor:h.color,yaw:0,optional:true,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE})),
- 0:{url:'models/lyra.glb',height:1.66,rimColor:0x74d9ff,yaw:0,racketColor:0x74d9ff,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
+ 0:{url:'models/lyra.glb',height:1.66,rimColor:0x74d9ff,yaw:0,racketColor:0x74d9ff,reverseGrip:true,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  1:{url:'models/kael.glb',height:1.68,rimColor:0xff7043,yaw:0,racketColor:0xff7846,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  2:{url:'models/zephyr.glb',height:1.68,rimColor:0x66ffd8,yaw:0,racketColor:0x6df6c3,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  3:{url:'models/titan.glb',height:1.76,rimColor:0xffc36b,yaw:0,racketColor:0xffc36b,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
@@ -144,7 +145,7 @@ function heroModel(id,slot=0){
  if(GLB_HEROES[id]&&typeof fetch==='function'&&typeof URL!=='undefined'&&URL.createObjectURL){
   const cfg=GLB_HEROES[id]
   g.userData.glbReady=loadGLB(cfg.url,cfg).then(async glb=>{
-   if(cfg.racketColor)glb.racket=attachRacket(glb,{color:cfg.racketColor,rimColor:cfg.rimColor})
+   if(cfg.racketColor)glb.racket=attachRacket(glb,{color:cfg.racketColor,rimColor:cfg.rimColor,reverseGrip:cfg.reverseGrip})
    if(cfg.companion){
     const list=Array.isArray(cfg.companion)?cfg.companion:[{url:cfg.companion,names:['run','wait']}]
     const restHip=glb.rest['mixamorig:Hips']?.p.y||.366
@@ -698,6 +699,8 @@ function updateHero(i,dt,time){
    const age=hit?.34-p.swing:1,e=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
    const strike=hit?1-e(age/.174):0,follow=hit?e(age/.14)*(1-e((age-.145)/.195)):0
    const strong=hit&&['smash','ultimate'].includes(p.last)
+   const defense=hit&&!reacting&&!strong?defenseProfile(p,b,match.reach(p),age):null
+   const dw=defense?.weight||0,ds=defense?.side||1
    const stroke=hit&&!strong?contactStyle(p.last):null,arc=stroke?.arc??1,finish=stroke?.follow??1,wrist=stroke?.wrist??0
    // Track Forehand vs Backhand per shot based on shuttle side relative to player facing net
    if(hit&&age<.06){
@@ -740,19 +743,19 @@ function updateHero(i,dt,time){
    }
 
    const winHop=wonPoint?Math.abs(Math.sin(time*8.5))*.24:0
-   const jump=(low?0:strike)*(smashClip?.16:strong?.50:.24)+Math.abs(step)*(glb.mixer?0:.072)*run*(1-dive)+.025*sprintDash+winHop
+   const jump=(low?0:strike)*(1-.92*dw)*(smashClip?.16:strong?.50:.24)+Math.abs(step)*(glb.mixer?0:.072)*run*(1-dive)+.025*sprintDash+winHop
    const side=(p.i?1:-1)*(p.dx||0)
    // Subtle breathing scale on idle (calm up/down chest rhythm, no bouncy hopping)
    const sx=1+.08*sprintDash+.16*dive+.08*follow-.06*strike+(breath*.012*idle*(1-reacting))
    const sy=1-.08*sprintDash-.18*dive-.08*follow+.10*strike-(breath*.014*idle*(1-reacting))
-   const crouchDrop=.045*isReadyIdle-.057*isServeIdle+(smashPose?.crouch??0)+(motionAllowed?MF.brakeDrop*motion.brake+MF.chargeDrop*motion.charge:0)
+   const crouchDrop=.045*isReadyIdle-.057*isServeIdle+(smashPose?.crouch??0)+(motionAllowed?MF.brakeDrop*motion.brake+MF.chargeDrop*motion.charge:0)+(defense?.drop||0)*dw
    const courtY=.074
    glb.root.position.set(0,courtY+Math.max(0,jump)-crouchDrop-.025*(low?strike:0),.08*sprintDash*fwdRun+.22*dive+.08*(low?strike:0))
    const movingLean=motionAllowed&&!smashClip?(MF.travelLean+MF.startLean*motion.start)*motion.leanZ*(i?1:-1):0
    const turnLean=motionAllowed&&!smashClip?(MF.travelLean*motion.leanX*(i?1:-1)+MF.turnLean*motion.turn*motion.turnSign):0
-   const pitch=movingLean+(motionAllowed?.07*motion.brake+.07*motion.charge:0)+(glb.mixer?0:.07*run*fwdRun*(1-dive))+.08*sprintDash*fwdRun+.37*dive+.10*(low?strike:0)-.22*(strong&&!smashClip?strike:0)+(glb.mixer?0:.18)*lostPoint
+   const pitch=(defense?.pitch||0)*dw+movingLean+(motionAllowed?.07*motion.brake+.07*motion.charge:0)+(glb.mixer?0:.07*run*fwdRun*(1-dive))+.08*sprintDash*fwdRun+.37*dive+.10*(low?strike:0)-.22*(strong&&!smashClip?strike:0)+(glb.mixer?0:.18)*lostPoint
    const twist=smashClip?smashPose.twist:bh?(.42*(t.wind||0)-(strong?1.05:.65*finish)*follow):(-.52*(t.wind||0)+(strong?1.15:.68*finish)*follow)
-   const roll=-turnLean-.08*side*run*(1-dive)-.12*(low||smashClip?0:strike)*(bh?-1:1)+.05*Math.sin(time*5+p.id)*wonPoint
+   const roll=(defense?.roll||0)*dw*ds-turnLean-.08*side*run*(1-dive)-.12*(low||smashClip?0:strike)*(bh?-1:1)+.05*Math.sin(time*5+p.id)*wonPoint
    glb.root.rotation.set(pitch,twist+.08*step*run*fwdRun*(1-dive),roll)
    glb.root.scale.set(sx,sy,sx)
 
@@ -762,7 +765,7 @@ function updateHero(i,dt,time){
      const delta=boneDelta.setFromEuler(boneEuler.set(rx,ry,rz,'XYZ'))
      if(undoThigh)delta.multiply(thighDelta.setFromAxisAngle(axisX,-undoThigh))
      const lower=/Hips|Leg|Foot/.test(name)
-     const weight=glb.mixer?Math.max(t.stance,dive,lostPoint,wonPoint,lower||smashClip?0:Math.max(hit?1:0,t.wind||0)*(1-lostPoint)):1
+     const weight=glb.mixer?Math.max(t.stance,dive,lostPoint,wonPoint,lower?dw*.85:0,lower||smashClip?0:Math.max(hit?1:0,t.wind||0)*(1-lostPoint)):1
      if(!weight)return
      const target=thighDelta.copy(r.q).multiply(r.invBindQ).multiply(delta).multiply(r.bindQ).normalize()
      bBone.quaternion.slerp(target,weight)
@@ -781,10 +784,11 @@ function updateHero(i,dt,time){
      const left=sign===1,prefix=left?'mixamorig:Left':'mixamorig:Right'
      const thigh=(left?-.16:-.10)*ready+(left?.02:.61)*serve
      const knee=(left?.31:.11)*ready-(left?.54:.80)*serve
-     const spread=sign*((left?.08:.01)*ready-.19*serve)
-     poseBone(prefix+'UpLeg',thigh-sign*.58*stride+(left?.10:-.22)*sprintDash+(left?.65:-.84)*dive+sign*.30*reach,0,spread)
-     poseBone(prefix+'Leg',knee+.58*Math.max(0,sign*lift)+(left?.48:-.12)*dive)
-     poseBone(prefix+'Foot',-knee-(left?1.50:-.59)*dive,0,-spread,thigh)
+     const brace=(defense?.leg||0)*dw,lead=sign===-ds
+     const spread=sign*((left?.08:.01)*ready-.19*serve+brace*(lead?.42:.19))
+     poseBone(prefix+'UpLeg',thigh-brace*(lead?.55:.22)-sign*.58*stride+(left?.10:-.22)*sprintDash+(left?.65:-.84)*dive+sign*.30*reach,0,spread)
+     poseBone(prefix+'Leg',knee+brace*(lead?.85:.42)+.58*Math.max(0,sign*lift)+(left?.48:-.12)*dive)
+     poseBone(prefix+'Foot',-knee-brace*(lead?.5:.22)-(left?1.50:-.59)*dive,0,-spread,thigh)
     }
 
     // +Z faces the net. The left elbow starts bent, the racket arm points out to -X.
@@ -799,6 +803,7 @@ function updateHero(i,dt,time){
     poseBone('mixamorig:RightArm',armX,armY,.55-.30*ready-.20*serve-.36*wonPoint+.14*lostPoint-.22*dive)
     poseBone('mixamorig:RightForeArm',-.36*run-.43*wind-.27*serve-.88*ready-.18*wonPoint,.18*serve+.16*ready+wrist*strike)
    }
+   if(defense)aimDefenseRacket(glb,playLayer,b,defense)
    if(glb.mixer&&glb.bones)applyPlant(glb,motion,motionAllowed&&!smashClip&&!tape.playing,dt)
    const pulse=p.rage>=100?.26+.14*Math.sin(time*7):0
    for(const mat of glb.materials){mat.emissive.setHex(p.h.color);mat.emissiveIntensity=pulse}
@@ -812,6 +817,8 @@ function updateHero(i,dt,time){
   animate(rig,p,match.ball,match.phase,time,dt)
   const hit=p.swing>0&&!p.pending
   if(!reacting)smoothBodyYaw(m,p,rig.track,i,(rig.track.speed||0)>.16&&!hit,!hit&&!(rig.track.wind>.5),0,dt,motionAllowed?motion:null)
+  const d=hit?defenseProfile(p,match.ball,match.reach(p),.34-p.swing):null
+  if(d){rig.hip.position.y-=d.drop*d.weight;rig.chest.rotation.x+=d.pitch*d.weight;rig.chest.rotation.z+=d.roll*d.side*d.weight}
   if(motionAllowed){
    const forward=motion.leanZ*(i?1:-1),side=motion.leanX*(i?1:-1)
    rig.hip.position.y-=MF.brakeDrop*motion.brake+MF.chargeDrop*motion.charge
@@ -1673,7 +1680,7 @@ addEventListener('keyup',e=>{keys.delete(e.code);if(!match||match.paused||cut||t
 addEventListener('blur',()=>{clearControls();if(tape.playing)endReplay();if(match&&!match.paused&&match.phase!=='over')pause()});
 function directionFor(k){return [+keys.has(k[3])- +keys.has(k[1]),+keys.has(k[2])- +keys.has(k[0])]}
 function dirs(){return settings.bindings.map(directionFor)}
-selectUI();if(!inviteCode&&!new URLSearchParams(location.search).has('art-review'))showMain();else $('mainMenu').hidden=true;let last=performance.now(),hudTick=0;
+selectUI();if(!inviteCode&&!new URLSearchParams(location.search).has('art-review')&&!new URLSearchParams(location.search).has('defense-review'))showMain();else $('mainMenu').hidden=true;let last=performance.now(),hudTick=0;
 const chargeNodes=[0,1].map(i=>$('charge'+i)),chargeProjection=V(0,0,0);
 function updateChargeHUD(){
  camera.updateMatrixWorld();
@@ -1840,8 +1847,66 @@ function stageUltimate(){
  hideTrails()
 }
 function restoreUltimate(){ultimateLayers.forEach(g=>g.visible=false);stadium.group.visible=audienceGroup.visible=foundation.visible=true;sigil.visible=false;arena.visible=true;markers.forEach(m=>m.visible=true);models[1-cut.i].visible=true}
-if(new URLSearchParams(location.search).has('art-review'))artReview()
+if(new URLSearchParams(location.search).has('defense-review'))defenseReview()
+else if(new URLSearchParams(location.search).has('art-review'))artReview()
 else requestAnimationFrame(frame);
+async function defenseReview(){
+ const page=document.createElement('main');page.id='artReview';document.body.append(page)
+ $('app').hidden=true;document.body.style.overflow=document.documentElement.style.overflow='auto'
+ page.innerHTML='<div class="reviewhead"><div><a href="./">Về game</a><h1>V4.6 · Defensive Return</h1><p>Khung hình 3D từ engine của game, tại thời điểm cứu cầu thành công.</p></div><span class="renderstatus">'+(renderer.isSoftware?'Canvas 2D · chế độ tương thích':'Three.js · WebGL')+'</span></div><div id="defenseScore" class="review-score"></div><div class="defense-grid" id="defenseGrid"></div>'
+ const reviewScore=$('scoreboard').cloneNode(true)
+ $('defenseScore').append(reviewScore)
+ const sample=new Match([0,2],'ai')
+ for(const winner of [0,1]){for(let n=0;n<TARGET;n++){sample.phase='rally';sample.ball={};sample.point(winner)}sample.update(sample.wait)}
+ sample.p[0].score=5;sample.p[1].score=3
+ new Scoreboard(reviewScore).render(scoreboardState(sample,'ai'),false)
+ // Keep original ids out of the document after cloning; the isolated preview uses real CSS.
+ $('app').querySelector('#scoreboard').remove()
+ const model=heroModel(0,0)
+ await model.userData.glbReady
+ settings.characterArt='mesh';venue=2;loadVenue();mode='duo'
+ renderer.setPixelRatio(1);renderer.setSize(600,400,false);camera.aspect=1.5;camera.fov=39;camera.updateProjectionMatrix()
+ const scenarios=[
+  ['Giao cầu · Lyra','serve',0,0,1.3,4],
+  ['Cứu cầu thấp sát lưới','net',.28,.35,.72,1.45],
+  ['Với cầu ngang thuận tay','clear',1.03,.07,1.44,4],
+  ['Cứu cầu trái tay','clear',-.82,.02,1.52,4],
+  ['Cứu cầu phía sau','clear',.22,-.84,1.8,5],
+  ['Chặn Smash','smash',.18,.3,1.46,4],
+ ]
+ playLayer.remove(models[0]);models[0]=model;playLayer.add(model)
+ models[1].visible=false;serviceZone.visible=false;markers.forEach(o=>o.visible=false)
+ audienceGroup.visible=false;stadium.group.visible=false
+ for(const [label,inType,dx,dz,y,z] of scenarios){
+  match=new Match([0,1],'duo');const p=match.p[0];p.x=0;p.z=z
+  if(inType==='serve'){match.server=0}
+  else{
+   match.server=1;match.hit(1);Object.assign(match.ball,{type:inType,x:p.x+dx,y,z:p.z-dz})
+   if(!match.hit(0,'clear'))throw Error('Defense review: rejected '+label)
+  }
+  flow=new MatchFlow();model.userData.rig.track={speed:0,wind:0,step:0};model.userData.glb?.mixer?.stopAllAction()
+  for(const a of Object.values(model.userData.glb?.actions||{}))a.setEffectiveWeight(0)
+  if(model.userData.glb){model.userData.glb.current=null;model.userData.glb.started=false}
+  updateHero(0,1/60,0);renderBall()
+  camera.position.set(2.75,2.05,z-(inType==='net'?.9:2.75));camera.lookAt(dx*.30,.91,z)
+  if(renderer.isSoftware)renderer.last=0
+  renderer.render(scene,camera)
+  const appendFrame=text=>{
+   const fig=document.createElement('figure'),img=new Image();img.alt=text;img.src=renderer.domElement.toDataURL('image/png');fig.append(img)
+   const caption=document.createElement('figcaption');caption.textContent=text;fig.append(caption);$('defenseGrid').append(fig)
+  }
+  if(inType==='serve'&&model.userData.glb?.racket){
+   const racket=model.userData.glb.racket
+   const q=racket.quaternion.clone()
+   racket.rotateZ(Math.PI);if(renderer.isSoftware)renderer.last=0;renderer.render(scene,camera)
+   appendFrame('Lyra · V4.5 (trước sửa)')
+   racket.quaternion.copy(q);if(renderer.isSoftware)renderer.last=0;renderer.render(scene,camera)
+   appendFrame('Lyra · V4.6 (đã sửa)')
+  }else appendFrame(label)
+ }
+ match=null;page.dataset.ready='true'
+}
+
 async function artReview(){
  const page=document.createElement('main');page.id='artReview';page.classList.toggle('compact',new URLSearchParams(location.search).has('compact'))
  document.body.append(page);$('app').hidden=true
