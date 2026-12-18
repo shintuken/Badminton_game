@@ -15,7 +15,7 @@ export function dashPose(age){
 // Freeze the *rendered* pose, including skeleton and racket. Never copy model
 // userData, animation mixers, or mutate/dispose the shared source geometry.
 export function cloneDashPose(model,layer,color,opacity){
- model.updateWorldMatrix(true,true);layer.updateWorldMatrix(true,false)
+ layer.updateWorldMatrix(true,false);model.updateMatrixWorld(true)
  const inverse=layer.matrixWorld.clone().invert(),group=new T.Group(),mats=[]
  const material=new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,toneMapped:false})
  mats.push(material)
@@ -26,7 +26,11 @@ export function cloneDashPose(model,layer,color,opacity){
    m=new T.SkinnedMesh(source.geometry,material)
    const bones=source.skeleton.bones.map(b=>{const copy=new T.Bone();copy.matrixWorld.copy(b.matrixWorld);return copy})
    m.skeleton=new T.Skeleton(bones,source.skeleton.boneInverses.map(b=>b.clone()))
-   m.bindMode='detached';m.bindMatrix.copy(source.bindMatrix);m.bindMatrixInverse.copy(source.bindMatrixInverse)
+   m.bindMode='detached';m.bindMatrix.copy(source.bindMatrix)
+   // Freeze the current source world inverse, not the original bind inverse.
+   m.bindMatrixInverse.copy(source.bindMode==='attached'?source.matrixWorld.clone().invert():source.bindMatrixInverse)
+   // Prevent SkinnedMesh from overwriting the frozen inverse on render.
+   m.updateMatrixWorld=function(force){T.Mesh.prototype.updateMatrixWorld.call(this,force)}
   }else if(source.isMesh)m=new T.Mesh(source.geometry,material)
   else if(source.isSprite&&source.material.map){
    const mat=new T.SpriteMaterial({map:source.material.map,color,transparent:true,opacity,depthWrite:false,toneMapped:false})
