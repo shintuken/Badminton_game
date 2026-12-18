@@ -15,7 +15,7 @@ for(const [type,charge,perfect,ultimate,counter,freeze,shake] of [
  ['serve',0,false,false,false,0,0],
  ['drop',0,false,false,false,.025,0],
  ['net',0,true,false,false,.042,0],
- ['drive',.45,false,false,false,.042,.1],
+ ['drive',.45,false,false,false,.042,0],
  ['smash',0,false,false,false,.040,.22],
  ['ultimate',0,true,true,false,.110,.3],
  ['clear',0,false,false,true,.072,.22],

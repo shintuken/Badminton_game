@@ -1,6 +1,6 @@
 {
   "name": "shuttle-legends",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,6 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test.mjs && node test-v33.mjs && node test-v33b.mjs && node test-v34.mjs && node test-v40-online.mjs && node test-v42-dash.mjs && node test-v43-smash.mjs"
+    "test": "node test.mjs && node test-v33.mjs && node test-v33b.mjs && node test-v34.mjs && node test-v40-online.mjs && node test-v42-dash.mjs && node test-v43-smash.mjs && node test-v44.mjs"
   }
 }

@@ -1,0 +1,24 @@
+/* V4.4: fixed scoreboard with system digits; independent score and history. */
+#app .score-top .scoreboard44{
+ width:min(440px,calc(100vw - 32px));padding:0;
+ background:#0b1424f5;border:1px solid #9eb2c466;border-radius:8px;
+ box-shadow:0 6px 18px #050a15a8;overflow:visible;isolation:isolate;
+ font-family:Arial,Helvetica,sans-serif;
+}
+.scoreboard44 .score-main{display:grid;grid-template-columns:minmax(0,1fr) 100px minmax(0,1fr);align-items:stretch}
+.scoreboard44 .score-side{display:grid;grid-template-rows:auto 1fr;justify-items:center;align-items:center;min-width:0;padding:7px 6px 6px;background:#14374b;border-top:3px solid #6ce8f4;border-radius:7px 0 0 0}
+.scoreboard44 .score-side.side-1{background:#4d2636;border-top-color:#ff8293;border-radius:0 7px 0 0}
+.scoreboard44 .score-side strong{font:800 clamp(12px,2vw,15px)/1.25 Arial,Helvetica,sans-serif;color:white;white-space:nowrap;max-width:100%;text-overflow:ellipsis;overflow:hidden}
+.scoreboard44 .score-point{display:block;min-width:1.2em;min-height:1em;text-align:center;font:900 clamp(42px,5.5vw,58px)/1.05 Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums;color:#fff;opacity:1;visibility:visible;text-shadow:0 2px 2px #0009;transform-origin:center}
+.scoreboard44 .score-middle{display:grid;grid-template-rows:auto 1fr;justify-items:center;align-items:center;padding:10px 2px 5px;background:#101b2b}
+.scoreboard44 #setLabel{font:800 13px/1.2 Arial,Helvetica,sans-serif;letter-spacing:.5px;color:#f9e3aa;white-space:nowrap}
+.scoreboard44 .score-divider{color:#91a2b9;font:900 32px/1 Arial,Helvetica,sans-serif}
+.scoreboard44 #setHistory{display:flex;justify-content:center;align-items:center;gap:5px;flex-wrap:wrap;min-height:0;margin:0;padding:6px;background:#101b2b;border-top:1px solid #ffffff20;border-radius:0 0 7px 7px;letter-spacing:0}
+.scoreboard44 #setHistory[hidden]{display:none!important}
+.scoreboard44 .set-winner{color:#9af2fb;background:#15374a;border:1px solid #6ce8f488;border-radius:3px;padding:3px 8px;font:800 12px/1 Arial,Helvetica,sans-serif;white-space:nowrap}
+.scoreboard44 .set-winner.side-1{color:#ffb0bb;background:#4d2636;border-color:#ff829388}
+.scoreboard44.practice .score-main{grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr)}
+@media(max-width:480px){.scoreboard44 .score-main{grid-template-columns:minmax(0,1fr) 82px minmax(0,1fr)}.scoreboard44 .score-side strong{font-size:12px}.scoreboard44 .score-point{font-size:42px}.scoreboard44 #setLabel{font-size:12px}.scoreboard44 .score-side{padding:5px 3px}.scoreboard44 .score-middle{padding-top:8px}}
+/* Legacy cinematic CSS hides the entire HUD. Keep only the score visible above it. */
+#app .score-top .scoreboard44{z-index:6;visibility:visible}
+#app:has(#playback:not([hidden])) .scoreboard44{top:18px}

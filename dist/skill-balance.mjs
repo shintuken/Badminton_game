@@ -89,3 +89,13 @@ export const SMASH_FEEL = {
  maxCharge:.95, windStart:.25, windEnd:.45, contactPose:.57, followPose:.67, recoverTime:.34,
  ribbonTime:.14, burstTime:.23,
 }
+
+// V4.4: presentation of individual strokes, independent from engine physics.
+export const CONTACT_FEEL = {
+ shuttleScale:1.22, decoyScale:.94, floorTime:.26,
+ clear:{span:.43,beam:.53,core:.50,glow:.20,arc:1.12,follow:1.13,wrist:.24,breath:.25},
+ drive:{span:.19,beam:.58,core:.68,glow:.23,arc:.78,follow:.70,wrist:.42,breath:0},
+ drop:{span:.10,beam:0,core:0,glow:0,arc:.55,follow:.35,wrist:.64,breath:0},
+ net:{span:.075,beam:0,core:0,glow:0,arc:.42,follow:.26,wrist:.74,breath:0},
+ serve:{span:.16,beam:0,core:0,glow:0,arc:.80,follow:.80,wrist:.30,breath:0},
+}
