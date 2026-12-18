@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {Match,CHARGE_MAX,COURT_WIDTHS} from './dist/engine.mjs'
+import {DASH_BALANCE} from './dist/skill-balance.mjs'
 function incoming(i=0,width=1.35){
  const m=new Match([1,1],'duo','normal',()=>{},{width,rng:()=>.5})
  m.server=1-i;m.hit(1-i);const p=m.p[i]
@@ -20,7 +21,7 @@ for(const width of COURT_WIDTHS)for(const i of [0,1]){
   const hits=p.stats.hits;m.tickInput(i,.5);assert.equal(p.stats.hits,hits)
  }
  const [m,p]=incoming(i,width)
- assert(m.press(i,4));m.tickInput(i,.25);assert(m.dash(i,[1,0]));assert.equal(p.chargeInput,null);assert.equal(p.charges,2)
+ assert(m.press(i,4));m.tickInput(i,.25);assert(m.dash(i,[1,0]));assert.equal(p.chargeInput,null);assert.equal(p.charges,DASH_BALANCE.maxCharges-1)
  p.dash=0;p.burst=null
  m.move(p,1,0,10);assert.equal(p.x,4.42*width)
  p.x=0;assert(m.press(i,4));m.release(i,4);m.tickInput(i,.01);assert(p.pending);assert.equal(p.pending.charge,0)
@@ -39,7 +40,7 @@ for(const width of COURT_WIDTHS)for(const i of [0,1]){
 assert.equal(new Match().width,1.45)
 // Charge forces position trade-off and faster attack without shrinking recovery/physics windows to zero.
 {const [a,p]=incoming(),[b,q]=incoming();a.press(0,5);a.tickInput(0,.8);a.move(p,1,0,.1);b.move(q,1,0,.1);assert(p.x<q.x*.66);Object.assign(a.ball,{x:p.x,y:2,z:p.z});Object.assign(b.ball,{x:q.x,y:2,z:q.z});a.tickInput(0,.01);b.action(0,5);assert(a.ball.duration<b.ball.duration);assert(a.ball.duration>=.57)}
-// New active passives trigger automatically on valid contacts; K not armed and doesn't activate on low rage.
+// New active passives trigger automatically on valid contacts; L not armed and doesn't activate on low rage.
 {const [m,p]=incoming();p.rage=10;assert(!m.action(0,6));assert.equal(p.cd,0);Object.assign(m.ball,{x:0,y:2,z:p.z});m.action(0,5,1);assert(p.buff>0&&p.cd>0)}
 // Deterministic corner/speed pressure bot trials from center. Compare return rates,
 // not full human win rates. Same seeded randomness and all court widths.

@@ -1,4 +1,4 @@
-import {SKILL_BALANCE as S, HERO_BALANCE, RAGE_BALANCE as R, ULT_BALANCE} from './skill-balance.mjs'
+import {SKILL_BALANCE as S, HERO_BALANCE, RAGE_BALANCE as R, ULT_BALANCE, DASH_BALANCE, FLOW_BALANCE} from './skill-balance.mjs'
 export {ULT_BALANCE}
 export const TARGET=8
 export const COURT_WIDTHS=[1.35,1.45,1.5]
@@ -32,10 +32,10 @@ export function flightPosition(b,t,tx=b.tx,tz=b.tz){
  return {x,z,y:b.sy*(1-u)+4*b.arc*u*(1-u)}
 }
 export class Match{
-constructor(ids=[0,1],mode='duo',difficulty='normal',event=()=>{},options={}){this.width=COURT_WIDTHS.includes(options.width)?options.width:1.45;this.rng=options.rng||Math.random;this.mode=mode;this.difficulty=AI_PROFILES[difficulty]?difficulty:'normal';this.aiProfile=aiProfile(this.difficulty,mode==='ai'?options.ai:null);this.holes=[];this.event=event;this.ids=ids;this.p=ids.map((id,i)=>({id,i,h:heroes[id],x:0,z:i?-4:4,score:0,sets:0,rage:mode==='training'?100:0,stamina:100,cd:0,blind:0,frost:0,counterReady:false,slow:0,buff:0,ult:0,charges:3,recharge:0,dash:0,swing:0,recovery:0,aim:[0,0],last:'',streak:0,stats:{hits:0,perfect:0,smash:0,ult:0,points:0}}));this.history=[];this.set=1;this.server=0;this.phase='serve';this.rally=0;this.maxRally=0;this.ball=null;this.wait=0;this.time=0;this.aiDelay=.7;this.paused=false;this.presentationHold=false}
+constructor(ids=[0,1],mode='duo',difficulty='normal',event=()=>{},options={}){this.width=COURT_WIDTHS.includes(options.width)?options.width:1.45;this.rng=options.rng||Math.random;this.mode=mode;this.difficulty=AI_PROFILES[difficulty]?difficulty:'normal';this.aiProfile=aiProfile(this.difficulty,mode==='ai'?options.ai:null);this.holes=[];this.event=event;this.ids=ids;this.p=ids.map((id,i)=>({id,i,h:heroes[id],x:0,z:i?-4:4,score:0,sets:0,rage:mode==='training'?100:0,stamina:100,cd:0,blind:0,frost:0,counterReady:false,slow:0,buff:0,ult:0,charges:DASH_BALANCE.maxCharges,recharge:0,dash:0,swing:0,recovery:0,aim:[0,0],last:'',streak:0,stats:{hits:0,perfect:0,smash:0,ult:0,points:0}}));this.history=[];this.set=1;this.server=0;this.phase='serve';this.rally=0;this.maxRally=0;this.ball=null;this.wait=0;this.time=0;this.aiDelay=.7;this.paused=false;this.presentationHold=false}
 resetPoint(){this.fooled=false;this.late=false;this.readX=this.readZ=null;this.phase='serve';this.ball=null;this.rally=0;this.aiDelay=.65;for(const p of this.p){p.x=0;p.z=p.i?-4:4;p.blind=0;p.slow=0;p.dash=0;p.swing=0;p.recovery=0;p.buff=0;if(p.id!==3)p.ult=0;p.streak=0;p.pending=null;p.chargeInput=null;p.armed=false;p.burst=null;p.aim=[0,0]}this.event('serve',this.server)}
 gain(p,n){p.rage=clamp(p.rage+n,0,100)}
-move(p,x,z,dt){if(this.presentationHold||this.phase!=='serve'&&this.phase!=='rally')return;if(p.dash>0&&p.burst)[x,z]=p.burst;let n=Math.hypot(x,z);if(n){x/=n;z/=n;p.aim=[x,z];p.moving=true}else p.moving=false;p.dx=x;p.dz=z;let speed=(4.05+p.h.s[0]*.24)*Math.min(p.slow>0?(p.id===3?S.titan.slowResistanceSpeed:S.lyra.slowSpeed):1,p.frost>0?ULT_BALANCE.frostSpeed:1)*(p.id===3&&p.ult>0?ULT_BALANCE.titanSpeed:1)*(p.stamina<8?.72:1)*(p.dash>0?2.8:1)*(p.chargeInput?.held?1-.35*clamp(p.chargeInput.age/CHARGE_MAX,0,1):1);if(p.i&&this.mode==="ai")speed*=this.aiProfile.speed;const nx=clamp(p.x+x*speed*dt,-4.42*this.width,4.42*this.width),nz=clamp(p.z+z*speed*dt,p.i?-7.1:.65,p.i?-.65:7.1);this.moveAroundHoles(p,nx,nz)
+move(p,x,z,dt){if(this.presentationHold||this.phase!=='serve'&&this.phase!=='rally')return;if(p.dash>0&&p.burst){[x,z]=p.burst;dt=Math.min(dt,p.dash)}let n=Math.hypot(x,z);if(n){x/=n;z/=n;p.aim=[x,z];p.moving=true}else p.moving=false;p.dx=x;p.dz=z;let speed=(4.05+p.h.s[0]*.24)*Math.min(p.slow>0?(p.id===3?S.titan.slowResistanceSpeed:S.lyra.slowSpeed):1,p.frost>0?ULT_BALANCE.frostSpeed:1)*(p.id===3&&p.ult>0?ULT_BALANCE.titanSpeed:1)*(p.stamina<8?.72:1)*(p.dash>0?(p.burst?DASH_BALANCE.speedMultiplier:2.8):1)*(p.chargeInput?.held?1-.35*clamp(p.chargeInput.age/CHARGE_MAX,0,1):1);if(p.i&&this.mode==="ai")speed*=this.aiProfile.speed;const nx=clamp(p.x+x*speed*dt,-4.42*this.width,4.42*this.width),nz=clamp(p.z+z*speed*dt,p.i?-7.1:.65,p.i?-.65:7.1);this.moveAroundHoles(p,nx,nz)
 if(this.phase==='serve'&&p.i===this.server){
  const center=p.i?-4:4
  p.x=clamp(p.x,-1.6,1.6);p.z=clamp(p.z,center-.75,center+.75)
@@ -99,8 +99,8 @@ preview(i,k=4){const b=this.ball,p=this.p[i],o=this.p[1-i];if(!b||this.phase!=='
  const p=this.p[i]
  if(this.paused||this.presentationHold||this.phase!=='rally'||!p.charges||p.dash>0)return false
  this.cancelInput(i);p.burst=dir.some(Boolean)?dir:p.aim.some(Boolean)?p.aim:[0,i?1:-1]
- if(p.charges===3)p.recharge=2.5
- p.charges--;p.dash=.19;this.event('dash',i);return true
+ if(p.charges===DASH_BALANCE.maxCharges)p.recharge=DASH_BALANCE.cooldown
+ p.charges--;p.dash=DASH_BALANCE.duration;this.event('dash',i);return true
 }
 active(i){const p=this.p[i],o=this.p[1-i];if(this.presentationHold||!['rally','serve'].includes(this.phase)||p.cd>0)return false;p.cd=p.h.cd;if(p.id===0)o.slow=Math.max(o.slow,S.lyra.perfectSlowTime);if(p.id===1||p.id===4)p.buff=HERO_BALANCE[p.id].buffTime;if(p.id===2){p.burst=null;p.dash=S.zephyr.activeDashTime}if(p.id===3)p.buff=S.titan.guardTime;this.event('active',i);return true}
 reach(p){return ((this.mode==='ai'&&this.difficulty==='easy'?(p.i?.65:1.32):1.3)+HERO_BALANCE[p.id].reachOffset+ (p.id===3&&p.buff>0?S.titan.guardReach:0))*(p.id===3&&p.ult>0?ULT_BALANCE.titanReach:1)}
@@ -154,7 +154,7 @@ if(p.id===0&&p.streak%S.lyra.streakEvery===0)n+=S.lyra.streakRage;if(p.id===1&&t
 if(p.id===0&&['drop','net'].includes(type))o.slow=Math.max(o.slow,S.lyra.dropSlowTime);if(!ultimate&&!serve&&p.cd<=0){
  if(p.id===0&&q==='perfect'&&['drop','net'].includes(type))this.active(i)
  if(p.id===1&&type==='smash'&&q==='perfect'&&charge>=S.kael.chargeTrigger)this.active(i)
- if(p.id===2&&q==='perfect'&&p.charges<3){p.cd=p.h.cd;p.recharge=Math.max(.05,p.recharge-S.zephyr.dashRefund)}
+ if(p.id===2&&q==='perfect'&&p.charges<DASH_BALANCE.maxCharges){p.cd=p.h.cd;p.recharge=Math.max(.05,p.recharge-S.zephyr.dashRefund)}
  if(p.id===3&&prev?.type==='smash')this.active(i)
  if(p.id===4&&p.last&&p.last!==type&&q==='perfect')this.active(i)
 }
@@ -162,17 +162,18 @@ p.last=type;this.phase='rally';this.rally++;this.maxRally=Math.max(this.maxRally
 if(this.fooled)this.aiDelay=Math.min(this.aiDelay,duration*.24);
 this.event('hit',i,{type,q,charge,ultimate,kaelUltimate,counter});}
 point(i){if(this.phase!=='rally')return;const p=this.p[i];if(this.ball?.crater&&this.holes.filter(h=>h.owner===i).length<S.kael.craterLimit&&!this.holes.some(h=>Math.hypot(h.x-this.ball.tx,h.z-this.ball.tz)<2*HOLE_RADIUS+.1)){const hole={x:this.ball.tx,z:this.ball.tz,radius:HOLE_RADIUS,side:1-i,owner:i};this.holes.push(hole);this.event('crater',i,hole)}p.stats.points++;this.server=i;this.gain(this.p[1-i],R.lostPoint);if(this.ball.decoy)this.ball.decoy={...this.ball.decoy,active:false};for(const a of this.p)this.cancelInput(a.i);this.phase='point';this.wait=1.25;this.event('point',i);
-if(this.mode==='training'){this.server=1;return}p.score++;if(p.score===TARGET){p.sets++;this.history.push(this.p.map(x=>x.score));if(p.sets===2){this.phase='over';this.event('over',i)}else{this.phase='setbreak';this.wait=5;this.event('set',i)}}}
-update(dt,dirs=[[0,0],[0,0]]){if(this.paused||this.presentationHold||this.phase==='over')return;this.time+=dt;for(const p of this.p)p.blind=Math.max(0,p.blind-dt);if(this.phase==='setbreak'||this.phase==='point'){this.wait-=dt;if(this.wait<=0){if(this.phase==='setbreak'){this.set++;this.holes=[];for(const p of this.p){p.ult=0;p.frost=0;p.counterReady=false;p.score=0;p.rage=0;p.cd=0;p.charges=3;p.recharge=0;p.stamina=100}}this.resetPoint()}return}
-for(const p of this.p){for(const k of ['cd','slow','frost','buff','ult','dash','swing','recovery'])p[k]=Math.max(0,p[k]-dt);p.stamina=clamp(p.stamina+dt*(p.moving?6:13),0,100)}
+if(this.mode==='training'){this.server=1;return}p.score++;if(p.score===TARGET){p.sets++;this.history.push(this.p.map(x=>x.score));if(p.sets===2){this.phase='over';this.event('over',i)}else{this.phase='setbreak';this.wait=FLOW_BALANCE.celebrationDuration;this.event('set',i)}}}
+update(dt,dirs=[[0,0],[0,0]]){if(this.paused||this.presentationHold||this.phase==='over')return;this.time+=dt;for(const p of this.p)p.blind=Math.max(0,p.blind-dt);if(this.phase==='setbreak'||this.phase==='point'){this.wait-=dt;if(this.wait<=0){if(this.phase==='setbreak'){this.set++;this.holes=[];for(const p of this.p){p.ult=0;p.frost=0;p.counterReady=false;p.score=0;p.rage=0;p.cd=0;p.charges=DASH_BALANCE.maxCharges;p.recharge=0;p.stamina=100}}this.resetPoint()}return}
+for(const p of this.p){for(const k of ['cd','slow','frost','buff','ult','swing','recovery'])p[k]=Math.max(0,p[k]-dt);p.stamina=clamp(p.stamina+dt*(p.moving?6:13),0,100)}
 this.aiDelay-=dt;
 for(const p of this.p){
- if(p.charges<3&&(p.recharge-=dt)<=1e-8){
-  p.recharge=++p.charges===3?0:p.recharge+2.5
+ if(p.charges<DASH_BALANCE.maxCharges&&(p.recharge-=dt)<=1e-8){
+  p.recharge=++p.charges===DASH_BALANCE.maxCharges?0:p.recharge+DASH_BALANCE.cooldown
  }
 }
 this.move(this.p[0],...dirs[0],dt);
 if(this.mode==='duo')this.move(this.p[1],...dirs[1],dt);else this.ai(dt);
+for(const p of this.p)p.dash=Math.max(0,p.dash-dt);
 if(this.presentationHold||this.phase!=='rally')return;let b=this.ball;b.elapsed=(b.elapsed||0)+dt;
 let step=dt;
 if(b.turn){const w=b.turn,at=ULT_BALANCE.zephyrTurn;

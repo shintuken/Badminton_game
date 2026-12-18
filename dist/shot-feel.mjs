@@ -1,3 +1,5 @@
+import {VFX_BALANCE} from './skill-balance.mjs'
+
 // Cosmetic only; no shuttle physics or input window adjustments.
 export const SHOT_FEEL={
  serve:{color:0xffe8aa,trail:8,tail:.065,alpha:.42,particles:7,force:1.5,noise:[.075,2200,.19],tone:[680,.13,'sine',280]},
@@ -9,3 +11,14 @@ export const SHOT_FEEL={
  ultimate:{color:0xffedcd,trail:24,tail:.19,alpha:.68,particles:32,force:6,noise:[.16,850,.48],tone:[160,.23,'triangle',65]},
 }
 export function shotFeel(type,charge=0,perfect=false){const a=SHOT_FEEL[type]||SHOT_FEEL.clear;return {...a,impact:Math.min(1,Math.max(0,charge))*(perfect?1:.75)}}
+
+export function strokeImpact(type,charge=0,perfect=false,ultimate=false,counter=false){
+ const strong=type==='smash'||type==='ultimate'||ultimate||counter
+ const charged=charge>=.45
+ const freeze=type==='serve'?0:strong
+  ?(perfect?VFX_BALANCE.hitStopPerfect:VFX_BALANCE.hitStopStrong)
+  :(charged||perfect?VFX_BALANCE.hitStopCharge:VFX_BALANCE.hitStopLight)
+ const shake=strong?(perfect?VFX_BALANCE.shakePerfect:VFX_BALANCE.shakeSmash)
+  :charged&&(type==='drive'||type==='clear')?VFX_BALANCE.shakeCharge:0
+ return {strong,freeze,shake}
+}

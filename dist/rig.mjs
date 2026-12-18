@@ -208,11 +208,11 @@ export function animate(r,p,b,phase,time,dt){
  t.wind+=((ready||p.pending||p.chargeInput?1:0)-t.wind)*smooth
  const wind=hit?0:t.wind,high=low?0:strike,reach=low?strike+.52*follow:0
  const jump=high*(r.chibi?(p.last==='smash'||p.last==='ultimate'?.42:.34):(p.last==='smash'||p.last==='ultimate'?.16:.055))
- const forward=(p.i?1:-1)*(p.dz||0),side=(p.i?1:-1)*(p.dx||0)
+ const forward=(p.i?1:-1)*(p.dz||0),side=(p.i?1:-1)*(p.dx||0),fwdLean=Math.max(0,forward)
  hip.position.set(.038*step*run,(r.chibi?r.chibi.hipHeight:1.002)+.014*breath+.055*step*step*run-.14*reach-.05*wind+jump,.07*reach)
- chest.rotation.set(.12+.17*run+.4*reach+.22*follow-.19*wind,-.51*wind+.52*follow+.15*step*run,.065*side*run-.13*high)
- head.rotation.set(-.09-chest.rotation.x*.68-(incoming?.13*clamp(b.y-1):0),-.71*chest.rotation.y+.12*side,-chest.rotation.z*.7)
- if(r.chibi&&!hit){const dash=p.dash>0?1:0;chest.rotation.x+=.09*run+.15*dash;head.rotation.z+=.035*breath-.055*side*run;head.rotation.x-=.045*dash}
+ chest.rotation.set(.08+.13*run*fwdLean+.4*reach+.22*follow-.19*wind,-.51*wind+.52*follow+.12*step*run,.085*side*run-.13*high)
+ head.rotation.set(-.06-chest.rotation.x*.72-(incoming?.13*clamp(b.y-1):0),-.71*chest.rotation.y+.06*side,-chest.rotation.z*.7)
+ if(r.chibi&&!hit){const dash=p.dash>0?1:0;chest.rotation.x+=(.08*run+.12*dash)*fwdLean;head.rotation.z+=.035*breath-.055*side*run;head.rotation.x-=.045*dash*fwdLean}
  r.cape.rotation.set(.08+.48*run+.35*(p.dash>0?1:0)+.08*breath+.32*strike,.22*step*run-.38*follow,.08*breath+.24*side)
  r.tail.rotation.set(.10+.34*run+.42*(p.dash>0?1:0)+.45*jump+.06*breath,.14*breath+.42*follow-.25*wind,.12*Math.sin(time*4.2)+.26*side)
  for(const {s,thigh,shin,foot,arm,fore,hand} of limbs){

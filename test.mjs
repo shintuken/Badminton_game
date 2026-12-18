@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {Match,heroes} from './dist/engine.mjs';
+import {DASH_BALANCE} from './dist/skill-balance.mjs';
 let m=new Match();assert(m.hit(0));assert.equal(m.phase,'rally');assert.equal(m.ball.from,0);assert.equal(m.hit(0),false);
 while(m.phase==='rally')m.update(.016);assert.equal(m.p[0].score,1);
 for(let s=1;s<=2;s++){if(s===2){m.update(5.1);assert.equal(m.set,2);assert.equal(m.p[0].score,0);assert.equal(m.p[0].rage,0)}else m.update(1.4);while(m.phase!=='setbreak'&&m.phase!=='over'){if(m.phase==='serve')m.hit(m.server);else if(m.phase==='rally')m.point(0);else m.update(1.4)}}
 assert.equal(m.phase,'over');assert.equal(m.p[0].sets,2);assert.deepEqual(m.history,[[8,0],[8,0]]);
-for(let id=0;id<5;id++){let m=new Match([id,(id+1)%5]);let p=m.p[0];assert(m.active(0));assert(p.cd>0);assert(!m.active(0));p.dash=0;assert(!m.dash(0));assert.equal(p.charges,3);m.server=1;m.hit(1);m.ball.x=0;m.ball.y=1.5;m.ball.z=4;p.x=0;p.z=4;p.rage=99;assert(!m.hit(0,'ultimate'));p.rage=100;assert(m.hit(0,id===1?'smash':'ultimate'));assert.equal(p.rage,0);assert(m.ball.ultimate);assert.equal(p.stats.ult,1);}
+for(let id=0;id<5;id++){let m=new Match([id,(id+1)%5]);let p=m.p[0];assert(m.active(0));assert(p.cd>0);assert(!m.active(0));p.dash=0;assert(!m.dash(0));assert.equal(p.charges,DASH_BALANCE.maxCharges);m.server=1;m.hit(1);m.ball.x=0;m.ball.y=1.5;m.ball.z=4;p.x=0;p.z=4;p.rage=99;assert(!m.hit(0,'ultimate'));p.rage=100;assert(m.hit(0,id===1?'smash':'ultimate'));assert.equal(p.rage,0);assert(m.ball.ultimate);assert.equal(p.stats.ult,1);}
 for(let type of ['clear','drop','smash','drive','net']){let m=new Match();m.server=1;m.hit(1);Object.assign(m.ball,{x:0,y:2,z:4});assert(m.hit(0,type));assert.equal(m.ball.type,type);assert(m.ball.duration>0);}
 let a=new Match([0,1],'ai','normal',()=>{},{rng:()=>.5});a.hit(0);for(let i=0;i<200;i++)a.update(.016);assert(a.p[1].stats.hits>0,'AI must return serve');
 let t=new Match([0,1],'training');t.hit(0);t.point(0);assert.equal(t.p[0].score,0);t.update(1.3);assert.equal(t.server,1);
@@ -56,16 +57,19 @@ for(const i of [0,1]){
  assert(!m.dash(i))
  m.hit(i)
  m.ball.duration=50
- for(let j=0;j<3;j++){
-  assert(m.dash(i,[-1,0]))
-  assert(!m.dash(i))
-  for(let f=0;f<20;f++)m.update(.01)
- }
- assert(!m.dash(i));assert(p.x< -1.6)
- for(let f=61;f<=750;f++){
+ p.x=0
+ assert(m.dash(i,[-1,0]))
+ assert.equal(p.dash,DASH_BALANCE.duration)
+ assert.equal(p.recharge,DASH_BALANCE.cooldown)
+ assert(!m.dash(i))
+ for(let f=1;f<=250;f++){
   m.update(.01)
-  assert.equal(p.charges,Math.floor(f/250))
+  assert.equal(p.charges,f===250?DASH_BALANCE.maxCharges:0)
  }
+ const walkSpeed=4.05+p.h.s[0]*.24
+ assert(Math.abs(-p.x-walkSpeed*DASH_BALANCE.duration*DASH_BALANCE.speedMultiplier)<1e-8)
+ assert(Math.abs(-p.x/(walkSpeed*.19*2.8)-.5)<.01)
+ assert(m.dash(i,[1,0]))
 }
 console.log('PASS serve boundaries, both dash pools and cooldown')
 

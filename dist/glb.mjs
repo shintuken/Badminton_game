@@ -296,3 +296,45 @@ export function attachRacket(glb,{color=0x6df6c3,rimColor=0x66ffd8}={}){
  })
  return racket
 }
+
+/**
+ * Slice a sub-clip from [start, end] seconds and re-zero timestamps to 0.
+ */
+export function trimClip(clip,name,start,end){
+ const span=Math.max(.05,end-start)
+ const tracks=clip.tracks.map(tr=>{
+  const s=tr.getValueSize(),t=tr.times,v=tr.values
+  const sample=tr.createInterpolant()
+  const outT=[],outV=[]
+  const pushAt=sec=>{
+   const res=sample.evaluate(sec)
+   outT.push(Math.max(0,sec-start))
+   for(let j=0;j<s;j++)outV.push(res[j])
+  }
+  pushAt(start)
+  for(let i=0;i<t.length;i++){
+   if(t[i]>start+1e-4&&t[i]<end-1e-4){
+    outT.push(t[i]-start)
+    for(let j=0;j<s;j++)outV.push(v[i*s+j])
+   }
+  }
+  pushAt(end)
+  return new tr.constructor(tr.name,outT,outV,tr.getInterpolation())
+ })
+ return new T.AnimationClip(name,span,tracks)
+}
+
+/**
+ * Clone a clip with Hips translation scaled to match a different rig's rest hip height.
+ */
+export function cloneCompanionClip(clip,hipScale=1){
+ const tracks=clip.tracks.map(tr=>{
+  if(tr.name==='mixamorigHips.position'&&hipScale!==1){
+   const v=tr.values.slice()
+   for(let i=0;i<v.length;i++)v[i]*=hipScale
+   return new tr.constructor(tr.name,tr.times.slice(),v,tr.getInterpolation())
+  }
+  return tr.clone()
+ })
+ return new T.AnimationClip(clip.name,clip.duration,tracks)
+}

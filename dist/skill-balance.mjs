@@ -1,6 +1,31 @@
-// SHUTTLE LEGENDS • Balance sheet V3.3c
+// SHUTTLE LEGENDS • Balance sheet V3.5
 // Chỉ cần sửa số, lưu file và tải lại game. Thời gian: giây; nộ: điểm trên 100.
 // Hệ số 1.35 = +35%; 0.75 = còn 75% tốc độ; 0..1 = tỷ lệ.
+export const FLOW_BALANCE = {
+  loadingDuration: 2.0, // Thời gian tối đa của màn hình giới thiệu hai tướng.
+  roundBannerTime: 1.5, // Thời gian hiện ROUND <N>.
+  startBannerTime: 0.8, // Thời gian hiện START!.
+  celebrationDuration: 4.0, // Thời gian ăn mừng sau ván hoặc trận. Nhấn Space để qua nhanh.
+}
+
+export const DASH_BALANCE = {
+  maxCharges: 1, // Số lượt lướt tối đa có thể tích trữ.
+  cooldown: 2.5, // Thời gian hồi một lượt lướt.
+  duration: 0.12, // Thời gian lướt khi nhấn Shift.
+  speedMultiplier: 2.2, // Hệ số tốc độ khi lướt. Quãng đường còn khoảng một nửa so với trước.
+}
+
+export const VFX_BALANCE = {
+  hitStopLight: 0.025, // Thời gian dừng hình khi đánh thường.
+  hitStopCharge: 0.042, // Thời gian dừng hình khi đánh tích lực hoặc Perfect thường.
+  hitStopStrong: 0.072, // Thời gian dừng hình khi Smash, Ultimate hoặc phản công.
+  hitStopPerfect: 0.095, // Thời gian dừng hình khi đòn mạnh đạt Perfect.
+  shakeSmash: 0.34, // Cường độ rung ban đầu của đòn mạnh.
+  shakePerfect: 0.48, // Cường độ rung ban đầu của đòn mạnh Perfect.
+  shakeCharge: 0.15, // Cường độ rung ban đầu của cú tạt hoặc phông tích lực.
+  smashTrailSpan: 0.56, // Số giây quỹ đạo phía sau cầu được dùng để vẽ vệt sáng dài.
+}
+
 export const SKILL_BALANCE = {
   lyra: {
     stats: [6,5,9,8,8], // tốc độ, lực, chính xác, thủ, nộ

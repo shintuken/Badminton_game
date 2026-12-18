@@ -13,9 +13,16 @@ export class Replay {
  start(){if(this.clip.length<2)return false;this.playing=true;this.cursor=this.clip[0].time;this.index=0;return true}
  sample(dt){
   const a=this.clip
-  this.cursor+=dt*(a.at(-1).time-this.cursor<.48?.55:1)
+  this.rate=a.at(-1).time-this.cursor<.42 ? .32 : .6
+  this.cursor+=dt*this.rate
   while(this.index<a.length-1&&a[this.index+1].time<=this.cursor)this.index++
-  return a[this.index]
+  const frame=a[this.index],next=a[this.index+1]
+  if(!next)return frame
+  const k=(this.cursor-frame.time)/(next.time-frame.time)
+  const ball={...frame.ball}
+  for(const axis of ['x','y','z'])ball[axis]+=(next.ball[axis]-ball[axis])*k
+  if(next.ball.from===ball.from)ball.t+=(next.ball.t-ball.t)*k
+  return {...frame,time:this.cursor,ball}
  }
  get done(){return this.cursor>this.clip.at(-1).time+.14}
 }
