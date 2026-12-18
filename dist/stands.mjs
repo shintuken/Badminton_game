@@ -1,17 +1,22 @@
-// Three non-repeating variations per intensity. A new reaction fades the old one.
-const banks=Array.from({length:3},(_,level)=>Array.from({length:3},(_,i)=>{
- const a=new Audio('crowd/'+level+'-'+i+'.mp3');a.preload='auto';return a
-}))
-let last=[-1,-1,-1],current,stamp=-Infinity
-export function silence(){for(const bank of banks)for(const a of bank)a.pause();current=null;stamp=-Infinity}
+// Cheer audio bank (played on match-winning final point or Settings preview).
+const CHEER_URLS=[
+ 'audio/cheer/sfx_cheer_07_quick_win.wav',
+ 'audio/cheer/sfx_cheer_13_rally_applause.wav',
+ 'audio/cheer/sfx_cheer_14_rally_final_whoop.wav',
+]
+const clips=CHEER_URLS.map(url=>{
+ const a=new Audio();a.preload='none';a.src=url;return a
+})
+let last=-1,current=null,stamp=-Infinity
+export function silence(){for(const a of clips)a.pause();current=null;stamp=-Infinity}
 export function react(level,settings,preview=false){
  if(!settings.crowd||!settings.volume||!settings.stands)return
  const now=performance.now()
- if(!preview&&level===0&&now-stamp<550)return
+ if(!preview&&now-stamp<550)return
  stamp=now
- const i=last[level]<0?Math.floor(Math.random()*3):(last[level]+1+Math.floor(Math.random()*2))%3
- last[level]=i
- const clip=banks[level][i],old=current
+ const i=last<0?Math.floor(Math.random()*clips.length):(last+1+Math.floor(Math.random()*(clips.length-1)))%clips.length
+ last=i
+ const clip=clips[i],old=current
  current=clip
  if(old&&!old.paused&&old!==clip){
   const initial=old.volume
@@ -20,6 +25,8 @@ export function react(level,settings,preview=false){
    if(v<=0)old.pause();else{old.volume=initial*v;requestAnimationFrame(fade)}}
   fade()
  }
- clip.currentTime=0;clip.volume=Math.min(1,settings.volume*settings.stands*[1.24,1.68,2.05][level])
- clip.playbackRate=.97+Math.random()*.06;clip.play().catch(()=>{})
+ clip.currentTime=0
+ clip.volume=Math.min(1,settings.volume*settings.stands*1.05)
+ clip.playbackRate=.98+Math.random()*.04
+ clip.play().catch(()=>{})
 }

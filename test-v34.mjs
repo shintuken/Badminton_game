@@ -1,23 +1,24 @@
 import assert from 'node:assert/strict'
-import {Match,TARGET} from './dist/engine.mjs'
+import {Match,TARGET,COURT_WIDTHS,heroes} from './dist/engine.mjs'
 import {MatchFlow,FINISH,INTRO,ROUND_TIME,START_TIME,reactionClip} from './dist/flow.mjs'
 import {Replay} from './dist/replay.mjs'
+import {buildArena3D,PORO_SEATS} from './dist/arena3d.mjs'
 
 import {FLOW_BALANCE,DASH_BALANCE,VFX_BALANCE} from './dist/skill-balance.mjs'
 import {strokeImpact} from './dist/shot-feel.mjs'
 
 assert.deepEqual(FLOW_BALANCE,{loadingDuration:2,roundBannerTime:1.5,startBannerTime:.8,celebrationDuration:4})
 assert.deepEqual(DASH_BALANCE,{maxCharges:1,cooldown:2.5,duration:.12,speedMultiplier:2.2})
-assert.deepEqual(VFX_BALANCE,{hitStopLight:.025,hitStopCharge:.042,hitStopStrong:.072,hitStopPerfect:.095,shakeSmash:.34,shakePerfect:.48,shakeCharge:.15,smashTrailSpan:.56})
+assert.deepEqual(VFX_BALANCE,{hitStopLight:.025,hitStopCharge:.042,hitStopStrong:.072,hitStopPerfect:.095,shakeSmash:.22,shakePerfect:.3,shakeCharge:.1,smashTrailSpan:.56})
 assert.deepEqual([ROUND_TIME,START_TIME,INTRO,FINISH],[1.5,.8,2.3,4])
 for(const [type,charge,perfect,ultimate,counter,freeze,shake] of [
  ['serve',0,false,false,false,0,0],
  ['drop',0,false,false,false,.025,0],
  ['net',0,true,false,false,.042,0],
- ['drive',.45,false,false,false,.042,.15],
- ['smash',0,false,false,false,.072,.34],
- ['ultimate',0,true,true,false,.095,.48],
- ['clear',0,false,false,true,.072,.34],
+ ['drive',.45,false,false,false,.042,.1],
+ ['smash',0,false,false,false,.072,.22],
+ ['ultimate',0,true,true,false,.095,.3],
+ ['clear',0,false,false,true,.072,.22],
 ]){
  const impact=strokeImpact(type,charge,perfect,ultimate,counter)
  assert.equal(impact.freeze,freeze);assert.equal(impact.shake,shake)
@@ -87,3 +88,36 @@ assert.equal(reactionClip(['Idle','Hero|Sing_03'],true),'Hero|Sing_03')
 assert.equal(reactionClip(['cry','DEFEAT_03'],false),'DEFEAT_03')
 assert.equal(reactionClip(['idle'],true),undefined)
 console.log('PASS V3.4 slow approach, impact, interpolation, immutable tape and reaction clips')
+
+const stadium=buildArena3D({software:true})
+assert.equal(stadium.group.children.length,4)
+assert.deepEqual(stadium.group.scale.toArray(),[1,1,1])
+assert.equal(PORO_SEATS.length,28)
+for(let venue=0;venue<4;venue++){
+ for(const width of COURT_WIDTHS){
+  stadium.layout(venue,width)
+  stadium.update(1,.016)
+  assert.deepEqual(stadium.group.children.filter(node=>node.visible),[stadium.group.children[venue]])
+  const courtHalfX=3.725*1.45*width
+  const positions=PORO_SEATS.map(({side,block,row,col})=>{
+   const {x,y,z}=stadium.getSeatPosition(side,block,row,col,width)
+   assert([x,y,z].every(Number.isFinite))
+   assert(x*side>courtHalfX&&y>0)
+   assert(block===0?z>=1.55&&z<=7.65:z<=-1.55&&z>=-7.65)
+   return {x,y,z}
+  })
+  for(const [i,a] of positions.entries())for(const b of positions.slice(i+1)){
+   assert(Math.hypot(a.x-b.x,a.z-b.z)>.9)
+  }
+ }
+}
+for(const [id,hero] of heroes.entries()){
+ const review=new Match([id,1],'duo')
+ review.server=1
+ assert(review.hit(1))
+ const attacker=review.p[0]
+ attacker.rage=100
+ Object.assign(review.ball,{x:attacker.x+review.reach(attacker)*.28,y:2.4,z:attacker.z-.36})
+ assert(review.hit(0,id===1?'smash':'ultimate')&&review.ball.ultimate,hero.name)
+}
+console.log('PASS V3.6 venue layouts, 28 spectator seats across all court widths, and all five review ultimates')

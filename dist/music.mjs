@@ -6,7 +6,7 @@ export function scoreScene(match){
 }
 export function soundtrack(getMatch,prefs){
  const tracks=['menu','fight','clutch'].map(name=>{
-  const a=new Audio('./'+name+'.mp3');a.loop=true;a.volume=0;return {a,name}
+  const a=new Audio();a.preload='none';a.src='./audio/bgm/'+name+'.ogg';a.loop=true;a.volume=0;return {a,name}
  })
  let unlocked=false,scene=''
  function refresh(force=false){

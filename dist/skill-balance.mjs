@@ -20,9 +20,9 @@ export const VFX_BALANCE = {
   hitStopCharge: 0.042, // Thời gian dừng hình khi đánh tích lực hoặc Perfect thường.
   hitStopStrong: 0.072, // Thời gian dừng hình khi Smash, Ultimate hoặc phản công.
   hitStopPerfect: 0.095, // Thời gian dừng hình khi đòn mạnh đạt Perfect.
-  shakeSmash: 0.34, // Cường độ rung ban đầu của đòn mạnh.
-  shakePerfect: 0.48, // Cường độ rung ban đầu của đòn mạnh Perfect.
-  shakeCharge: 0.15, // Cường độ rung ban đầu của cú tạt hoặc phông tích lực.
+  shakeSmash: 0.22, // Cường độ rung ban đầu của đòn mạnh.
+  shakePerfect: 0.30, // Cường độ rung ban đầu của đòn mạnh Perfect.
+  shakeCharge: 0.10, // Cường độ rung ban đầu của cú tạt hoặc phông tích lực.
   smashTrailSpan: 0.56, // Số giây quỹ đạo phía sau cầu được dùng để vẽ vệt sáng dài.
 }
 

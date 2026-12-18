@@ -130,3 +130,15 @@
  #loadingVs:not([hidden])::before,#loadingVs:not([hidden])::after,
  .fighter.charged .rage-portrait,.floating-charge.max b{animation:none}
 }
+
+/* SFX Sheet Manager & Live Tester */
+.sfx-grid{display:grid;gap:8px;margin:12px 0;max-height:58vh;overflow:auto;padding-right:4px}
+.sfx-row{display:grid;grid-template-columns:minmax(150px,1.4fr) auto minmax(115px,.9fr) 90px auto;align-items:center;gap:8px;padding:7px 10px;background:#0d1a2e;border:1px solid #2e405b;border-radius:7px;font-size:12px}
+.sfx-row b{display:block;color:#f3e2bc;font-size:12.5px}
+.sfx-row small{display:block;color:#8fa4c2;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
+.sfx-row select{padding:5px 7px;font-size:11.5px;background:#15253c;border-color:#445978}
+.sfx-row input[type="range"]{width:84px;accent-color:#f0c476}
+.sfx-row button{padding:5px 9px;font-size:11.5px;white-space:nowrap}
+.sfx-row .sfx-play{background:#1c3b57;border-color:#5ba5e0;color:#d6f2ff}
+.sfx-row .sfx-swap{background:#24223b;border-color:#7264a8;color:#dfd4ff}
+.sfx-row.custom{border-color:#82dc9e}
