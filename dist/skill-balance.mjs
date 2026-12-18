@@ -15,6 +15,15 @@ export const DASH_BALANCE = {
   speedMultiplier: 2.2, // Hệ số tốc độ khi lướt. Quãng đường còn khoảng một nửa so với trước.
 }
 
+// V4.2: chỉ thay đổi cảm giác thị giác của lướt, không đổi engine.
+export const DASH_FEEL = {
+  color: 0x8beaff,
+  stretch: .19, squash: .14, lean: .22, // biến dạng nhẹ chibi; radian
+  brakeSquash: .13, brakeStretch: .10, recoverTime: .16,
+  flashTime: .07, flashOpacity: .43,
+  ringTime: .24, ghostCount: 3, ghostTime: .18, ghostOpacity: .30,
+  dustCount: 7, dustTime: .24, slashTime: .15,
+}
 export const VFX_BALANCE = {
   hitStopLight: 0.025, // Thời gian dừng hình khi đánh thường.
   hitStopCharge: 0.042, // Thời gian dừng hình khi đánh tích lực hoặc Perfect thường.

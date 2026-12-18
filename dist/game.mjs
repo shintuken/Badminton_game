@@ -1,3 +1,4 @@
+import {DashFeel} from './dash-feel.mjs'
 import {OnlineClient} from './net.mjs'
 import {MatchFlow,ROUND_TIME,START_TIME,FINISH,reactionClip} from './flow.mjs'
 import {SKILL_BALANCE as S,FLOW_BALANCE,DASH_BALANCE,VFX_BALANCE} from './skill-balance.mjs'
@@ -168,6 +169,7 @@ function heroModel(id,slot=0){
  }
  modelPool[slot].set(id,g);return g
 }
+const dashFeel=new DashFeel(playLayer)
 const models=[heroModel(0),heroModel(1,1)];models.forEach((m,i)=>{playLayer.add(m);m.position.set(0,0,i?-4:4);m.rotation.y=i?0:Math.PI});
 const serviceZone=new T.Group()
 playLayer.add(serviceZone)
@@ -500,6 +502,7 @@ function present(dt,skip=false){
 }
 function beginReplay(){
  if(cut)return
+ dashFeel.clear()
  if(!tape.start())return
  net.visible=true
  returnModal=!$('modal').hidden
@@ -514,7 +517,7 @@ function endReplay(){
  returnModal=false
  if(match){models.forEach((_,i)=>updateHero(i,0,match.time));renderBall();updateHUD()}
 }
-function resetShow(){silence();$('roundBanner').getAnimations().forEach(a=>a.cancel());$('roundBanner').hidden=true;frostRings.concat(titanRings,decoyBolts).forEach(r=>r.visible=false);craterMeshes.forEach(g=>g.visible=false);ghost.visible=decoyLanding.visible=false;
+function resetShow(){dashFeel.clear();silence();$('roundBanner').getAnimations().forEach(a=>a.cancel());$('roundBanner').hidden=true;frostRings.concat(titanRings,decoyBolts).forEach(r=>r.visible=false);craterMeshes.forEach(g=>g.visible=false);ghost.visible=decoyLanding.visible=false;
  if(match)match.presentationHold=false;
  tape=new Replay();cut=null;flow=new MatchFlow();resetCamera();returnModal=false
  $('playback').hidden=$('cinema').hidden=$('celebrationPrompt').hidden=true
@@ -561,7 +564,8 @@ if(!i&&lesson>0){
 }
 if(data.kaelUltimate){sound(90,.29,'triangle',45);sound(420,.10,'sawtooth',95)}if(!data.ultimate&&!data.counter)notice((data.q==='perfect'?'PERFECT · ':'')+(data.charge>=.95?'MAX POWER · ':data.charge>=.45?'CHARGED · ':'')+shotNames[data.type],.65)}
 if(type==='ultimate'){notice(p.h.ult.toUpperCase(),1.35);particles(pos,co,48,5);shock(pos,co);for(let n=0;n<4;n++){let a=n*Math.PI/2;shock(V(p.x+Math.cos(a)*.55,0,p.z+Math.sin(a)*.55),co,.25+n*.12)}zoom=.5;const ultKey='ult_'+['lyra','kael','zephyr','titan','volt'][p.id];if(!playSfx(audio,ultKey,settings.volume))sound(130,.5,'sawtooth',880);playVoice(audio,p.id,'ult',settings.volume)}
-if(type==='active'||type==='dash'){particles(pos,co,24,3);shock(pos,co);if(!(type==='dash'&&playSfx(audio,'dash',settings.volume)))sound(380,.26,'sine',850);if(type==='active')notice(p.h.active+' · Nội tại',.65)}
+if(type==='dash'){dashFeel.start(i,data,p,settings.effects,settings.softFlash);if(!playSfx(audio,'dash',settings.volume))sound(380,.14,'sine',850)}
+if(type==='active'){particles(pos,co,24,3);shock(pos,co);sound(380,.26,'sine',850);notice(p.h.active+' · Nội tại',.65)}
 if(type==='early')notice('P'+(i+1)+(Math.hypot(match.ball.tx-p.x,match.ball.tz-p.z)>match.reach(p)?' · Đến gần vòng hơn':' · Bấm sớm quá'),.48)
 if(type==='armed'||type==='cancel'){notice(type==='armed'?'Tuyệt kỹ sẵn sàng · Đánh cầu để tung chiêu':'Đã hủy chuẩn bị',.8);sound(530,.18,'sine',950)}
 if(type==='hit'&&data.q==='perfect')sound(980,.15,'sine',1420)
@@ -773,7 +777,8 @@ function updateHero(i,dt,time){
    }
   }
  }else m.rotation.x=m.rotation.z=0
- const cr=chargeRings[i],power=(p.chargeInput?.age||0)/CHARGE_MAX;cr.visible=!!p.chargeInput&&settings.effects&&match.phase==='rally';cr.position.set(p.x,.15,p.z);cr.scale.setScalar(1+.32*power);cr.material.color.setHex(power>=.95?0x7cffb1:0xffd76a);cr.material.opacity=.4+.55*power;markers[i].position.set(p.x,.14,p.z);markers[i].material.color.setHex(p.h.color);markers[i].scale.setScalar(1);if(p.dash>0&&Math.random()<.5)particles(effectPos.set(p.x,.4,p.z),p.h.color,2,1);if(p.slow>0&&Math.random()<.06)particles(effectPos.set(p.x,.2,p.z),0xa5eaff,3,1)}
+ dashFeel.pose(i,m,p,settings.effects&&!reacting&&!tape.playing&&match.phase==='rally'&&p.swing<=0)
+ const cr=chargeRings[i],power=(p.chargeInput?.age||0)/CHARGE_MAX;cr.visible=!!p.chargeInput&&settings.effects&&match.phase==='rally';cr.position.set(p.x,.15,p.z);cr.scale.setScalar(1+.32*power);cr.material.color.setHex(power>=.95?0x7cffb1:0xffd76a);cr.material.opacity=.4+.55*power;markers[i].position.set(p.x,.14,p.z);markers[i].material.color.setHex(p.h.color);markers[i].scale.setScalar(1);if(p.slow>0&&Math.random()<.06)particles(effectPos.set(p.x,.2,p.z),0xa5eaff,3,1)}
 
 function renderBall(){hideTrails();elementFlight(match?.ball);for(const a of aims)a.visible=false;if(!match){shuttle.visible=landing.visible=landing2.visible=shadow.visible=false;return}
 const b=match.ball,p=match.p[match.server],is=match.phase==='rally',v=shuttle.position
@@ -1673,6 +1678,7 @@ if(!showing){
  models.forEach((_,i)=>updateHero(i,frozen||freeze>0?0:dt,match.time))
  renderBall()
 }else accumulator=0
+if(!match.paused&&!cut)dashFeel.frame(freeze>0?0:dt,models,match.p,settings.effects,!tape.playing&&flow.stage==='live'&&match.phase==='rally')
 if(mode==='online'&&!isGuest()){
  snapshotTick+=dt
  if(snapshotTick>=.033){snapshotTick%=.033;online.sendSnapshot(captureState())}
