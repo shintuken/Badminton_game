@@ -38,13 +38,13 @@ export const VOICE_RULES = {
 function heroBank(id) {
   const p = 'audio/voice/voice_' + id + '_'
   return {
-    select: { enabled: true, mode: 'fixed',  active: 0, volume: 0.95, rate: 1.0, files: [p + 'select.wav'] },
-    start:  { enabled: true, mode: 'fixed',  active: 0, volume: 0.95, rate: 1.0, files: [p + 'start.wav'] },
-    smash:  { enabled: true, mode: 'random', active: 0, volume: 0.92, rate: 1.0, files: [p + 'smash.wav', p + 'smash_alt.wav'] },
-    ult:    { enabled: true, mode: 'random', active: 0, volume: 1.05, rate: 1.0, files: [p + 'ult.wav', p + 'ult_alt.wav'] },
-    score:  { enabled: true, mode: 'fixed',  active: 0, volume: 0.95, rate: 1.0, files: [p + 'score.wav'] },
-    win:    { enabled: true, mode: 'fixed',  active: 0, volume: 1.05, rate: 1.0, files: [p + 'win.wav'] },
-    lose:   { enabled: true, mode: 'fixed',  active: 0, volume: 1.0,  rate: 1.0, files: [p + 'lose.wav'] },
+    select: { enabled: true, mode: 'fixed',  active: 0, volume: 0.95, rate: 1.0, files: [p + 'select.ogg'] },
+    start:  { enabled: true, mode: 'fixed',  active: 0, volume: 0.95, rate: 1.0, files: [p + 'start.ogg'] },
+    smash:  { enabled: true, mode: 'random', active: 0, volume: 0.92, rate: 1.0, files: [p + 'smash.ogg', p + 'smash_alt.ogg'] },
+    ult:    { enabled: true, mode: 'random', active: 0, volume: 1.05, rate: 1.0, files: [p + 'ult.ogg', p + 'ult_alt.ogg'] },
+    score:  { enabled: true, mode: 'fixed',  active: 0, volume: 0.95, rate: 1.0, files: [p + 'score.ogg'] },
+    win:    { enabled: true, mode: 'fixed',  active: 0, volume: 1.05, rate: 1.0, files: [p + 'win.ogg'] },
+    lose:   { enabled: true, mode: 'fixed',  active: 0, volume: 1.0,  rate: 1.0, files: [p + 'lose.ogg'] },
   }
 }
 

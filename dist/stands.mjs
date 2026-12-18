@@ -1,8 +1,8 @@
 // Cheer audio bank (played on match-winning final point or Settings preview).
 const CHEER_URLS=[
- 'audio/cheer/sfx_cheer_07_quick_win.wav',
- 'audio/cheer/sfx_cheer_13_rally_applause.wav',
- 'audio/cheer/sfx_cheer_14_rally_final_whoop.wav',
+ 'audio/cheer/sfx_cheer_07_quick_win.ogg',
+ 'audio/cheer/sfx_cheer_13_rally_applause.ogg',
+ 'audio/cheer/sfx_cheer_14_rally_final_whoop.ogg',
 ]
 const clips=CHEER_URLS.map(url=>{
  const a=new Audio();a.preload='none';a.src=url;return a

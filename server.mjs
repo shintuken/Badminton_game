@@ -1,0 +1,285 @@
+import {createServer as httpServer} from 'node:http'
+import {createHash, randomBytes, randomInt} from 'node:crypto'
+import {createReadStream, realpathSync, statSync} from 'node:fs'
+import {extname, resolve, sep} from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+const root = realpathSync(fileURLToPath(new URL('./dist/', import.meta.url)))
+const mime = {
+ '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css',
+ '.webp':'image/webp', '.png':'image/png', '.glb':'model/gltf-binary', '.ogg':'audio/ogg',
+ '.wav':'audio/wav', '.mp3':'audio/mpeg', '.json':'application/json',
+}
+const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const graceMs = 15000
+const maxPayload = 65536
+const UTF8 = new TextDecoder('utf-8', {fatal:true})
+const normalize = code => String(code ?? '').trim().toUpperCase()
+const password = pass => String(pass || '').trim()
+const validHero = hero => Number.isInteger(hero) && hero >= 0 && hero < 5
+const validVenue = venue => Number.isInteger(venue) && venue >= 0 && venue < 4
+const validWidth = width => [1.35, 1.45, 1.5].includes(width)
+
+function staticRequest(req, res) {
+ if (req.method !== 'GET' && req.method !== 'HEAD') {
+  res.writeHead(405, {Allow:'GET, HEAD'}).end()
+  return
+ }
+ let file, size
+ try {
+  const url = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
+  file = realpathSync(resolve(root, '.' + (url === '/' ? '/index.html' : url)))
+  if (!file.startsWith(root + sep)) throw new Error('Outside dist')
+  const info = statSync(file)
+  if (!info.isFile()) throw new Error('Not a file')
+  size = info.size
+ } catch {
+  res.writeHead(404).end('Not found')
+  return
+ }
+ const ext = extname(file).toLowerCase()
+ const headers = {'Content-Type':mime[ext] || 'application/octet-stream', 'Content-Length':size}
+ if (['.html','.mjs','.js','.css'].includes(ext)) headers['Cache-Control'] = 'no-store'
+ res.writeHead(200, headers)
+ if (req.method === 'HEAD') res.end()
+ else createReadStream(file).on('error', () => res.destroy()).pipe(res)
+}
+
+function frame(opcode, data) {
+ const head = Buffer.alloc(data.length < 126 ? 2 : data.length < 65536 ? 4 : 10)
+ head[0] = 0x80 | opcode
+ head[1] = head.length === 2 ? data.length : head.length === 4 ? 126 : 127
+ if (head.length === 4) head.writeUInt16BE(data.length, 2)
+ if (head.length === 10) head.writeBigUInt64BE(BigInt(data.length), 2)
+ return Buffer.concat([head, data])
+}
+
+function websocket(socket, onMessage, onClose) {
+ let buffer = Buffer.alloc(0), parts = [], length = 0, fragmented = false, closing = false
+ function write(op, payload) {
+  if (!socket.writable || closing) return
+  if (socket.writableLength > maxPayload * 4) socket.destroy()
+  else socket.write(frame(op, payload))
+ }
+ function close(payload) {
+  if (closing) return
+  closing = true
+  socket.end(frame(8, payload))
+ }
+ function fail(code) {
+  const reason = Buffer.alloc(2)
+  reason.writeUInt16BE(code)
+  close(reason)
+ }
+ function receive(chunk) {
+  buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk
+  while (!closing && buffer.length >= 2) {
+   const fin = !!(buffer[0] & 128), op = buffer[0] & 15, control = op >= 8
+   if ((buffer[0] & 112) || !(buffer[1] & 128) || ![0,1,2,8,9,10].includes(op)) return fail(1002)
+   let size = buffer[1] & 127, offset = 2
+   if (control && (!fin || size > 125)) return fail(1002)
+   if (size === 126) {
+    if (buffer.length < 4) return
+    size = buffer.readUInt16BE(2)
+    if (size < 126) return fail(1002)
+    offset = 4
+   } else if (size === 127) {
+    if (buffer.length < 10) return
+    const wide = buffer.readBigUInt64BE(2)
+    if (wide < 65536n || wide >> 63n) return fail(1002)
+    if (wide > BigInt(maxPayload)) return fail(1009)
+    size = Number(wide)
+    offset = 10
+   }
+   if (size > maxPayload || (!control && length + size > maxPayload)) return fail(1009)
+   if (buffer.length < offset + 4 + size) return
+   const mask = buffer.subarray(offset, offset + 4)
+   const data = buffer.subarray(offset + 4, offset + 4 + size)
+   buffer = buffer.subarray(offset + 4 + size)
+   for (let i = 0; i < size; i++) data[i] ^= mask[i % 4]
+   if (op === 8) {
+    if (size === 1) return fail(1002)
+    if (size >= 2) {
+     const code = data.readUInt16BE(0)
+     if (code < 1000 || code >= 5000 || [1004,1005,1006,1015].includes(code) || (code >= 1016 && code < 3000)) return fail(1002)
+     try { UTF8.decode(data.subarray(2)) } catch { return fail(1007) }
+    }
+    close(data)
+   } else if (op === 9) write(10, data)
+   else if (op !== 10) {
+    if ((op === 0) !== fragmented) return fail(1002)
+    if (op === 2) return fail(1003)
+    parts.push(data)
+    length += size
+    fragmented = !fin
+    if (!fin) continue
+    let message
+    try { message = UTF8.decode(Buffer.concat(parts, length)) } catch { return fail(1007) }
+    parts = []
+    length = 0
+    onMessage(message)
+   }
+  }
+ }
+ socket.on('data', receive)
+ socket.on('error', () => socket.destroy())
+ socket.on('end', () => socket.end())
+ socket.once('close', onClose)
+ return {receive, send: message => write(1, Buffer.from(JSON.stringify(message)))}
+}
+
+export function createServer() {
+ const rooms = new Map(), sockets = new Set()
+ const server = httpServer(staticRequest)
+ const send = (member, message) => member?.client?.wire.send(message)
+ const other = role => role === 'host' ? 'guest' : 'host'
+ const state = room => ({
+  hostHero:room.host.hero, guestHero:room.guest?.hero ?? 1,
+  hostReady:room.host.ready, guestReady:room.guest?.ready ?? false,
+  venue:room.venue, courtWidth:room.courtWidth,
+ })
+ function both(room, message) {
+  send(room.host, message)
+  send(room.guest, message)
+ }
+ function removeRoom(room, message) {
+  rooms.delete(room.code)
+  for (const member of [room.host, room.guest]) {
+   if (!member) continue
+   clearTimeout(member.timer)
+   send(member, message)
+   if (member.client) member.client.room = null
+  }
+ }
+ function leave(client, dropped) {
+  const {room, role} = client
+  if (!room) return
+  client.room = null
+  const member = room[role]
+  member.client = null
+  if (dropped && room.state === 'playing') {
+   member.until = Date.now() + graceMs
+   member.timer = setTimeout(() => removeRoom(room, {type:'room_closed', reason:'timeout'}), graceMs)
+   member.timer.unref()
+   send(room[other(role)], {type:'peer_disconnected', graceMs})
+  } else if (role === 'host' || room.state === 'playing') {
+   removeRoom(room, {type:'peer_left'})
+  } else {
+   room.guest = null
+   room.host.ready = false
+   send(room.host, {type:'peer_left'})
+  }
+ }
+ function attach(client, room, role, member, type) {
+  Object.assign(client, {room, role})
+  member.client = client
+  const message = {type, code:room.code, role, token:member.token, ...state(room)}
+  if (type === 'rejoined') {
+   const peer = room[other(role)]
+   message.playing = room.state === 'playing'
+   message.connected = !!peer?.client
+   message.graceMs = Math.max(0, (peer?.until || 0) - Date.now())
+  }
+  client.wire.send(message)
+ }
+ function message(client, raw) {
+  let data
+  try { data = JSON.parse(raw) } catch { return }
+  if (!data || typeof data !== 'object') return
+  const {type} = data, {room, role, wire} = client
+  const error = message => wire.send({type:'error', message})
+  if (type === 'ping') return wire.send({type:'pong', t:data.t})
+  if (type === 'leave_room') return leave(client, false)
+  if (['create_room','join_room','rejoin_room'].includes(type)) {
+   if (room) return error('Bạn đã ở trong phòng')
+   if (type === 'create_room') {
+    if (rooms.size >= alphabet.length ** 4) return error('Đã hết mã phòng')
+    let code
+    do { code = Array.from({length:4}, () => alphabet[randomInt(alphabet.length)]).join('') } while (rooms.has(code))
+    const host = {token:randomBytes(24).toString('hex'), hero:validHero(data.hero) ? data.hero : 0, ready:false}
+    const created = {code, host, guest:null, pass:password(data.pass), state:'lobby',
+     venue:validVenue(data.venue) ? data.venue : 0, courtWidth:validWidth(data.courtWidth) ? data.courtWidth : 1.45}
+    rooms.set(code, created)
+    return attach(client, created, 'host', host, 'room_created')
+   }
+   const found = rooms.get(normalize(data.code))
+   if (!found) return error('Không tìm thấy phòng')
+   if (type === 'join_room') {
+    if (password(data.pass) !== found.pass) return error('Sai mật khẩu phòng')
+    if (found.guest) return error('Phòng đã đầy')
+    const guest = {token:randomBytes(24).toString('hex'), hero:validHero(data.hero) ? data.hero : 1, ready:false}
+    found.guest = guest
+    attach(client, found, 'guest', guest, 'room_joined')
+    return send(found.host, {type:'peer_joined', guestHero:guest.hero})
+   }
+   for (const side of ['host','guest']) {
+    const member = found[side]
+    if (!member || member.client || data.token !== member.token || Date.now() >= member.until) continue
+    clearTimeout(member.timer)
+    member.until = 0
+    attach(client, found, side, member, 'rejoined')
+    return send(found[other(side)], {type:'peer_reconnected'})
+   }
+   return error('Phiên kết nối đã hết hạn')
+  }
+  if (!room) return
+  const peer = room[other(role)]
+  if (type === 'lobby_update' && room.state === 'lobby') {
+   const member = room[role]
+   if (validHero(data.hero)) member.hero = data.hero
+   if (typeof data.ready === 'boolean') member.ready = data.ready
+   if (role === 'host') {
+    if (validVenue(data.venue)) room.venue = data.venue
+    if (validWidth(data.courtWidth)) room.courtWidth = data.courtWidth
+   }
+   both(room, {type:'lobby_state', ...state(room)})
+   if (room.host.ready && room.guest?.ready && peer?.client) {
+    room.state = 'playing'
+    room.host.ready = room.guest.ready = false
+    both(room, {type:'match_start', seed:Date.now() & 0x7fffffff,
+     picks:[room.host.hero, room.guest.hero], venue:room.venue, courtWidth:room.courtWidth})
+   }
+  }
+  if (room.state !== 'playing') return
+  if (type === 'flow_skip' || (role === 'guest' && type === 'input') ||
+      (role === 'host' && (type === 'snapshot' || type === 'event'))) send(peer, data)
+ }
+ server.on('upgrade', (req, socket, head) => {
+  const key = req.headers['sec-websocket-key']
+  if (req.url !== '/ws' || req.method !== 'GET' ||
+      req.headers.upgrade?.toLowerCase() !== 'websocket' ||
+      !req.headers.connection?.toLowerCase().split(',').some(value => value.trim() === 'upgrade') ||
+      req.headers['sec-websocket-version'] !== '13' ||
+      typeof key !== 'string' || !/^[A-Za-z0-9+/]{22}==$/.test(key)) {
+   socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n')
+   return
+  }
+  const accept = createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
+  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n')
+  socket.setNoDelay(true)
+  sockets.add(socket)
+  const client = {}
+  client.wire = websocket(socket, raw => message(client, raw), () => {
+   sockets.delete(socket)
+   leave(client, true)
+  })
+  if (head.length) client.wire.receive(head)
+ })
+ const close = server.close.bind(server)
+ server.close = callback => {
+  for (const room of rooms.values()) removeRoom(room, {type:'room_closed', reason:'shutdown'})
+  for (const socket of sockets) socket.destroy()
+  return close(callback)
+ }
+ return server
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]).toLowerCase() === realpathSync(fileURLToPath(import.meta.url)).toLowerCase()) {
+ const server = createServer()
+ server.listen(Number(process.env.PORT || 8000), '0.0.0.0', () => {
+  const {port} = server.address()
+  const host = process.env.LAN_HOST || process.env.COMPUTERNAME || process.env.HOSTNAME || '0.0.0.0'
+  console.log('Local  http://localhost:' + port + '/')
+  console.log('LAN    http://' + host + ':' + port + '/')
+ })
+}

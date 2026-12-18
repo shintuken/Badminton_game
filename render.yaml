@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: shuttle-legends
+    runtime: node
+    plan: free
+    branch: develop
+    buildCommand: ""
+    startCommand: node server.mjs
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production

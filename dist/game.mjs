@@ -1,3 +1,4 @@
+import {OnlineClient} from './net.mjs'
 import {MatchFlow,ROUND_TIME,START_TIME,FINISH,reactionClip} from './flow.mjs'
 import {SKILL_BALANCE as S,FLOW_BALANCE,DASH_BALANCE,VFX_BALANCE} from './skill-balance.mjs'
 import {shotFeel,strokeImpact} from './shot-feel.mjs'
@@ -6,7 +7,7 @@ import {loadGLB,loadGLBClips,attachRacket,trimClip,cloneCompanionClip} from './g
 import {react,silence} from './stands.mjs'
 import {SFX_SHEET,primeSfx,playSfx,playHitSfx,playScoreSfx,getSfxConfig,setSfxOverride,resetSfxOverrides,swapSfxFile,clearCustomSfx,exportSfxOverrides} from './sfx.mjs'
 import {VOICE_HEROES,VOICE_LABELS,primeVoices,playVoice,stopVoice,resetVoiceCooldowns,getVoiceRules,setVoiceRule,getVoiceEntry,setVoiceEntry,resetVoiceOverrides,swapVoiceFile,clearCustomVoice,exportVoiceOverrides} from './voice.mjs'
-import {TARGET,CHARGE_MAX,COURT_WIDTHS,AI_PROFILES,AI_LIMITS,aiProfile,flightPosition} from './engine.mjs'
+import {TARGET,CHARGE_MAX,COURT_WIDTHS,AI_PROFILES,AI_LIMITS,aiProfile,flightPosition,ULT_BALANCE} from './engine.mjs'
 import {animeReady,selectedAnimeReady,makeAnimeLayer,applyAnime,CHIBI_2D_HEROES} from './anime.mjs';
 import {CUT_DURATION,cutPresentation,poseState,viewSide} from './presentation.mjs';
 import {Replay} from './replay.mjs';
@@ -19,7 +20,7 @@ const $=id=>document.getElementById(id),hex=n=>'#'+n.toString(16).padStart(6,'0'
 let renderer;try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});}catch(e){renderer=new SoftwareRenderer();$('world').setAttribute('title','Chế độ tương thích đồ họa 3D • WebGL không khả dụng')}
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.24;$('world').append(renderer.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0x18263d);scene.fog=new T.FogExp2(0x1f2b43,.022);
-const camera=new T.PerspectiveCamera(42,innerWidth/innerHeight,.1,140);const defaultCam=V(.7,13.5,19.3),camBase=defaultCam.clone();camera.position.copy(defaultCam);camera.lookAt(0,.1,-.6);
+const camera=new T.PerspectiveCamera(42,innerWidth/innerHeight,.1,140);const defaultCam=V(.7,13.5,19.3),camBase=defaultCam.clone(),camTarget=V();camera.position.copy(defaultCam);camera.lookAt(0,.1,-.6);
 const light=new T.HemisphereLight(0xb8d4ff,0x48506e,2.2);scene.add(light);const sun=new T.DirectionalLight(0xffdfb4,3.4);sun.position.set(-8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:16,bottom:-16,near:.1,far:42});sun.shadow.normalBias=.035;scene.add(sun);const rim=new T.DirectionalLight(0x6a9dff,1.8);rim.position.set(6,7,-10);scene.add(rim);
 const materials=new Map();function mat(color,metalness=.1,roughness=.6,emissive=0){let k=[color,metalness,roughness,emissive].join();if(!materials.has(k))materials.set(k,new T.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:emissive?.6:0}));return materials.get(k)}
 const boxgeo=new T.BoxGeometry(1,1,1),spheregeo=new T.SphereGeometry(1,16,12),ico=new T.IcosahedronGeometry(1,1),cone=new T.ConeGeometry(1,1,8),cyl=new T.CylinderGeometry(1,1,1,10);
@@ -114,9 +115,7 @@ function animateAudience(dt){
  }
 }
 const SHARED_COMPANIONS=[
- {url:'models/kael_movement.glb',names:['walk','wait','standing_relax','turn','jump']},
- {url:'models/zephyr.glb',names:['run']},
- {url:'models/kael.glb',names:['idle','pitch_baseball','cheer','sing_03','clap','dance_05','defeat_03','defeat_02','cry','complain_02']},
+ {url:'models/shared_anims.glb',names:['walk','wait','standing_relax','turn','jump','run','idle','pitch_baseball','cheer','sing_03','clap','dance_05','defeat_03','defeat_02','cry','complain_02']},
 ]
 const SMASH_RANGE=[1.38,2.10]
 const GLB_HEROES={
@@ -279,7 +278,19 @@ function particles(pos,color,n=18,force=2.4){
  }
 }
 function shock(pos,col,r=.4){if(!settings.effects)return;let m=ring(playLayer,pos.x,.15,pos.z,r,col,.9);fx.push({m,life:.65,max:.65,ring:true})}
-let shake=0,zoom=0,noticeUntil=0,notices='',lastBall,mode='duo',ids=[0,1],selected=0,match=null,screen='lobby',keys=new Set(),holds={},portraits=[],audio,pausedFromModal=false;
+const inviteCode=new URLSearchParams(location.search).get('room')
+let shake=0,zoom=0,noticeUntil=0,notices='',lastBall,mode=inviteCode?'online':'duo',ids=[0,1],selected=0,match=null,screen='lobby',keys=new Set(),holds={},portraits=[],audio,pausedFromModal=false;
+const online=new OnlineClient(onOnline)
+const isGuest=()=>mode==='online'&&online.role==='guest'
+const localSlot=()=>isGuest()?1:0
+const localControls=i=>i===localSlot()||mode==='duo'
+const cameraLookZ=()=>isGuest()?.6:-.6
+const STEP=1/60
+let accumulator=0, snapshotTick=0, remoteDir=[0,0], remoteInputs=[], lastSentDir='', peerConnected=false
+let hostReady=false, guestReady=false, reconnectUntil=0, roomRequest=false
+let latestState=null, snapshotAt=0, onlineStart=null, previousLocalCourt=null
+let roomRevision=0, pendingBonus=0, finishLoading=null
+const relayedEvents=new Set(['hit','ultimate','dash','point','set','over','crater','frost','tempo','chargeMax','rageRefund','counter','serve','active','early','lowrage','autoReady'])
 const defaultBindings=[['KeyW','KeyA','KeyS','KeyD','KeyJ','KeyK','KeyL'],['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Digit8','Digit9','Digit0']]
 let settings={softFlash:false,volume:.45,effects:true,quality:'high',bindings:defaultBindings.map(keys=>[...keys])};try{let stored=JSON.parse(localStorage.getItem('shuttlePrefs'));if(stored)settings={...settings,...stored}}catch{}
 if(!settings.rig29){settings.characterArt='mesh';settings.rig29=true;savePrefs()};if(!settings.rig30){settings.characterArt='mesh';settings.rig30=true;savePrefs()};if(!settings.rig31){settings.characterArt='chibi';settings.rig31=true;savePrefs()};if(!settings.rig32){settings.characterArt='mesh';settings.rig32=true;savePrefs()};let reviewFront=false;settings.music??=.32
@@ -325,7 +336,7 @@ function musicLabel(){$('music').textContent=musicStarted&&settings.music?'♫ T
 function firstMusic(e){if(e.target===$('music'))return;musicStarted=true;musicLabel()}
 addEventListener('pointerdown',firstMusic);addEventListener('keydown',firstMusic)
 $('music').onclick=()=>{if(musicStarted&&settings.music){settings.lastMusic=settings.music;settings.music=0}else settings.music=settings.lastMusic||settings.music||.32;musicStarted=true;playMusic();musicLabel();savePrefs()}
-function keyLabel(k){return k.replace('Key','').replace('ArrowUp','↑').replace('ArrowDown','↓').replace('ArrowLeft','←').replace('ArrowRight','→').replace('Digit','')}
+function keyLabel(k){return (k||'').replace('Key','').replace('ArrowUp','↑').replace('ArrowDown','↓').replace('ArrowLeft','←').replace('ArrowRight','→').replace('Digit','')}
 function sound(freq=500,d=.12,type='triangle',end=200){if(!audio||!settings.volume)return;let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(end,audio.currentTime+d);g.gain.setValueAtTime(settings.volume*.17,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}
 let noiseSample
 function contactNoise(duration,frequency,amount){
@@ -341,7 +352,7 @@ function exertion(id,charge){
  const now=audio.currentTime,osc=audio.createOscillator(),f=audio.createBiquadFilter(),g=audio.createGain()
  osc.type='triangle';osc.frequency.setValueAtTime([285,158,220,120,310][id],now);osc.frequency.exponentialRampToValueAtTime([210,105,155,83,216][id],now+.13);f.type='bandpass';f.frequency.value=900;f.Q.value=.7;g.gain.setValueAtTime(.001,now);g.gain.linearRampToValueAtTime(settings.volume*(.10+.06*charge),now+.017);g.gain.exponentialRampToValueAtTime(.001,now+.15);osc.connect(f);f.connect(g);g.connect(audio.destination);osc.start();osc.stop(now+.16);contactNoise(.09,950,.11)
 }
-function initAudio(){try{audio||=new AudioContext();audio.resume();primeSfx(audio);primeVoices(audio)}catch{}}
+function initAudio(){try{audio||=new AudioContext();audio.resume();primeSfx(audio)}catch{}}
 function notice(t,d=1){notices=t;noticeUntil=performance.now()+d*1000}
 const shotNames={clear:'PHÔNG CẦU',drop:'BỎ NHỎ',net:'GÀI LƯỚI',smash:'SMASH',drive:'TẠT CẦU',serve:'GIAO CẦU',ultimate:'ULTIMATE'};
 let freeze=0,lesson=-1,lessonHits=0
@@ -416,7 +427,7 @@ function broadcast(type,i,d,p){
   if(match.rally===9)callout('Pha đôi công tuyệt vời!','What a rally!')
   if(d.type==='smash'&&d.q==='perfect'&&match.rally<9)callout('Đập cầu hoàn hảo!','Perfect smash!')
  }
- if(type==='ultimate'&&settings.cinema&&settings.effects){
+ if(type==='ultimate'&&mode!=='online'&&settings.cinema&&settings.effects){
   cut={i,t:0};match.presentationHold=true;setCinema(p,i);callout(p.h.ult,'Ultimate!')
  }
  if(type==='point'){
@@ -427,10 +438,10 @@ function broadcast(type,i,d,p){
  if(type==='set')scoreStreak={who:-1,count:0}
  if(type==='serve')tape.frames=[]
  if(type==='set'||type==='over')tape.finish(match)
- flow.scored(type,i,settings.replays)
+ flow.scored(type,i,mode!=='online'&&settings.replays)
 }
 function resetCamera(){
- camBase.copy(defaultCam);camera.position.copy(defaultCam);camera.lookAt(0,.1,-.6)
+ camBase.copy(defaultCam);camera.position.copy(defaultCam);camera.lookAt(0,.1,cameraLookZ())
  playLayer.position.set(0,0,0);$('vista').style.transform=''
  net.visible=true;$('hud').classList.remove('finishing')
 }
@@ -452,8 +463,8 @@ function finisherCamera(){
  const f=ease(t/(FINISH*.34))*(flow.final?1:1-ease((t-FINISH*.65)/(FINISH*.35)))
  const side=p.x>0?-1:1
  const distance=models[p.i].userData.art.sprite.visible?5.6:3.85
- camera.position.copy(defaultCam).lerp(V(p.x+side*(1.8-.85*f),2.15,p.z+distance),f)
- camera.lookAt(V(0,.1,-.6).lerp(V(p.x,1.19,p.z),f))
+ camera.position.copy(defaultCam).lerp(V(p.x+side*(1.8-.85*f),2.15,p.z+(isGuest()?-distance:distance)),f)
+ camera.lookAt(V(0,.1,cameraLookZ()).lerp(V(p.x,1.19,p.z),f))
  net.visible=f<.45
 }
 function present(dt,skip=false){
@@ -467,14 +478,14 @@ function present(dt,skip=false){
   $('hud').classList.add('finishing')
   if(flow.final)callout('Chiến thắng!','Victory!')
   else callout('Thắng ván đấu!','Set won!')
-  const jingleKey=flow.final?(mode!=='duo'&&flow.winner===1?'defeat':'victory'):'set_win';if(!playSfx(audio,jingleKey,settings.volume,{noJitter:true}))sound(440,.4,'triangle',880);
-  const cpuWon=mode!=='duo'&&flow.winner===1&&getVoiceRules().playLoseOnCpuWin;
-  playVoice(audio,cpuWon?match.p[0].id:match.p[flow.winner].id,cpuWon?'lose':'win',settings.volume);
+  const jingleKey=flow.final?((mode==='online'?flow.winner!==localSlot():mode!=='duo'&&flow.winner===1)?'defeat':'victory'):'set_win';if(!playSfx(audio,jingleKey,settings.volume,{noJitter:true}))sound(440,.4,'triangle',880);
+  const cpuWon=(mode==='online'?flow.winner!==localSlot():mode!=='duo'&&flow.winner===1)&&getVoiceRules().playLoseOnCpuWin;
+  playVoice(audio,cpuWon?match.p[localSlot()].id:match.p[flow.winner].id,cpuWon?'lose':'win',settings.volume);
   updateHUD()
  }
  const prev=flow.stage
  if(skip){stopVoice(true);flow.skipCelebration(match)}
- else flow.tick(match,dt)
+ else if(!isGuest())flow.tick(match,dt)
  $('celebrationPrompt').hidden=flow.stage!=='celebration'
  if(flow.stage==='round'&&prev!==flow.stage)roundIntro()
  if(flow.stage==='start'&&prev!==flow.stage)banner('START!',START_TIME*1000)
@@ -779,7 +790,7 @@ shuttle.visible=match.phase==='rally'||match.phase==='serve';shadow.visible=shut
 renderFlash()
 
 renderDecoy(is?b:null)
-if(is&&settings.effects&&typeof match.preview==='function')for(let i=0;i<2;i++){if(b.from===i||(mode!=='duo'&&i===1))continue;const a=match.preview(i,match.p[i].chargeInput?.key??5);if(!a)continue;aims[i].visible=true;aims[i].position.set(a.x,.16,a.z);aims[i].scale.setScalar(1.9+.2*Math.sin(performance.now()/130));aims[i].material.color.setHex(match.p[i].h.color)}
+if(is&&settings.effects&&typeof match.preview==='function')for(let i=0;i<2;i++){if(b.from===i||!localControls(i))continue;const a=match.preview(i,match.p[i].chargeInput?.key??5);if(!a)continue;aims[i].visible=true;aims[i].position.set(a.x,.16,a.z);aims[i].scale.setScalar(1.9+.2*Math.sin(performance.now()/130));aims[i].material.color.setHex(match.p[i].h.color)}
 if(is){let quality=match.quality(match.p[1-b.from]);landing.material.color.setHex(quality==='miss'?0xffdc64:quality==='perfect'?0x40ff93:0x73efff);landing2.material.color.copy(landing.material.color);landing.position.set(b.tx,.13,b.tz);landing2.position.copy(landing.position);landing2.scale.setScalar(1+.18*Math.sin(performance.now()/90));}
 const feel=shotFeel(b?.type,b?.charge)
 const showTrail=is&&shuttle.visible&&settings.effects&&!cut
@@ -811,11 +822,11 @@ const titles=['Băng Cung','Hỏa Ngục','Long Thác','Lôi Đô']
 let venue=0
 try{venue=clamp(Number(localStorage.getItem('slCourt'))||0,0,3)}catch{}
 $('courtWidth').value=String(settings.courtWidth)
-$('courtWidth').onchange=e=>{settings.courtWidth=+e.target.value;savePrefs()}
+$('courtWidth').onchange=e=>{if(isGuest())return;settings.courtWidth=+e.target.value;if(mode==='online'&&online.code)online.updateLobby({courtWidth:settings.courtWidth});else savePrefs()}
 function stadiumUI(){
- $('venues').innerHTML=titles.map((t,j)=>`<button class="venue" aria-pressed="${j===venue}" data-v="${j}" style="--land:${'url(art/court'+j+'.webp)'}">${t}</button>`).join('')
+ $('venues').innerHTML=titles.map((t,j)=>`<button class="venue" aria-pressed="${j===venue}" data-v="${j}" ${isGuest()?'disabled':''} style="--land:${'url(art/court'+j+'.webp)'}">${t}</button>`).join('')
  $('lobby').style.setProperty('--sky','url(art/court'+venue+'.webp)')
- $('venues').querySelectorAll('button').forEach(b=>b.onclick=()=>{venue=+b.dataset.v;try{localStorage.setItem('slCourt',venue)}catch{}stadiumUI();initAudio();if(!playSfx(audio,'ui_click',settings.volume))sound(350,.12,'sine',570)})
+ $('venues').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(isGuest())return;venue=+b.dataset.v;if(mode==='online'&&online.code)online.updateLobby({venue});else try{localStorage.setItem('slCourt',venue)}catch{}stadiumUI();initAudio();if(!playSfx(audio,'ui_click',settings.volume))sound(350,.12,'sine',570)})
 }
 stadiumUI()
 function profile(i){
@@ -823,17 +834,19 @@ function profile(i){
  modal(`<div class="profile" style="${cssHero(h)}"><img src="${portraits[ids[i]]}"><div><h2>${h.name}</h2><p>${h.title} · ${h.role}</p><div class="stats">${['Tốc độ','Sức mạnh','Chính xác','Phòng thủ','Tích nộ'].map((x,j)=>'<label>'+x+' <span>'+h.s[j]+'/10</span></label><div class="bar"><i style="width:'+h.s[j]*10+'%"></i></div>').join('')}</div><h3>Nội tại</h3><p>${h.passives.join('<br>')}</p><h3>${h.active} · ${h.cd}s</h3><p>${h.activeDesc}</p><h3>${h.ult} · 100 nộ</h3><p>${h.ultDesc}</p></div></div>`)
 }
 function selectUI(){
- const who=i=>i===1&&mode!=='duo'?'CPU':'P'+(i+1)
+ if(mode==='online')selected=localSlot()
+ const who=i=>i===1&&mode!=='duo'&&mode!=='online'?'CPU':'P'+(i+1)
  $('turn').textContent='Chọn tướng cho '+who(selected)
  $('heroList').innerHTML=heroes.map((h,i)=>`<button aria-pressed="${ids[selected]===i}" class="hero-card" style="${cssHero(h)}" data-id="${i}"><img src="${portraits[i]}" alt=""><div class="picks">${ids.map((a,j)=>a===i?'<b class="side'+j+'">'+who(j)+'</b>':'').join('')}</div><div class="info"><strong>${h.name}</strong><span>${h.role}${" · Little Legend"}</span></div></button>`).join('')
- $('heroList').querySelectorAll('button').forEach(b=>b.onclick=()=>{ids[selected]=+b.dataset.id;selectUI();initAudio();if(!playSfx(audio,'ui_click',settings.volume))sound(550,.08,'sine',740);playVoice(audio,ids[selected],'select',settings.volume)})
+ $('heroList').querySelectorAll('button').forEach(b=>b.onclick=()=>{ids[selected]=+b.dataset.id;if(mode==='online'&&online.code)online.updateLobby({hero:ids[selected]});selectUI();initAudio();primeVoices(audio,[ids[selected]]);if(!playSfx(audio,'ui_click',settings.volume))sound(550,.08,'sine',740);playVoice(audio,ids[selected],'select',settings.volume)})
  for(let i=0;i<2;i++){
   let h=heroes[ids[i]],panel=$('select'+i)
   panel.classList.toggle('selected',i===selected);panel.style.cssText=cssHero(h)
   panel.innerHTML=`<button class="pickPlayer" aria-pressed="${i===selected}"><img src="${portraits[ids[i]]}"><div><b>${who(i)} · ${h.name}</b><span>${h.active}　/　${h.ult}</span></div></button><button class="viewSkill">Kỹ năng</button>`
-  panel.firstChild.onclick=()=>{selected=i;selectUI()};panel.lastChild.onclick=()=>profile(i)
+  panel.firstChild.disabled=mode==='online'&&i!==localSlot();panel.firstChild.onclick=()=>{selected=i;selectUI()};panel.lastChild.onclick=()=>profile(i)
  }
  $('aiOptions').hidden=mode!=='ai';$('start').textContent=mode==='training'?'VÀO SÂN TẬP':'VÀO TRẬN'
+ renderOnlineLobby()
  $('modes').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode))
 }
 const stadium=buildArena3D({software:renderer.isSoftware})
@@ -857,7 +870,8 @@ function loadVenue(){
  const width=settings.courtWidth;arena.scale.x=1.45*width
  stadium.layout(venue,width)
  layoutAudience(courtHalfExtent(width))
- defaultCam.set(.7,13.5*(1+.18*(width-1)),19.3*(1+.32*(width-1)))
+ const side=isGuest()?-1:1
+ defaultCam.set(side*.7,13.5*(1+.18*(width-1)),side*19.3*(1+.32*(width-1)))
  renderer.cacheKey=null
  renderer.venue=venue
  copies.forEach((m,i)=>m.color.setHex(palette[venue][i]))
@@ -899,13 +913,287 @@ function elementFlight(b){
  const q=at(Math.max(0,head-(j+1)*.022));q.x+=Math.sin(t*64+j*4)*.32;q.y+=Math.cos(t*42+j*3)*.24
  m.position.lerpVectors(prev,q,.5);m.scale.y=q.distanceTo(prev);m.quaternion.setFromUnitVectors(axis,q.clone().sub(prev).normalize());prev=q})
 }
-$('modes').onclick=e=>{let b=e.target.closest('button');if(b){mode=b.dataset.mode;selectUI()}};
+function renderOnlineLobby(){
+ const active=mode==='online', inRoom=!!online.code
+ $('onlinePanel').hidden=!active
+ $('roomForms').hidden=inRoom
+ $('roomInfo').hidden=!inRoom
+ $('activeRoom').textContent=online.code||''
+ $('peerStatus').textContent=peerConnected?'Đã kết nối':'Đang chờ đối thủ...'
+ $('courtWidth').disabled=isGuest()
+ $('start').disabled=active&&!inRoom
+ if(active)$('start').textContent=(isGuest()?guestReady:hostReady)?'HỦY SẴN SÀNG':'SẴN SÀNG'
+ for(const form of [$('createRoom'),$('joinRoom')])form.querySelector('button').disabled=roomRequest
+}
+
+function rememberCourt(){
+ previousLocalCourt??={venue,width:settings.courtWidth}
+}
+
+function leaveOnline(){
+ online.leave()
+ roomRevision++
+ roomRequest=peerConnected=hostReady=guestReady=false
+ onlineStart=latestState=null
+ finishLoading?.()
+ resumeOnline()
+ if(previousLocalCourt){
+  venue=previousLocalCourt.venue
+  settings.courtWidth=previousLocalCourt.width
+  previousLocalCourt=null
+ }
+ $('courtWidth').value=String(settings.courtWidth)
+ $('roomStatus').textContent=''
+ stadiumUI()
+}
+
+$('roomCode').value=(inviteCode||'').trim().toUpperCase().slice(0,4)
+for(const [form,role] of [['createRoom','host'],['joinRoom','guest']]){
+ $(form).onsubmit=async e=>{
+  e.preventDefault()
+  if(roomRequest||online.code)return
+  initAudio()
+  $('roomStatus').textContent=''
+  roomRequest=true;renderOnlineLobby()
+  const revision=roomRevision
+  try{
+   if(role==='host')await online.createRoom({pass:$('hostPass').value,hero:ids[0],venue,courtWidth:settings.courtWidth})
+   else await online.joinRoom({code:$('roomCode').value,pass:$('guestPass').value,hero:ids[1]})
+  }catch(error){
+   if(revision!==roomRevision)return
+   roomRequest=false;$('roomStatus').textContent=error.message;renderOnlineLobby()
+  }
+ }
+}
+$('leaveRoom').onclick=()=>{leaveOnline();selectUI()}
+$('exitReconnect').onclick=home
+$('invite').onclick=async()=>{
+ const url=location.origin+'/?room='+online.code
+ let copied=false
+ try{await navigator.clipboard.writeText(url);copied=true}
+ catch{
+  const field=document.createElement('textarea')
+  field.value=url;field.style.position='fixed';field.style.opacity='0'
+  document.body.append(field);field.select()
+  try{copied=document.execCommand('copy')}catch{}finally{field.remove()}
+ }
+ $('roomStatus').textContent=copied?'Đã sao chép liên kết':url
+}
+
+function seededRandom(seed){
+ return ()=>{
+  seed=(Math.imul(1664525,seed)+1013904223)>>>0
+  return seed/4294967296
+ }
+}
+
+function clearControls(){
+ keys.clear();holds={}
+ if(isGuest())sendGuestInput('cancel')
+ else if(match){
+  match.cancelInput(0)
+  if(mode!=='online')match.cancelInput(1)
+ }
+}
+function resetRemoteInput(){
+ remoteDir=[0,0];remoteInputs.length=0;pendingBonus=0;lastSentDir=''
+ match?.cancelInput(1)
+}
+function holdOnline(grace,title){
+ reconnectUntil=performance.now()+grace
+ $('reconnectTitle').textContent=title
+ $('reconnectTime').textContent=Math.ceil(grace/1000)+' giây'
+ $('reconnect').hidden=false
+ accumulator=0;clearControls();resetRemoteInput()
+}
+function resumeOnline(){
+ reconnectUntil=0;$('reconnect').hidden=true
+ resetRemoteInput()
+}
+
+function applyLobby(state){
+ ids=[state.hostHero,state.guestHero]
+ hostReady=state.hostReady;guestReady=state.guestReady
+ venue=state.venue;settings.courtWidth=state.courtWidth
+ $('courtWidth').value=String(state.courtWidth)
+ if(screen==='lobby'){stadiumUI();selectUI()}
+}
+
+function onOnline(msg){
+ switch(msg.type){
+  case 'error':
+   roomRequest=false;$('roomStatus').textContent=msg.message;renderOnlineLobby()
+   break
+  case 'room_created': case 'room_joined':
+   rememberCourt()
+   roomRequest=false;peerConnected=msg.type==='room_joined'
+   $('roomStatus').textContent=''
+   applyLobby(msg)
+   break
+  case 'peer_joined':
+   peerConnected=true;ids[1]=msg.guestHero;selectUI()
+   break
+  case 'lobby_state':
+   applyLobby(msg)
+   break
+  case 'match_start':
+   hostReady=guestReady=false;onlineStart=msg
+   resetRemoteInput()
+   venue=msg.venue;settings.courtWidth=msg.courtWidth
+   void start()
+   break
+  case 'input':
+   if(!isGuest()&&match&&!reconnectUntil&&flow.stage==='live'){
+    const axis=value=>value===1||value===-1?value:0
+    remoteDir=[axis(msg.dx),axis(msg.dz)]
+    if(msg.action==='cancel'){resetRemoteInput();break}
+    if(remoteInputs.length<32 && (msg.action==='dash'||(['press','release'].includes(msg.action)&&[4,5,6].includes(msg.key)))){
+     remoteInputs.push({action:msg.action,key:msg.key,dir:remoteDir,
+      bonus:Number.isFinite(msg.rtt)?clamp(msg.rtt/2000,0,.055):0})
+    }
+   }
+   break
+  case 'snapshot':
+   if(isGuest()&&msg.state){
+    if(!match){latestState=msg.state;break}
+    applyState(msg.state,true)
+   }
+   break
+  case 'event':
+   if(isGuest()&&match&&msg.state&&relayedEvents.has(msg.name)&&[0,1].includes(msg.player)){
+    applyState(msg.state,false)
+    event(msg.name,msg.player,msg.data)
+    if(flow.stage==='pending')present(0)
+   }
+   break
+  case 'flow_skip':
+   if(starting)finishLoading?.()
+   else if(match&&!reconnectUntil&&!isGuest()&&flow.stage==='celebration')present(0,true)
+   break
+  case 'peer_disconnected':
+   peerConnected=false;holdOnline(msg.graceMs,'Đối thủ mất kết nối')
+   break
+  case 'connection_lost':
+   holdOnline(msg.graceMs,'Đang kết nối lại')
+   break
+  case 'rejoined':
+   peerConnected=msg.connected
+   if(msg.connected){resumeOnline();if(match&&!isGuest())online.sendSnapshot(captureState())}
+   else holdOnline(msg.graceMs,'Đối thủ mất kết nối')
+   break
+  case 'peer_reconnected':
+   peerConnected=true;resumeOnline()
+   if(match&&!isGuest())online.sendSnapshot(captureState())
+   break
+  case 'peer_left':
+   if(!onlineStart&&online.role==='host'&&online.code){
+    peerConnected=hostReady=guestReady=false;selectUI();break
+   }
+   home();$('roomStatus').textContent='Đối thủ đã rời phòng'
+   break
+  case 'room_closed':
+   home();$('roomStatus').textContent=msg.reason==='timeout'?'Đã hết thời gian kết nối lại':'Phòng đã đóng'
+   break
+ }
+}
+
+function guestDirection(){
+ const [x,z]=directionFor(settings.bindings[0])
+ return [-x,-z]
+}
+function sendGuestInput(action,key){
+ const [dx,dz]=guestDirection(),stamp=dx+','+dz
+ if(!action&&lastSentDir===stamp)return
+ if(online.sendInput({dx,dz,action,key,rtt:online.rtt}))lastSentDir=stamp
+}
+
+function applyGuestActions(){
+ const p=match.p[1]
+ for(const {action,key,dir,bonus} of remoteInputs){
+  if(dir.some(Boolean))p.aim=dir
+  if(action==='dash')match.dash(1,dir)
+  else {
+   pendingBonus=bonus
+   match[action](1,key)
+  }
+ }
+ remoteInputs.length=0
+}
+
+function captureState(){
+ const {p,ball,holes,time,phase,server,set,rally,history,maxRally}=match
+ return {p:p.map(({h,pending,...player})=>player),ball,holes,time,phase,server,set,rally,history,maxRally,
+  flow:{stage:flow.stage,time:flow.time,winner:flow.winner,final:flow.final,reactionSeed:flow.reactionSeed},
+  freeze}
+}
+function hostEvent(name,player,data){
+ event(name,player,data)
+ if(relayedEvents.has(name))online.sendEvent(name,player,data,captureState())
+}
+
+function applyState(state,syncFlow){
+ const oldStage=flow.stage, reset=match.set!==state.set||match.phase==='point'&&state.phase==='serve'
+ const sameShot=match.phase==='rally'&&state.phase==='rally'&&match.set===state.set&&match.rally===state.rally&&match.ball?.from===state.ball?.from
+ const lastT=sameShot?match.ball?.t:0
+ latestState=state;snapshotAt=performance.now()
+ const {p,flow:hostFlow,freeze:hitStop,...world}=state
+ Object.assign(match,world)
+ // Keep the immutable flight sample separate from the render-time extrapolation.
+ if(state.ball)match.ball={...state.ball,t:Math.max(state.ball.t,lastT||0)}
+ for(let i=0;i<2;i++){
+  const fighter=match.p[i],{x,z}=fighter
+  Object.assign(fighter,p[i])
+  if(!reset){fighter.x=x;fighter.z=z}
+ }
+ if(!syncFlow)return
+ const stage=hostFlow.stage==='pending'?'celebration':hostFlow.stage
+ if(stage==='celebration'&&oldStage!=='celebration'){
+  Object.assign(flow,hostFlow,{stage:'pending'})
+  present(0)
+ }
+ Object.assign(flow,hostFlow,{stage})
+ match.presentationHold=flow.stage!=='live'
+ if(flow.stage!==oldStage){
+  if(flow.stage==='round')roundIntro()
+  if(flow.stage==='start')banner('START!',START_TIME*1000)
+  if(flow.stage==='live'){$('roundBanner').hidden=true;$('celebrationPrompt').hidden=true;lastSentDir=''}
+  if(flow.stage==='result'){$('celebrationPrompt').hidden=true;result(flow.winner)}
+ }
+}
+
+function renderGuest(dt,now){
+ sendGuestInput()
+ if(!latestState)return
+ const [host,self]=match.p
+ const [target,ownTarget]=latestState.p
+ const smoothing=1-Math.exp(-dt*14)
+ host.x+=(target.x-host.x)*smoothing;host.z+=(target.z-host.z)*smoothing
+ if((now-snapshotAt)/1000>=latestState.freeze)match.move(self,...guestDirection(),dt)
+ const distance=Math.hypot(ownTarget.x-self.x,ownTarget.z-self.z)
+ const moving=self.moving||self.dash>0
+ const correction=distance>1.8?1:1-Math.exp(-dt*(moving?7:18))
+ self.x+=(ownTarget.x-self.x)*correction;self.z+=(ownTarget.z-self.z)*correction
+ const {ball:sample}=latestState,b=match.ball
+ if(match.phase!=='rally'||!sample||!b)return
+ const elapsed=clamp((now-snapshotAt)/1000-latestState.freeze,0,.12)
+ const rate=sample.turn?.started?ULT_BALANCE.zephyrSpeed:1
+ const limit=sample.turn&&!sample.turn.started?ULT_BALANCE.zephyrTurn:1
+ b.t=clamp(Math.max(b.t,sample.t+elapsed*rate/sample.duration),0,limit)
+ Object.assign(b,flightPosition(b,b.t))
+}
+
+$('modes').onclick=e=>{
+ const b=e.target.closest('button')
+ if(!b||b.dataset.mode===mode)return
+ if(mode==='online')leaveOnline()
+ mode=b.dataset.mode;stadiumUI();selectUI()
+};
 async function loadingScreen(picks,pending){
  const el=$('loadingVs'),skip=$('skipLoading')
  el.querySelectorAll('.vs-side').forEach((side,i)=>{
   const img=side.querySelector('img')
   img.src=portraits[picks[i]]
-  side.querySelector('b').textContent=i?(mode==='duo'?'P2':'CPU'):'P1'
+  side.querySelector('b').textContent=i?(mode==='duo'||mode==='online'?'P2':'CPU'):'P1'
   side.querySelector('strong').textContent=heroes[picks[i]].name.toUpperCase()
   pending.push(img.decode())
  })
@@ -916,20 +1204,55 @@ async function loadingScreen(picks,pending){
  playSfx(audio,'vs_loading',settings.volume,{noJitter:true})
  let timer
  await new Promise(resolve=>{
-  skip.onclick=resolve
+  finishLoading=resolve
+  skip.onclick=()=>{if(mode==='online')online.skipFlow();resolve()}
   timer=setTimeout(resolve,FLOW_BALANCE.loadingDuration*1000)
  })
- clearTimeout(timer);skip.onclick=null;el.hidden=true
+ clearTimeout(timer);finishLoading=null;skip.onclick=null;el.hidden=true
 }
 
-let starting=false;async function start(tutor=false){if(starting)return;starting=true;initAudio();stopVoice(true)
- const picks=[...ids],next=picks.map((id,i)=>heroModel(id,i))
+let starting=false
+async function start(tutor=false){
+ if(starting)return
+ starting=true
+ initAudio();stopVoice(true)
+ const revision=roomRevision,session=onlineStart
+ const picks=session?.picks||[...ids]
+ primeVoices(audio,picks)
+ const next=picks.map((id,i)=>heroModel(id,i))
  const pending=next.map(m=>m.userData.glbReady).filter(Boolean)
  if(settings.characterArt==='anime'||(settings.characterArt==='chibi'&&picks.some(id=>CHIBI_2D_HEROES.has(id))))pending.push(selectedAnimeReady(picks))
  if(tutor!==true)await loadingScreen(picks,pending)
- starting=false;loadVenue();resetShow();$('tutorial').hidden=true;lesson=tutor===true?0:-1;lessonHits=0;freeze=0;$('coach').hidden=lesson<0;initAudio();closeModal();screen='game';$('artReviewBtn').hidden=true;match=new Match(picks,mode,$('difficulty').value,event,{width:settings.courtWidth,ai:settings.aiTuning[$('difficulty').value]});match.lesson=lesson>=0;if(mode==='training'){match.server=1;match.p[0].rage=100}for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(models[i])}keys.clear();holds={};$('lobby').hidden=true;$('hud').hidden=false;$('pause').hidden=false;$('home').hidden=false;if(lesson<0){flow.intro(match);roundIntro()}else updateHUD()}
-$('start').onclick=()=>start()
-$('tutorial').onclick=()=>{mode='training';start(true)}
+ starting=false
+ if(session&&revision!==roomRevision)return
+ accumulator=snapshotTick=0
+ loadVenue()
+ resetShow()
+ lesson=tutor===true?0:-1;lessonHits=0;freeze=0
+ $('tutorial').hidden=true
+ $('coach').hidden=lesson<0
+ initAudio();closeModal()
+ screen='game';$('artReviewBtn').hidden=true
+ const difficulty=$('difficulty').value
+ match=new Match(picks,session?'duo':mode,difficulty,session?hostEvent:event,{
+  width:settings.courtWidth,
+  ai:settings.aiTuning[difficulty],
+  rng:session?seededRandom(session.seed):undefined,
+  hitBufferBonus:session?(i=>i===1?pendingBonus:0):undefined,
+ })
+ match.lesson=lesson>=0
+ if(mode==='training'){match.server=1;match.p[0].rage=100}
+ for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(models[i])}
+ keys.clear();holds={}
+ $('lobby').hidden=true;$('hud').hidden=false;$('pause').hidden=mode==='online';$('home').hidden=false
+ if(lesson<0){flow.intro(match);roundIntro()}else updateHUD()
+ if(isGuest()&&latestState)applyState(latestState,true)
+}
+$('start').onclick=()=>{
+ if(mode==='online'){online.updateLobby({ready:!(isGuest()?guestReady:hostReady)});return}
+ start()
+}
+$('tutorial').onclick=()=>{if(mode==='online')leaveOnline();mode='training';start(true)}
 function guide(dt){
  const p=match.p[0],b=match.ball,k=settings.bindings[0].map(keyLabel)
  let stop=false
@@ -947,27 +1270,42 @@ function guide(dt){
  return stop
 }
 
-function home(){chargeRings.forEach(r=>r.visible=false);resetShow();$('tutorial').hidden=false;lesson=-1;$('coach').hidden=true;screen='lobby';$('artReviewBtn').hidden=false;match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;$('pause').hidden=true;$('home').hidden=true;selectUI()}
+function home(){if(mode==='online')leaveOnline();chargeRings.forEach(r=>r.visible=false);resetShow();$('tutorial').hidden=false;lesson=-1;$('coach').hidden=true;screen='lobby';$('artReviewBtn').hidden=false;match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;$('pause').hidden=true;$('home').hidden=true;selectUI()}
 $('home').onclick=()=>{if(match&&match.phase!=='over')modal('<h2>Rời trận?</h2><p>Trận hiện tại sẽ kết thúc.</p><div class="modal-actions"><button id="leave">Về sảnh</button><button id="stay">Tiếp tục</button></div>');else return home();$('leave').onclick=home;$('stay').onclick=closeModal};
 function updateHUD(){
  if(!match)return
+ $('pingBadge').hidden=mode!=='online'
+ $('pingBadge').textContent='Ping '+(online.rtt==null?'—':Math.round(online.rtt))+' ms'
  const p=match.p,training=mode==='training',serve=match.phase==='serve'
- for(const [i,a] of p.entries()){
-  const f=$('fighter'+i),h=a.h,cpu=i===1&&mode!=='duo',k=settings.bindings[i].map(keyLabel)
+ const order=isGuest()?[1,0]:[0,1]
+ for(const [slot,i] of order.entries()){
+  const a=p[i],f=$('fighter'+slot),h=a.h,cpu=i===1&&mode!=='duo'&&mode!=='online'
+  const k=settings.bindings[mode==='online'?0:i],local=localControls(i)
   const tag=cpu?'CPU':'P'+(i+1)
   if(f.dataset.id!==String(a.id)){
    f.dataset.id=a.id;f.style.cssText=cssHero(h)
    const portrait=portraits[a.id]
-   f.innerHTML=`<div class="rage-portrait"><img class="portrait-base" alt="" src="${portrait}"><img class="portrait-fill" alt="" src="${portrait}"><kbd class="ult-key" hidden></kbd></div>
-   <div class="fighter-details"><div class="who"><strong>${h.name}</strong><small></small></div>
+   f.innerHTML=`<div class="rage-portrait"><img class="portrait-base" alt="" src="${portrait}"><img class="portrait-fill" alt="" src="${portrait}"></div>
+   <div class="fighter-details"><div class="who"><strong>${h.name}</strong><small></small>
+   <div class="fighter-status"><span class="dash-pill"></span><div class="bar stamina-bar" title="Thể lực"><i></i></div></div></div>
    <div class="rage-label"><span>Ultimate</span><b></b></div><div class="bar rage-bar"><i></i></div>
-   <div class="fighter-status"><span class="dash-pill"></span><div class="bar stamina-bar" title="Thể lực"><i></i></div></div></div>`
+   <div class="keycaps">${['Đánh','Đập','Tuyệt Kỹ'].map(label=>'<div class="keycap"><kbd></kbd><small>'+label+'</small></div>').join('')}</div></div>`
   }
-  const rage=clamp(a.rage,0,100),ready=rage>=100,key=f.querySelector('.ult-key')
+  const rage=clamp(a.rage,0,100),ready=rage>=100
   f.querySelector('small').textContent=tag
   f.style.setProperty('--rage',rage+'%')
   f.classList.toggle('charged',ready);f.classList.toggle('tired',a.stamina<15)
-  key.hidden=!ready;key.textContent=a.id===1||cpu?'AUTO':k[6]
+  const caps=f.querySelector('.keycaps')
+  caps.hidden=!local
+  if(local){
+   for(let j=0;j<3;j++){
+    const node=caps.children[j],auto=j===2&&a.id===1
+    node.firstChild.textContent=auto?'AUTO':keyLabel(k[j+4])
+    node.classList.toggle('active',(!auto&&keys.has(k[j+4]))||(j===0&&serve&&match.server===i))
+    node.classList.toggle('dim',j===1&&a.stamina<15||j===2&&!ready)
+    node.classList.toggle('ready',j===2&&ready)
+   }
+  }
   f.querySelector('.rage-label b').textContent=Math.floor(rage)+'%'
   const dash=f.querySelector('.dash-pill')
   dash.textContent=a.charges?'Lướt ✓':'Lướt '+(Math.ceil(a.recharge*10)/10).toFixed(1)+'s'
@@ -975,17 +1313,17 @@ function updateHUD(){
  }
  const deciding=p.filter(a=>a.score===TARGET-1),live=serve||match.phase==='rally'
  $('setLabel').textContent=training?'LUYỆN TẬP':'ROUND '+match.set+' / 3 · '+TARGET+' ĐIỂM · ×'+match.width
- const scoreText=training?'Rally '+match.rally:p[0].score+' – '+p[1].score
+ const scoreText=training?'Rally '+match.rally:p[order[0]].score+' – '+p[order[1]].score
  if($('score').textContent!==scoreText){$('score').textContent=scoreText;if(!training&&match.phase==='point'&&settings.effects){$('score').getAnimations().forEach(a=>a.cancel());$('score').animate([{transform:'translateY(7px) scale(.86)',opacity:.5},{transform:'translateY(-4px) scale(1.17)',opacity:1,color:'#ffde83'},{transform:'translateY(0) scale(1)',opacity:1}],{duration:360,easing:'cubic-bezier(.2,.8,.3,1)'})}}
  $('score').classList.toggle('practice',training)
- $('sets').textContent=training?'Tự động giao cầu':p[0].sets+'　 SET THẮNG　 '+p[1].sets
+ $('sets').textContent=training?'Tự động giao cầu':p[order[0]].sets+'　 SET THẮNG　 '+p[order[1]].sets
  $('setHistory').textContent=!training&&live&&deciding.length?(deciding.some(a=>a.sets)?'MATCH POINT':'SET POINT'):''
  $('rally').textContent=!training&&live&&match.rally>1?'Rally '+match.rally:''
  const info=$('roundInfo')
- info.textContent=serve&&flow.stage==='live'?(match.server===1&&mode!=='duo'?'Máy giao cầu':keyLabel(settings.bindings[match.server][4])+' · Giao cầu'):''
+ info.textContent=serve&&flow.stage==='live'?(!localControls(match.server)?(mode==='online'?'Đối thủ giao cầu':'Máy giao cầu'):keyLabel(settings.bindings[mode==='online'?0:match.server][4])+' · Giao cầu'):''
  info.hidden=!info.textContent
 }
-function modal(content){if(tape.playing)return;if(match&&screen==='game'){pausedFromModal=!match.paused;match.paused=true}keys.clear();holds={};if(match?.cancelInput)for(let i=0;i<2;i++)match.cancelInput(i);$('modalContent').innerHTML=content
+function modal(content){if(tape.playing)return;if(mode!=='online'&&match&&screen==='game'){pausedFromModal=!match.paused;match.paused=true}clearControls();$('modalContent').innerHTML=content
  if(flow.stage==='result'&&tape.clip.length>1&&content.includes('class="modal-actions"')&&!content.includes('id="leave"')){
  const btn=document.createElement('button');btn.textContent='Xem lại pha gần nhất';btn.onclick=beginReplay
  $('modalContent').querySelector('.modal-actions').append(btn)
@@ -993,7 +1331,7 @@ function modal(content){if(tape.playing)return;if(match&&screen==='game'){paused
  $('modal').hidden=false}
 function closeModal(){rebind=null;$('modal').hidden=true;if(match&&pausedFromModal)match.paused=false;pausedFromModal=false}
 $('close').onclick=closeModal;
-function pause(){if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=start}
+function pause(){if(mode==='online')return;if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=start}
 $('pause').onclick=pause;
 $('help').onclick=()=>modal('<h2>Ba nút · Tích lực</h2><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. Bấm nhanh nút phông khi gần lưới để bỏ nhỏ; giữ để phông sâu. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Bỏ nhỏ</b>: lực thấp (tối đa 25%) khi sát lưới sẽ bỏ nhỏ; gồng lực để phông sâu. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Riêng Kael tự tung chiêu khi Smash hợp lệ ở 100 nộ; không cần bấm phím Ultimate. Nội tại kích hoạt tự động.</p><p>Shift lướt tối đa '+DASH_BALANCE.maxCharges+' lượt, hồi mỗi '+DASH_BALANCE.cooldown.toLocaleString('vi-VN')+' giây. Chọn sân ×1.35, ×1.45 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
 $('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input type="range" id="bgm" min="0" max="1" step=".01" value="'+settings.music+'"></label><label>Hiệu ứng âm thanh <input id="volume" type="range" min="0" max="1" step=".05" value="'+settings.volume+'"></label><label>Âm lượng khán đài <input id="stands" type="range" min="0" max="1" step=".05" value="'+settings.stands+'"></label><div class="listen"><button id="attackTest">Nghe cú đập</button> <button id="winTest">Nghe Cheer</button> <button id="openSfxSheet">Bảng test & chọn SFX</button></div><label>Hiệu ứng kỹ năng <input type="checkbox" id="effects" '+(settings.effects?'checked':'')+'></label><label>Phong cách nhân vật <select id="characterArt"><option value="mesh">3D Chibi · Ionic Spark V3.3b</option><option value="chibi">Chibi 2.5D (Volt · 20 frame)</option><option value="anime">Anime 2.5D (Cả 5 tướng)</option></select></label><label>Chất lượng đồ họa <select id="quality"><option value="high">Cao</option><option value="low">Thấp</option></select></label><label>Vị trí thanh tích lực <select id="chargePosition"><option value="head">Trên đầu nhân vật</option><option value="bottom">Giữa dưới màn hình</option></select></label><h3>Đổi phím</h3><p>Chọn ô và nhấn phím mới. Phím trùng sẽ được hoán đổi.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td>'+[0,1].map(p=>'<td><button class="rebind" data-p="'+p+'" data-k="'+i+'">'+keyLabel(settings.bindings[p][i])+'</button></td>').join('')+'</tr>').join('')+'</table>');for(const [k,label] of Object.entries({softFlash:'Giảm chớp sáng (Soft/Dark Flash)',crowd:'Tiếng khán giả',cinema:'Ảnh cắt Ultimate (tạm dừng cầu)',replays:'Phát lại pha thắng ván'})){
@@ -1157,32 +1495,33 @@ function voiceManager(){
  $('vDone').onclick=closeModal;
 }
 $('voicePanel').onclick=voiceManager;
-let rebind=null;function savePrefs(){try{localStorage.setItem('shuttlePrefs',JSON.stringify(settings))}catch{}}
+let rebind=null;function savePrefs(){try{localStorage.setItem('shuttlePrefs',JSON.stringify({...settings,courtWidth:previousLocalCourt?.width??settings.courtWidth}))}catch{}}
 function applyQuality(){renderer.setPixelRatio(renderer.isSoftware?.8:settings.quality==='low'?1:Math.min(devicePixelRatio,1.8));renderer.shadowMap.enabled=settings.quality==='high';resize()}
 applyQuality();
-function result(i){if(!match||match.phase!=='over')return;let p=match.p;modal('<h2 style="text-align:center;color:'+hex(p[i].h.color)+'">'+p[i].h.name.toUpperCase()+' CHIẾN THẮNG</h2><p style="text-align:center">Tỉ số set '+p[0].sets+' – '+p[1].sets+' · Rally dài nhất '+match.maxRally+'</p><table><tr><th>Thống kê</th><th>'+p[0].h.name+'</th><th>'+p[1].h.name+'</th></tr>'+match.history.map((r,j)=>'<tr><td>Set '+(j+1)+'</td><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+[['hits','Đánh thành công'],['perfect','Perfect'],['smash','Smash'],['ult','Ultimate'],['points','Điểm']].map(([k,l])=>'<tr><td>'+l+'</td><td>'+p[0].stats[k]+'</td><td>'+p[1].stats[k]+'</td></tr>').join('')+'</table><div class="modal-actions"><button id="again" class="primary">TÁI ĐẤU</button><button id="back">Chọn tướng</button></div>');$('again').onclick=start;$('back').onclick=home;sound(660,.45,'triangle',1320)}
+function result(i){if(!match||match.phase!=='over')return;let p=match.p;modal('<h2 style="text-align:center;color:'+hex(p[i].h.color)+'">'+p[i].h.name.toUpperCase()+' CHIẾN THẮNG</h2><p style="text-align:center">Tỉ số set '+p[0].sets+' – '+p[1].sets+' · Rally dài nhất '+match.maxRally+'</p><table><tr><th>Thống kê</th><th>'+p[0].h.name+'</th><th>'+p[1].h.name+'</th></tr>'+match.history.map((r,j)=>'<tr><td>Set '+(j+1)+'</td><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+[['hits','Đánh thành công'],['perfect','Perfect'],['smash','Smash'],['ult','Ultimate'],['points','Điểm']].map(([k,l])=>'<tr><td>'+l+'</td><td>'+p[0].stats[k]+'</td><td>'+p[1].stats[k]+'</td></tr>').join('')+'</table><div class="modal-actions"><button id="again" class="primary">TÁI ĐẤU</button><button id="back">Chọn tướng</button></div>');$('again').onclick=mode==='online'?home:start;if(mode==='online')$('again').hidden=true;$('back').onclick=home;sound(660,.45,'triangle',1320)}
 addEventListener('keydown',e=>{if(starting){if((e.code==='Escape'||e.code==='Space')&&!$('loadingVs').hidden){e.preventDefault();if(!e.repeat)$('skipLoading').click()}return}if(rebind&&!$('modal').hidden){if(e.code.startsWith('Shift'))return;e.preventDefault();if(e.code==='Escape'){rebind.textContent=keyLabel(settings.bindings[+rebind.dataset.p][+rebind.dataset.k]);rebind=null;return}let p=+rebind.dataset.p,k=+rebind.dataset.k,old=settings.bindings[p][k];for(let j=0;j<2;j++)for(let a=0;a<7;a++)if(settings.bindings[j][a]===e.code)settings.bindings[j][a]=old;settings.bindings[p][k]=e.code;savePrefs();introKeys();rebind=null;document.querySelectorAll('.rebind').forEach(b=>b.textContent=keyLabel(settings.bindings[+b.dataset.p][+b.dataset.k]));return}
 if(tape.playing){e.preventDefault();if(!e.repeat&&(e.code==='Escape'||e.code==='Space'))endReplay();return}
-if(e.code==='Escape'){e.preventDefault();if(!$('modal').hidden)closeModal();else pause();return}if(!match||match.paused)return;
-if(flow.stage==='celebration'&&e.code==='Space'){e.preventDefault();if(!e.repeat)present(0,true);return}
+if(e.code==='Escape'){e.preventDefault();if(!$('modal').hidden)closeModal();else pause();return}if(!match||match.paused||reconnectUntil||!$('modal').hidden)return;
+if(flow.stage==='celebration'&&e.code==='Space'){e.preventDefault();if(!e.repeat){if(mode==='online')online.skipFlow();if(!isGuest())present(0,true)};return}
 if(flow.stage!=='live')return;
 if(e.code.startsWith('Shift')){
  const i=mode==='duo'&&e.code==='ShiftRight'?1:0
- if(!e.repeat&&!cut)match.dash(i,dirs()[i])
+ if(!e.repeat&&!cut){if(isGuest())sendGuestInput('dash');else match.dash(i,dirs()[i])}
  return
 }
-for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;let k=settings.bindings[i].indexOf(e.code);if(k<0)continue;e.preventDefault();keys.add(e.code);if(e.repeat||cut)return;if(k>=4){if(lesson>=0&&lesson<4&&k!==[null,4,5,match.p[0].id===1?5:6][lesson])return;let d=dirs()[i];if(d.some(Boolean))match.p[i].aim=d;match.press(i,k)}}
+for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;let k=settings.bindings[i].indexOf(e.code);if(k<0)continue;e.preventDefault();keys.add(e.code);if(e.repeat||cut)return;if(k>=4){if(lesson>=0&&lesson<4&&k!==[null,4,5,match.p[0].id===1?5:6][lesson])return;let d=dirs()[i];if(isGuest())sendGuestInput('press',k);else{if(d.some(Boolean))match.p[i].aim=d;match.press(i,k)}}}
 });
-addEventListener('keyup',e=>{keys.delete(e.code);if(!match||match.paused||cut||tape.playing||flow.stage!=='live')return;for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;const k=settings.bindings[i].indexOf(e.code);if(k===4||k===5)match.release(i,k)}});
-addEventListener('blur',()=>{keys.clear();holds={};if(tape.playing)endReplay();if(match&&!match.paused&&match.phase!=='over')pause()});
-function dirs(){return settings.bindings.map(k=>[+keys.has(k[3])- +keys.has(k[1]),+keys.has(k[2])- +keys.has(k[0])])}
+addEventListener('keyup',e=>{keys.delete(e.code);if(!match||match.paused||cut||tape.playing||flow.stage!=='live')return;for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;const k=settings.bindings[i].indexOf(e.code);if(k===4||k===5){if(isGuest())sendGuestInput('release',k);else match.release(i,k)}}});
+addEventListener('blur',()=>{clearControls();if(tape.playing)endReplay();if(match&&!match.paused&&match.phase!=='over')pause()});
+function directionFor(k){return [+keys.has(k[3])- +keys.has(k[1]),+keys.has(k[2])- +keys.has(k[0])]}
+function dirs(){return settings.bindings.map(directionFor)}
 selectUI();let last=performance.now(),hudTick=0;
 const chargeNodes=[0,1].map(i=>$('charge'+i)),chargeProjection=V(0,0,0);
 function updateChargeHUD(){
  camera.updateMatrixWorld();
  for(let i=0;i<2;i++){
   const el=chargeNodes[i],p=match?.p[i],c=p?.chargeInput;
-  const show=!!c&&screen==='game'&&match.phase==='rally'&&!match.paused&&!cut&&!tape.playing&&(i===0||mode==='duo');
+  const show=!!c&&screen==='game'&&match.phase==='rally'&&!match.paused&&!cut&&!tape.playing&&localControls(i);
   el.hidden=!show;if(!show)continue;
   const power=Math.min(1,c.age/CHARGE_MAX),pct=Math.floor(power*100),max=power>=1;
   el.classList.toggle('max',max);el.classList.toggle('bottom-charge',settings.chargePosition==='bottom');
@@ -1197,26 +1536,45 @@ function updateChargeHUD(){
   }
  }
 }
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;if(!match){chargeNodes.forEach(el=>el.hidden=true);return;}
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;
+if(reconnectUntil){
+ $('reconnectTime').textContent=Math.max(0,Math.ceil((reconnectUntil-now)/1000))+' giây'
+ return
+}
+if(!match){chargeNodes.forEach(el=>el.hidden=true);return}
 serviceZone.visible=match.phase==='serve'&&!tape.playing
 serviceZone.position.z=match.server?-4:4
 const showing=showFrame(dt,now)
 if(!showing){
  const frozen=freeze>0
- if(frozen)freeze=Math.max(0,freeze-dt)
- else {
-  if(mode==='training')match.p[0].rage=Math.min(100,match.p[0].rage+dt*12)
-  if(lesson<0||!guide(dt))match.update(dt,dirs())
-  if(!cut&&mode!=='training'&&match.phase==='rally')tape.record(match)
+ freeze=Math.max(0,freeze-dt)
+ if(isGuest())renderGuest(dt,now)
+ else if(!frozen){
+  accumulator=Math.min(accumulator+dt,STEP*4)
+  const input=dirs()
+  if(mode==='online')input[1]=remoteDir
+  while(accumulator>=STEP&&!cut&&freeze<=0&&flow.stage==='live'){
+   accumulator-=STEP
+   if(mode==='online')applyGuestActions()
+   if(mode==='training')match.p[0].rage=Math.min(100,match.p[0].rage+STEP*12)
+   if(lesson<0||!guide(STEP))match.update(STEP,input)
+   if(mode==='online'&&!match.p[1].chargeInput)pendingBonus=0
+   if(!cut&&mode!=='training'&&mode!=='online'&&match.phase==='rally')tape.record(match)
+  }
  }
  models.forEach((_,i)=>updateHero(i,frozen||freeze>0?0:dt,match.time))
- renderBall();hudTick+=dt
- if(hudTick>.06){updateHUD();hudTick=0}
+ renderBall()
+}else accumulator=0
+if(mode==='online'&&!isGuest()){
+ snapshotTick+=dt
+ if(snapshotTick>=.033){snapshotTick%=.033;online.sendSnapshot(captureState())}
 }
+hudTick+=dt
+if(hudTick>.06){updateHUD();hudTick=0}
 if(!match?.paused&&!cut){for(let i=fx.length-1;i>=0;i--){let f=fx[i];f.life-=dt;if(f.life<=0){playLayer.remove(f.m);if(f.v&&particlePool.length<128)particlePool.push(f);else f.m.material.dispose();if(f.ring)f.m.geometry.dispose();fx[i]=fx[fx.length-1];fx.pop();continue}f.m.material.opacity=f.life/f.max;if(f.slash){f.m.rotation.z+=dt*f.spin;f.m.scale.addScalar(dt*1.8)}else if(f.ring)f.m.scale.addScalar(dt*3);else{f.m.position.addScaledVector(f.v,dt);f.v.y-=dt*4}}}
 if(!tape.playing&&!['celebration','result'].includes(flow.stage)){
 shake=Math.max(0,shake-dt*2.8);zoom=Math.max(0,zoom-dt)
-const target=defaultCam.clone()
+const target=camTarget.copy(defaultCam)
 if(screen==='lobby')target.set(5,10,15.4)
 else if(settings.effects&&zoom>0)target.multiplyScalar(1-.04*zoom/.5)
 const amp=settings.effects&&shake>0?shake*shake:0
@@ -1230,7 +1588,7 @@ if(renderer.isSoftware){
  camera.position.copy(camBase)
 }
 playLayer.position.set(sx,sy,0)
-camera.lookAt(0,.1,-.6)
+camera.lookAt(0,.1,cameraLookZ())
 const v=$('vista')
 if(v&&!v.hidden)v.style.transform=''
 }else playLayer.position.set(0,0,0)

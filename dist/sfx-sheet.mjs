@@ -94,9 +94,9 @@ export const SFX_SHEET = {
     label: 'Khán giả Cheer (Điểm thắng cuối trận)',
     mode: 'random', active: 0, volume: 1.0, rate: 1.0,
     files: [
-      'audio/cheer/sfx_cheer_07_quick_win.wav',
-      'audio/cheer/sfx_cheer_13_rally_applause.wav',
-      'audio/cheer/sfx_cheer_14_rally_final_whoop.wav',
+      'audio/cheer/sfx_cheer_07_quick_win.ogg',
+      'audio/cheer/sfx_cheer_13_rally_applause.ogg',
+      'audio/cheer/sfx_cheer_14_rally_final_whoop.ogg',
     ],
   },
 
