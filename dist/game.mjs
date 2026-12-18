@@ -1,3 +1,6 @@
+import {emotionState,emotionClip,emotionPose} from './emotion-feel.mjs'
+import {EmotionVFX} from './emotion-vfx.mjs'
+import {mjpegAVI} from './review-video.mjs'
 import {defenseProfile,aimDefenseRacket} from './defense-feel.mjs'
 import {motionState,updateMotion,gaitProgress,centerLocomotionClip,applyPlant} from './movement-feel.mjs'
 import {makeShuttle,orientShuttle,contactStyle,trueShuttlePlain,shuttleVisualScale} from './shuttle-feel.mjs'
@@ -5,7 +8,7 @@ import {Scoreboard,scoreboardState} from './scoreboard.mjs'
 import {DashFeel} from './dash-feel.mjs'
 import {SmashFeel,racketPoints} from './smash-feel.mjs'
 import {OnlineClient} from './net.mjs'
-import {MatchFlow,ROUND_TIME,START_TIME,FINISH,reactionClip} from './flow.mjs'
+import {MatchFlow,ROUND_TIME,START_TIME,FINISH} from './flow.mjs'
 import {SKILL_BALANCE as S,FLOW_BALANCE,DASH_BALANCE,VFX_BALANCE,CONTACT_FEEL,MOVEMENT_FEEL as MF} from './skill-balance.mjs'
 import {shotFeel,strokeImpact,smashProfile,smashMotion} from './shot-feel.mjs'
 import {champion,animate} from './rig.mjs'
@@ -135,13 +138,13 @@ const modelPool=[new Map(),new Map(),new Map()]
 function heroModel(id,slot=0){
  const cached=modelPool[slot].get(id)
  if(cached){
-  cached.userData.rig.track={speed:0,step:0,wind:0}
+  cached.userData.rig.track={speed:0,step:0,wind:0};cached.userData.emotion.root.visible=false
   return cached
  }
  const g=new T.Group(),rig=champion(id,heroes[id]),art=makeAnimeLayer()
  const glow=ring(g,0,.155,0,.61,heroes[id].color)
  g.add(rig.root,art.halo,art.previous,art.sprite,art.shadow)
- g.userData={rig,art,glow,id,glb:null,glbReady:null}
+ g.userData={rig,art,glow,id,glb:null,glbReady:null,emotion:new EmotionVFX(g,id)}
  if(GLB_HEROES[id]&&typeof fetch==='function'&&typeof URL!=='undefined'&&URL.createObjectURL){
   const cfg=GLB_HEROES[id]
   g.userData.glbReady=loadGLB(cfg.url,cfg).then(async glb=>{
@@ -661,11 +664,20 @@ function smashWind(i){
  if(p.pending?.type==='smash'&&b.y>=1.25&&p.stamina>=15)return Math.max(.08,p.pending.charge||0)
  return 0
 }
+function emotionBones(glb,pose){
+ if(!glb.bones)return
+ for(const [name,x,z] of [['Head',pose.head,pose.roll*.5],['RightArm',pose.arm,pose.roll*.5],['LeftArm',pose.arm*.48,-pose.roll*.5]]){
+  const b=glb.bones['mixamorig:'+name]
+  if(b)b.quaternion.multiply(boneDelta.setFromEuler(boneEuler.set(x,0,z,'XYZ')))
+ }
+}
 function updateHero(i,dt,time){
  const m=models[i],p=match?.p[i];if(!p)return
  const {rig,art,glow}=m.userData
- const reacting=!tape.playing&&(flow.stage==='celebration'||flow.stage==='result')
- const winning=reacting&&i===flow.winner
+ const reaction=emotionState(match,flow,tape.playing,i),pose=emotionPose(p.id,reaction)
+ const reacting=!!reaction&&reaction.kind!=='tension'
+ const winning=reacting&&reaction.kind==='win'
+ m.userData.emotion.draw(reaction,pose,settings.effects)
  const motionAllowed=!reacting&&!p.dash&&!dashFeel.states[i]&&!p.swing
  const motion=updateMotion(rig.track.motion??=motionState(),p,match.phase,match.paused?0:dt,motionAllowed,(p.chargeInput?.age||0)/CHARGE_MAX)
  if(motion.dust&&settings.effects&&!match.paused&&!tape.playing&&!cut)particles(V(p.x-motion.dirX*.15,.115,p.z-motion.dirZ*.15),0xd9e8df,3,.45)
@@ -694,7 +706,7 @@ function updateHero(i,dt,time){
    t.wind=(t.wind||0)+(((readyWind||p.pending||p.chargeInput)?1:0)-(t.wind||0))*smooth
    const run=motionAllowed?motion.speed:(t.speed||0),idle=1-Math.min(1,run*1.4),step=Math.sin(t.step||0)
    const breath=Math.sin(time*2.2+p.id)
-   const hit=p.swing>0&&!p.pending&&p.last&&b?.from===p.i
+   const hit=!reacting&&p.swing>0&&!p.pending&&p.last&&b?.from===p.i
    const low=hit&&(['serve','net','drop','drive'].includes(p.last)||b?.sy<1.22)
    const age=hit?.34-p.swing:1,e=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
    const strike=hit?1-e(age/.174):0,follow=hit?e(age/.14)*(1-e((age-.145)/.195)):0
@@ -716,7 +728,7 @@ function updateHero(i,dt,time){
    const urgentSave=dash&&incoming&&(b.t>.52||b.y<1.38)&&distToDrop>match.reach(p)*.72
    const dive=urgentSave?1:0
    const sprintDash=dash&&!urgentSave?1:0
-     const clip=reacting&&glb.mixer?reactionClip(Object.keys(glb.actions),winning,flow.reactionSeed||0):null
+     const clip=reacting&&glb.mixer?emotionClip(Object.keys(glb.actions),p.id,reaction.kind):null
    const windup=!hit&&!reacting&&!dash?smashWind(i):0
    const smashClip=(strong||windup>0)&&!reacting&&glb.actions?.smash?1:0
    const smashPose=smashClip?smashMotion(age,windup,windup>0):null
@@ -737,7 +749,7 @@ function updateHero(i,dt,time){
     const strafeOrBack=backRun>.35||(!p.dash&&(run<.55||Math.abs(uz)<.38))
     const moveClip=glb.actions.walk&&(strafeOrBack||!glb.actions.run)?'walk':'run'
     const gait=running&&motionAllowed&&!smashClip&&!clip?gaitProgress(motion):null
-    animateGLB(glb,dt,clip||(smashClip?'smash':running?moveClip:isServeIdle?'wait':'idle'),run,smashPose?.progress??gait,running&&backRun>.35)
+    animateGLB(glb,dt,clip||(smashClip?'smash':running?moveClip:isServeIdle?'wait':'idle'),run,reacting?Math.min(.96,reaction.age/reaction.duration):smashPose?.progress??gait,running&&backRun>.35)
     const stance=reacting||running||smashClip?0:isServeIdle?.78:.84
     t.stance=(t.stance??stance)+(stance-(t.stance??stance))*smooth
    }
@@ -803,6 +815,14 @@ function updateHero(i,dt,time){
     poseBone('mixamorig:RightArm',armX,armY,.55-.30*ready-.20*serve-.36*wonPoint+.14*lostPoint-.22*dive)
     poseBone('mixamorig:RightForeArm',-.36*run-.43*wind-.27*serve-.88*ready-.18*wonPoint,.18*serve+.16*ready+wrist*strike)
    }
+   if(reacting){
+    glb.root.position.set(0,courtY+pose.hop,0)
+    glb.root.rotation.set(pose.pitch,pose.yaw,pose.roll)
+    glb.root.scale.setScalar(1)
+    emotionBones(glb,pose)
+   }else if(reaction?.kind==='tension'&&!hit&&!run&&!p.dash){
+    glb.root.rotation.x+=.035
+   }
    if(defense)aimDefenseRacket(glb,playLayer,b,defense)
    if(glb.mixer&&glb.bones)applyPlant(glb,motion,motionAllowed&&!smashClip&&!tape.playing,dt)
    const pulse=p.rage>=100?.26+.14*Math.sin(time*7):0
@@ -829,15 +849,10 @@ function updateHero(i,dt,time){
   }
  }
  if(reacting){
-  const turn=Math.min(1,flow.time/.78)
-  if(winning&&!i)m.rotation.y*=1-turn*turn*(3-2*turn)
+  const turn=Math.min(1,reaction.age/(reaction.tier==='point'?.34:.78))
+  if(winning&&!i)m.rotation.y*=1-turn*turn*(3-2*turn)*(reaction.tier==='point'?Math.min(1,(reaction.duration-reaction.age)/.25):1)
   if(!useGlb){
-   if(winning){
-    m.position.y=.34*Math.abs(Math.sin(flow.time*7))
-    m.rotation.z=.1*Math.sin(flow.time*7)
-   }else{
-    m.scale.y=.83;m.rotation.x=i?.29:-.29
-   }
+   m.position.y=pose.hop;m.rotation.x=pose.pitch;m.rotation.z=pose.roll;m.rotation.y+=pose.yaw
   }
  }else m.rotation.x=m.rotation.z=0
  dashFeel.pose(i,m,p,settings.effects&&!reacting&&!tape.playing&&match.phase==='rally'&&p.swing<=0)
@@ -948,9 +963,11 @@ function drawPreview(now){
  previewModel.userData.rig.root.visible=!glb
  if(glb){
   glb.root.visible=true
-  const clip=previewWin&&age<2.4?reactionClip(Object.keys(glb.actions||{}),true):null
-  if(glb.mixer)animateGLB(glb,dt,clip||(glb.actions.standing_relax?'standing_relax':'idle'),0)
-  glb.root.position.set(0,.02+Math.sin(age*2)*.008,0);glb.root.scale.setScalar(1);glb.root.rotation.set(0,0,0)
+  const reaction=previewWin&&age<FINISH?{kind:'win',tier:'set',age,duration:FINISH}:null,pose=emotionPose(previewId,reaction)
+  const clip=reaction?emotionClip(Object.keys(glb.actions||{}),previewId,'win'):null
+  previewModel.userData.emotion.draw(reaction,pose,settings.effects)
+  if(glb.mixer)animateGLB(glb,dt,clip||(glb.actions.standing_relax?'standing_relax':'idle'),0,reaction?Math.min(.96,age/FINISH):null)
+  glb.root.position.set(0,.02+Math.sin(age*2)*.008,0);glb.root.scale.setScalar(1);glb.root.rotation.set(pose.pitch,pose.yaw,pose.roll);glb.root.position.y+=pose.hop;emotionBones(glb,pose)
  }else{
   // Keep a fallback pose while the original GLB is loading.
   previewModel.userData.rig.root.rotation.y=0
@@ -1288,8 +1305,8 @@ function applyGuestActions(){
 }
 
 function captureState(){
- const {p,ball,holes,time,phase,server,set,rally,history,maxRally}=match
- return {p:p.map(({h,pending,...player})=>player),ball,holes,time,phase,server,set,rally,history,maxRally,
+ const {p,ball,holes,time,phase,server,set,rally,history,maxRally,wait}=match
+ return {p:p.map(({h,pending,...player})=>player),ball,holes,time,phase,server,set,rally,history,maxRally,wait,
   flow:{stage:flow.stage,time:flow.time,winner:flow.winner,final:flow.final,reactionSeed:flow.reactionSeed},
   freeze}
 }
@@ -1701,7 +1718,7 @@ function updateChargeHUD(){
   }
  }
 }
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;drawPreview(now);
+function frame(now,manualDt=null){if(manualDt==null)requestAnimationFrame(frame);let dt=manualDt??Math.min(.05,(now-last)/1000);last=now;drawPreview(now);
 if(reconnectUntil){
  $('reconnectTime').textContent=Math.max(0,Math.ceil((reconnectUntil-now)/1000))+' giây'
  return
@@ -1716,7 +1733,7 @@ if(!showing){
  if(isGuest())renderGuest(dt,now)
  else if(!frozen){
   accumulator=Math.min(accumulator+dt,STEP*4)
-  const input=dirs()
+  const input=qaDriver?qaDriver():dirs()
   if(mode==='online')input[1]=remoteDir
   while(accumulator>=STEP&&!cut&&freeze<=0&&flow.stage==='live'){
    accumulator-=STEP
@@ -1847,9 +1864,87 @@ function stageUltimate(){
  hideTrails()
 }
 function restoreUltimate(){ultimateLayers.forEach(g=>g.visible=false);stadium.group.visible=audienceGroup.visible=foundation.visible=true;sigil.visible=false;arena.visible=true;markers.forEach(m=>m.visible=true);models[1-cut.i].visible=true}
-if(new URLSearchParams(location.search).has('defense-review'))defenseReview()
+let qaDriver=null
+if(new URLSearchParams(location.search).has('celebration-review')||new URLSearchParams(location.search).has('qa-celebration')&&['localhost','127.0.0.1'].includes(location.hostname)){
+ // Loopback-only deterministic end-to-end QA. Seed score; use real movement and shot checks.
+ const qa={
+  async setup(winner,opponent,seed=6){
+   resetShow();mode='duo';settings.characterArt='mesh';settings.replays=false;settings.cinema=false;settings.effects=true;settings.quality='low';applyQuality()
+   venue=2;loadVenue();screen='game';$('mainMenu').hidden=$('lobby').hidden=true;$('hud').hidden=false;$('artReviewBtn').hidden=true
+   const picks=[winner,opponent],next=picks.map((id,i)=>heroModel(id,i))
+   await Promise.all(next.map(m=>m.userData.glbReady))
+   for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(next[i]);models[i].visible=true}
+   match=new Match(picks,'duo','normal',event,{width:1.45,rng:seededRandom(47)})
+   match.p[0].score=seed;match.p[1].score=6;match.server=0;accumulator=0;freeze=0
+   let serveAge=0
+   qaDriver=()=>{
+    if(match.phase==='serve'){
+     serveAge+=1/30;if(serveAge>.32){match.hit(match.server);serveAge=0}
+     return [[0,0],[0,0]]
+    }
+    if(match.phase!=='rally')return [[0,0],[0,0]]
+    const b=match.ball,i=1-b.from,p=match.p[i],out=[[0,0],[0,0]]
+    if(i===1&&match.rally>=2)return out
+    const dx=b.tx-p.x,dz=b.tz-p.z
+    if(Math.hypot(dx,dz)>.20)out[i]=[dx,dz]
+    if(b.t>.44&&match.quality(p)!=='miss'&&p.recovery<=0){
+     p.aim=[i===0?.9:-.6,0]
+     match.hit(i,i===0&&match.rally>=2?'smash':'clear',.88,false)
+    }
+    return out
+   }
+   if(renderer.isSoftware){audienceGroup.visible=false;stadium.group.visible=false}
+   updateHUD()
+   return {webgl:!renderer.isSoftware,models:models.map(m=>!!m.userData.glb)}
+  },
+  step(dt=1/30){if(renderer.isSoftware)renderer.last=0;frame(last+dt*1000,dt);return {phase:match.phase,stage:flow.stage,t:flow.time,score:match.p.map(p=>p.score),rally:match.rally,stats:match.p.map(p=>({...p.stats})),winner:flow.winner,renderer:renderer.isSoftware?'software':'webgl'}}
+ }
+ if(new URLSearchParams(location.search).has('qa-celebration'))window.celebrationQA=qa
+ else celebrationReview(qa)
+}
+else if(new URLSearchParams(location.search).has('defense-review'))defenseReview()
 else if(new URLSearchParams(location.search).has('art-review'))artReview()
 else requestAnimationFrame(frame);
+async function celebrationReview(qa){
+ const panel=document.createElement('div')
+ panel.style.cssText='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;background:#111d2cf0;border:1px solid #59c9dc;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;color:white;font:14px system-ui'
+ panel.innerHTML='<a href="./" style="color:#b5eaff">Về game</a><button id="recordReview">Quay gameplay V4.7</button><span id="recordState" role="status">Rally thật · điểm đầu 7–6 · 5 tướng</span><a id="reviewDownload" hidden>Video AVI</a>'
+ document.body.append(panel)
+ const btn=$('recordReview'),status=$('recordState'),link=$('reviewDownload')
+ btn.onclick=async()=>{
+  btn.disabled=true;link.hidden=true
+  const output=document.createElement('canvas');output.width=640;output.height=360;const ctx=output.getContext('2d')
+  const frames=[],fps=8
+  try{
+   for(let hero=0;hero<5;hero++){
+    status.textContent='Đang tải '+heroes[hero].name
+    const init=await qa.setup(hero,(hero+1)%5,7)
+    if(!init.models.every(Boolean))throw Error('GLB chưa tải đủ')
+    renderer.setPixelRatio(1);renderer.setSize(640,360,false);camera.aspect=640/360;camera.updateProjectionMatrix()
+    let lastState
+    for(let n=0;n<100;n++){
+     // Fixed simulation time: do not accelerate real engine rules to win the point.
+     for(let j=0;j<3;j++)lastState=qa.step(1/(fps*3))
+     ctx.drawImage(renderer.domElement,0,0,640,360)
+     ctx.fillStyle='#101b2bed';ctx.fillRect(200,6,240,54);ctx.fillStyle='#fff';ctx.textAlign='center'
+     ctx.font='bold 13px system-ui';ctx.fillText(heroes[hero].name+'  vs  '+heroes[(hero+1)%5].name,320,23)
+     ctx.font='bold 25px system-ui';ctx.fillText(lastState.score.join(' : '),320,49)
+     ctx.fillStyle='#111d2eea';ctx.fillRect(0,330,640,30);ctx.fillStyle='#e8f8ff';ctx.font='12px system-ui'
+     const title=lastState.stage==='celebration'?'THẮNG SET · '+heroes[hero].name:'RALLY THẬT · V4.7 · điểm khởi tạo 7–6'
+     ctx.fillText(title+(init.webgl?'':' · Canvas fallback'),320,349)
+     const jpg=await new Promise(r=>output.toBlob(r,'image/jpeg',.8))
+     frames.push(new Uint8Array(await jpg.arrayBuffer()))
+     status.textContent=heroes[hero].name+' · '+(hero+1)+'/5 · '+lastState.score.join('–')+' · '+lastState.stage
+     if(lastState.stage==='celebration'&&lastState.t>=3.15)break
+     await new Promise(r=>setTimeout(r,0))
+    }
+    if(lastState?.winner!==0||lastState.stage!=='celebration')throw Error('Kịch bản chưa thắng set: '+heroes[hero].name)
+   }
+   const video=mjpegAVI(frames,640,360,fps);link.href=URL.createObjectURL(video);link.download='SHUTTLE-LEGENDS-V4.7-Gameplay.avi';link.hidden=false;link.textContent='Tải clip '+Math.round(frames.length/fps)+' giây';status.textContent='Hoàn tất · '+frames.length+' khung hình · không thu âm';document.body.dataset.reviewReady='true'
+  }catch(e){status.textContent='Không hoàn tất: '+e.message;console.error(e)}
+  finally{btn.disabled=false}
+ }
+}
 async function defenseReview(){
  const page=document.createElement('main');page.id='artReview';document.body.append(page)
  $('app').hidden=true;document.body.style.overflow=document.documentElement.style.overflow='auto'
