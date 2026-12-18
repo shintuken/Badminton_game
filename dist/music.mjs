@@ -1,4 +1,5 @@
 import {TARGET} from './engine.mjs'
+import {voiceBgmMultiplier} from './voice.mjs'
 export function scoreScene(match){
  if(!match||match.phase==='over')return 'menu'
  if(match.mode==='training')return 'fight'
@@ -15,7 +16,7 @@ export function soundtrack(getMatch,prefs){
   for(const {a,name} of tracks){
    const active=name===next&&prefs.music>0
    if(active&&a.paused&&(force||next!==scene))a.play().catch(()=>{})
-   const target=active?prefs.music*(match?.paused?.25:1):0
+   const target=active?prefs.music*(match?.paused?.25:1)*voiceBgmMultiplier():0
    a.volume=Math.max(0,Math.min(1,a.volume+Math.max(-.032,Math.min(.032,target-a.volume))))
    if(!active&&!a.volume&&!a.paused)a.pause()
   }

@@ -5,6 +5,7 @@ import {champion,animate} from './rig.mjs'
 import {loadGLB,loadGLBClips,attachRacket,trimClip,cloneCompanionClip} from './glb.mjs'
 import {react,silence} from './stands.mjs'
 import {SFX_SHEET,primeSfx,playSfx,playHitSfx,playScoreSfx,getSfxConfig,setSfxOverride,resetSfxOverrides,swapSfxFile,clearCustomSfx,exportSfxOverrides} from './sfx.mjs'
+import {VOICE_HEROES,VOICE_LABELS,primeVoices,playVoice,stopVoice,resetVoiceCooldowns,getVoiceRules,setVoiceRule,getVoiceEntry,setVoiceEntry,resetVoiceOverrides,swapVoiceFile,clearCustomVoice,exportVoiceOverrides} from './voice.mjs'
 import {TARGET,CHARGE_MAX,COURT_WIDTHS,AI_PROFILES,AI_LIMITS,aiProfile,flightPosition} from './engine.mjs'
 import {animeReady,selectedAnimeReady,makeAnimeLayer,applyAnime,CHIBI_2D_HEROES} from './anime.mjs';
 import {CUT_DURATION,cutPresentation,poseState,viewSide} from './presentation.mjs';
@@ -340,7 +341,7 @@ function exertion(id,charge){
  const now=audio.currentTime,osc=audio.createOscillator(),f=audio.createBiquadFilter(),g=audio.createGain()
  osc.type='triangle';osc.frequency.setValueAtTime([285,158,220,120,310][id],now);osc.frequency.exponentialRampToValueAtTime([210,105,155,83,216][id],now+.13);f.type='bandpass';f.frequency.value=900;f.Q.value=.7;g.gain.setValueAtTime(.001,now);g.gain.linearRampToValueAtTime(settings.volume*(.10+.06*charge),now+.017);g.gain.exponentialRampToValueAtTime(.001,now+.15);osc.connect(f);f.connect(g);g.connect(audio.destination);osc.start();osc.stop(now+.16);contactNoise(.09,950,.11)
 }
-function initAudio(){try{audio||=new AudioContext();audio.resume();primeSfx(audio)}catch{}}
+function initAudio(){try{audio||=new AudioContext();audio.resume();primeSfx(audio);primeVoices(audio)}catch{}}
 function notice(t,d=1){notices=t;noticeUntil=performance.now()+d*1000}
 const shotNames={clear:'PHÔNG CẦU',drop:'BỎ NHỎ',net:'GÀI LƯỚI',smash:'SMASH',drive:'TẠT CẦU',serve:'GIAO CẦU',ultimate:'ULTIMATE'};
 let freeze=0,lesson=-1,lessonHits=0
@@ -443,7 +444,7 @@ function banner(text,duration){
 }
 function roundIntro(){
  resetCamera();keys.clear();notice('',0)
- banner('ROUND '+match.set,ROUND_TIME*1000);updateHUD()
+ banner('ROUND '+match.set,ROUND_TIME*1000);if(match.set===1&&mode!=='training')playVoice(audio,match.p[0].id,'start',settings.volume);updateHUD()
 }
 function finisherCamera(){
  const p=match.p[flow.winner],t=flow.time
@@ -466,10 +467,13 @@ function present(dt,skip=false){
   $('hud').classList.add('finishing')
   if(flow.final)callout('Chiến thắng!','Victory!')
   else callout('Thắng ván đấu!','Set won!')
-  const jingleKey=flow.final?(mode!=='duo'&&flow.winner===1?'defeat':'victory'):'set_win';if(!playSfx(audio,jingleKey,settings.volume,{noJitter:true}))sound(440,.4,'triangle',880);updateHUD()
+  const jingleKey=flow.final?(mode!=='duo'&&flow.winner===1?'defeat':'victory'):'set_win';if(!playSfx(audio,jingleKey,settings.volume,{noJitter:true}))sound(440,.4,'triangle',880);
+  const cpuWon=mode!=='duo'&&flow.winner===1&&getVoiceRules().playLoseOnCpuWin;
+  playVoice(audio,cpuWon?match.p[0].id:match.p[flow.winner].id,cpuWon?'lose':'win',settings.volume);
+  updateHUD()
  }
  const prev=flow.stage
- if(skip)flow.skipCelebration(match)
+ if(skip){stopVoice(true);flow.skipCelebration(match)}
  else flow.tick(match,dt)
  $('celebrationPrompt').hidden=flow.stage!=='celebration'
  if(flow.stage==='round'&&prev!==flow.stage)roundIntro()
@@ -503,7 +507,7 @@ function resetShow(){silence();$('roundBanner').getAnimations().forEach(a=>a.can
  if(match)match.presentationHold=false;
  tape=new Replay();cut=null;flow=new MatchFlow();resetCamera();returnModal=false
  $('playback').hidden=$('cinema').hidden=$('celebrationPrompt').hidden=true
- hideTrails();shake=zoom=0;playLayer.position.set(0,0,0);scoreStreak={who:-1,count:0}
+ hideTrails();shake=zoom=0;playLayer.position.set(0,0,0);scoreStreak={who:-1,count:0};stopVoice(true);resetVoiceCooldowns()
  window.speechSynthesis?.cancel()
 }
 $('skip').onclick=endReplay
@@ -538,20 +542,20 @@ function showFrame(dt,now){
 }
 
 function event(type,i,data){const p=match.p[i],pos=V(p.x,1.5,p.z),co=p.h.color;if(type==='crater'){shock(V(data.x,.15,data.z),0xff7733,.55);particles(V(data.x,.3,data.z),0xff8242,28,3);notice('HỐ LỬA · '+match.holes.filter(h=>h.owner===i).length+'/'+S.kael.craterLimit,1.05);return}if(type==='frost'){shock(V(p.x,.15,p.z),0x92edff,.7);particles(pos,0x93dfff,18,1.5);notice('BĂNG GIÁ · CHẬM '+Math.round((1-S.lyra.ultimateSpeed)*100)+'%',1.1);return}if(type==='rageRefund'){notice('KAEL · HOÀN '+S.kael.refundRage+' NỘ',1);sound(640,.18,'sine',940);return}if(type==='counter'){shock(pos,0xffdc84,.5);notice('TITAN · PHẢN CÔNG',.8);return}if(type==='autoReady'){notice('SMASH ĐỂ TỰ TUNG TUYỆT KỸ',1);return}if(type==='tempo'){shock(V(match.ball.x,.15,match.ball.z),0x72ffcb,.4);sound(510,.18,'sine',210);notice('ĐỔI HƯỚNG',.65);return}if(type==='chargeMax'){if(!playSfx(audio,'charge_max',settings.volume))sound(700,.12,'sine',1120);return}broadcast(type,i,data,p);
-if(type==='hit'){trailCount=0;if(mode!=='training')tape.record(match);if(cut){models.forEach((_,j)=>updateHero(j,0,match.time));renderBall();updateHUD()}strike(p,data)
+if(type==='hit'){trailCount=0;if(mode!=='training')tape.record(match);if(cut){models.forEach((_,j)=>updateHero(j,0,match.time));renderBall();updateHUD()}strike(p,data);if(data.type==='smash'&&!data.ultimate)playVoice(audio,p.id,'smash',settings.volume)
 if(!i&&lesson>0){
  if(lesson===1&&++lessonHits>=3)lesson=2
  else if(lesson===2&&data.type==='smash'){lesson=3;p.rage=100}
  else if(lesson===3&&data.ultimate){lesson=4;match.lesson=false}
 }
 if(data.kaelUltimate){sound(90,.29,'triangle',45);sound(420,.10,'sawtooth',95)}if(!data.ultimate&&!data.counter)notice((data.q==='perfect'?'PERFECT · ':'')+(data.charge>=.95?'MAX POWER · ':data.charge>=.45?'CHARGED · ':'')+shotNames[data.type],.65)}
-if(type==='ultimate'){notice(p.h.ult.toUpperCase(),1.35);particles(pos,co,48,5);shock(pos,co);for(let n=0;n<4;n++){let a=n*Math.PI/2;shock(V(p.x+Math.cos(a)*.55,0,p.z+Math.sin(a)*.55),co,.25+n*.12)}zoom=.5;const ultKey='ult_'+['lyra','kael','zephyr','titan','volt'][p.id];if(!playSfx(audio,ultKey,settings.volume))sound(130,.5,'sawtooth',880)}
+if(type==='ultimate'){notice(p.h.ult.toUpperCase(),1.35);particles(pos,co,48,5);shock(pos,co);for(let n=0;n<4;n++){let a=n*Math.PI/2;shock(V(p.x+Math.cos(a)*.55,0,p.z+Math.sin(a)*.55),co,.25+n*.12)}zoom=.5;const ultKey='ult_'+['lyra','kael','zephyr','titan','volt'][p.id];if(!playSfx(audio,ultKey,settings.volume))sound(130,.5,'sawtooth',880);playVoice(audio,p.id,'ult',settings.volume)}
 if(type==='active'||type==='dash'){particles(pos,co,24,3);shock(pos,co);if(!(type==='dash'&&playSfx(audio,'dash',settings.volume)))sound(380,.26,'sine',850);if(type==='active')notice(p.h.active+' · Nội tại',.65)}
 if(type==='early')notice('P'+(i+1)+(Math.hypot(match.ball.tx-p.x,match.ball.tz-p.z)>match.reach(p)?' · Đến gần vòng hơn':' · Bấm sớm quá'),.48)
 if(type==='armed'||type==='cancel'){notice(type==='armed'?'Tuyệt kỹ sẵn sàng · Đánh cầu để tung chiêu':'Đã hủy chuẩn bị',.8);sound(530,.18,'sine',950)}
 if(type==='hit'&&data.q==='perfect')sound(980,.15,'sine',1420)
 if(type==='lowrage')notice('CHƯA ĐỦ 100 NỘ',.7);
-if(type==='point'){shock(V(match.ball.tx,0,match.ball.tz),co);playSfx(audio,'shuttle_floor',settings.volume);if(mode!=='training'){scoreStreak=scoreStreak.who===i?{who:i,count:scoreStreak.count+1}:{who:i,count:1};if(!playScoreSfx(audio,scoreStreak.count,settings.volume))sound(660,.18,'sine',880)}else sound(660,.18,'sine',880);notice(mode==='training'?'Lượt tiếp theo':p.h.name+' +1',1.2)}
+if(type==='point'){shock(V(match.ball.tx,0,match.ball.tz),co);playSfx(audio,'shuttle_floor',settings.volume);if(mode!=='training'){scoreStreak=scoreStreak.who===i?{who:i,count:scoreStreak.count+1}:{who:i,count:1};if(!playScoreSfx(audio,scoreStreak.count,settings.volume))sound(660,.18,'sine',880);if(p.score<TARGET-1)playVoice(audio,p.id,'score',settings.volume,{streak:scoreStreak.count})}else sound(660,.18,'sine',880);notice(mode==='training'?'Lượt tiếp theo':p.h.name+' +1',1.2)}
 if(type==='serve'){trailCount=0;notice('',0)}
 
 }
@@ -822,7 +826,7 @@ function selectUI(){
  const who=i=>i===1&&mode!=='duo'?'CPU':'P'+(i+1)
  $('turn').textContent='Chọn tướng cho '+who(selected)
  $('heroList').innerHTML=heroes.map((h,i)=>`<button aria-pressed="${ids[selected]===i}" class="hero-card" style="${cssHero(h)}" data-id="${i}"><img src="${portraits[i]}" alt=""><div class="picks">${ids.map((a,j)=>a===i?'<b class="side'+j+'">'+who(j)+'</b>':'').join('')}</div><div class="info"><strong>${h.name}</strong><span>${h.role}${" · Little Legend"}</span></div></button>`).join('')
- $('heroList').querySelectorAll('button').forEach(b=>b.onclick=()=>{ids[selected]=+b.dataset.id;selectUI();initAudio();if(!playSfx(audio,'ui_click',settings.volume))sound(550,.08,'sine',740)})
+ $('heroList').querySelectorAll('button').forEach(b=>b.onclick=()=>{ids[selected]=+b.dataset.id;selectUI();initAudio();if(!playSfx(audio,'ui_click',settings.volume))sound(550,.08,'sine',740);playVoice(audio,ids[selected],'select',settings.volume)})
  for(let i=0;i<2;i++){
   let h=heroes[ids[i]],panel=$('select'+i)
   panel.classList.toggle('selected',i===selected);panel.style.cssText=cssHero(h)
@@ -918,7 +922,7 @@ async function loadingScreen(picks,pending){
  clearTimeout(timer);skip.onclick=null;el.hidden=true
 }
 
-let starting=false;async function start(tutor=false){if(starting)return;starting=true;initAudio()
+let starting=false;async function start(tutor=false){if(starting)return;starting=true;initAudio();stopVoice(true)
  const picks=[...ids],next=picks.map((id,i)=>heroModel(id,i))
  const pending=next.map(m=>m.userData.glbReady).filter(Boolean)
  if(settings.characterArt==='anime'||(settings.characterArt==='chibi'&&picks.some(id=>CHIBI_2D_HEROES.has(id))))pending.push(selectedAnimeReady(picks))
@@ -1077,6 +1081,82 @@ function sfxManager(){
  $('sfxDone').onclick=closeModal;
 }
 $('sfxPanel').onclick=sfxManager;
+let voiceTab=0;
+function voiceManager(){
+ initAudio();
+ const rules=getVoiceRules();
+ const hk=VOICE_HEROES[voiceTab];
+ const tabs=heroes.map((h,i)=>`<button type="button" class="${i===voiceTab?'on':''}" data-tab="${i}">${h.name}</button>`).join('');
+ const eventKeys=Object.keys(VOICE_LABELS);
+ const rows=eventKeys.map(ek=>{
+  const c=getVoiceEntry(hk,ek);
+  const current=c.customName||c.files[c.active]?.split('/').pop()||'';
+  const opts=[
+   ...(c.files.length>1?[`<option value="random"${c.mode==='random'?' selected':''}>Ngẫu nhiên (${c.files.length})</option>`]:[]),
+   ...c.files.map((f,i)=>`<option value="fixed:${i}"${c.mode==='fixed'&&c.active===i?' selected':''}>${c.files.length>1?'Bản '+(i===0?'chính':'Alt'):'Mặc định'} (${f.split('/').pop()})</option>`)
+  ].join('');
+  return `<div class="sfx-row voice-row${c.customName?' custom':''}" data-ev="${ek}">
+   <input type="checkbox" class="v-on" ${c.enabled?'checked':''} title="Bật/tắt câu này">
+   <div><b>${VOICE_LABELS[ek]}</b><small title="${current}">${c.customName?'[Tùy chỉnh] '+c.customName:current}</small></div>
+   <button type="button" class="sfx-play">▶ Nghe</button>
+   <select class="sfx-mode">${opts}</select>
+   <input type="range" class="sfx-vol" min="0" max="1.5" step="0.05" value="${c.volume}" title="Âm lượng">
+   <div><button type="button" class="sfx-swap">Thay file</button><input type="file" class="sfx-file" accept="audio/*" hidden></div>
+  </div>`;
+ }).join('');
+ modal(`<h2>Bảng Quản Lý & Test Voiceline</h2>
+  <p>Chỉnh quy tắc tránh đè thoại, nghe thử từng tướng, chọn bản chính/Alt hoặc <b>Thay file</b> trực tiếp. File gốc: <code>dist/voice-sheet.mjs</code>.</p>
+  <div class="voice-rules">
+   <label>Bật Voiceline <input type="checkbox" id="vrEnabled" ${rules.enabled?'checked':''}></label>
+   <label>Thua CPU phát Lose <input type="checkbox" id="vrLose" ${rules.playLoseOnCpuWin?'checked':''}></label>
+   <label>Hạ BGM khi nói <input type="number" id="vrDuck" min="0.15" max="1" step="0.05" value="${rules.bgmDucking}"></label>
+   <label>CD Smash (s) <input type="number" id="vrSmashCd" min="0" max="15" step="0.5" value="${rules.smashCooldown}"></label>
+   <label>CD Score (s) <input type="number" id="vrScoreCd" min="0" max="20" step="0.5" value="${rules.scoreCooldown}"></label>
+   <label>Tỉ lệ Score (0-1) <input type="number" id="vrScoreCh" min="0" max="1" step="0.05" value="${rules.scoreChance}"></label>
+  </div>
+  <div class="voice-tabs">${tabs}</div>
+  <div class="sfx-grid">${rows}</div>
+  <div class="modal-actions"><button id="vCopy" type="button">Copy cấu hình JSON</button><button id="vReset" type="button">Khôi phục mặc định</button><button id="vDone" type="button" class="primary">Xong</button></div>`);
+ const root=$('modalContent');
+ $('vrEnabled').onchange=e=>setVoiceRule({enabled:e.target.checked});
+ $('vrLose').onchange=e=>setVoiceRule({playLoseOnCpuWin:e.target.checked});
+ $('vrDuck').onchange=e=>setVoiceRule({bgmDucking:clamp(+e.target.value,.15,1)});
+ $('vrSmashCd').onchange=e=>setVoiceRule({smashCooldown:Math.max(0,+e.target.value)});
+ $('vrScoreCd').onchange=e=>setVoiceRule({scoreCooldown:Math.max(0,+e.target.value)});
+ $('vrScoreCh').onchange=e=>setVoiceRule({scoreChance:clamp(+e.target.value,0,1)});
+ root.querySelectorAll('.voice-tabs button').forEach(b=>b.onclick=()=>{voiceTab=+b.dataset.tab;voiceManager()});
+ root.querySelectorAll('.voice-row').forEach(row=>{
+  const ek=row.dataset.ev,on=row.querySelector('.v-on'),sel=row.querySelector('.sfx-mode'),vol=row.querySelector('.sfx-vol'),fileIn=row.querySelector('.sfx-file'),sub=row.querySelector('small');
+  on.onchange=()=>setVoiceEntry(hk,ek,{enabled:on.checked});
+  row.querySelector('.sfx-play').onclick=()=>{initAudio();playVoice(audio,hk,ek,settings.volume||.85,{preview:true})};
+  sel.onchange=()=>{
+   clearCustomVoice(hk,ek);row.classList.remove('custom');
+   if(sel.value==='random')setVoiceEntry(hk,ek,{mode:'random'});
+   else setVoiceEntry(hk,ek,{mode:'fixed',active:+sel.value.split(':')[1]});
+   const c=getVoiceEntry(hk,ek);sub.textContent=c.files[c.active]?.split('/').pop()||'';
+   initAudio();playVoice(audio,hk,ek,settings.volume||.85,{preview:true});
+  };
+  vol.oninput=()=>setVoiceEntry(hk,ek,{volume:+vol.value});
+  row.querySelector('.sfx-swap').onclick=()=>fileIn.click();
+  fileIn.onchange=async()=>{
+   const file=fileIn.files?.[0];if(!file)return;
+   initAudio();
+   try{
+    await swapVoiceFile(audio,hk,ek,file);
+    row.classList.add('custom');sub.textContent='[Tùy chỉnh] '+file.name;
+    playVoice(audio,hk,ek,settings.volume||.85,{preview:true});
+   }catch(err){alert('Không đọc được file âm thanh: '+err.message)}
+  };
+ });
+ $('vCopy').onclick=async()=>{
+  const text=exportVoiceOverrides();
+  try{await navigator.clipboard.writeText(text);$('vCopy').textContent='Đã copy JSON ✓';setTimeout(()=>{if($('vCopy'))$('vCopy').textContent='Copy cấu hình JSON'},1600)}
+  catch{prompt('Copy cấu hình Voiceline:',text)}
+ };
+ $('vReset').onclick=()=>{resetVoiceOverrides();voiceManager()};
+ $('vDone').onclick=closeModal;
+}
+$('voicePanel').onclick=voiceManager;
 let rebind=null;function savePrefs(){try{localStorage.setItem('shuttlePrefs',JSON.stringify(settings))}catch{}}
 function applyQuality(){renderer.setPixelRatio(renderer.isSoftware?.8:settings.quality==='low'?1:Math.min(devicePixelRatio,1.8));renderer.shadowMap.enabled=settings.quality==='high';resize()}
 applyQuality();

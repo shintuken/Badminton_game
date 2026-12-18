@@ -142,3 +142,12 @@
 .sfx-row .sfx-play{background:#1c3b57;border-color:#5ba5e0;color:#d6f2ff}
 .sfx-row .sfx-swap{background:#24223b;border-color:#7264a8;color:#dfd4ff}
 .sfx-row.custom{border-color:#82dc9e}
+
+/* Voice Sheet Manager & Live Tester */
+.voice-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.voice-tabs button{padding:6px 12px;font-size:12px;border-radius:999px;background:#13233a;border:1px solid #3c5375}
+.voice-tabs button.on{background:#e3c28c;color:#141822;border-color:#ffdfa3;font-weight:800}
+.voice-rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;padding:10px;background:#0a1526;border:1px solid #2a3c57;border-radius:8px;margin:8px 0 12px;font-size:11.5px}
+.voice-rules label{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0;color:#c9d6e8}
+.voice-rules input[type="number"]{width:56px;padding:3px 5px;background:#142338;color:#fff;border:1px solid #445a79;border-radius:4px;font-size:11.5px}
+.sfx-row.voice-row{grid-template-columns:auto minmax(140px,1.3fr) auto minmax(110px,.9fr) 86px auto}
