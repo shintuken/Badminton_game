@@ -235,12 +235,25 @@ export function createServer() {
    both(room, {type:'lobby_state', ...state(room)})
    if (room.host.ready && room.guest?.ready && peer?.client) {
     room.state = 'playing'
+    room.finished = false; room.rematch = {host:false,guest:false}
     room.host.ready = room.guest.ready = false
     both(room, {type:'match_start', seed:Date.now() & 0x7fffffff,
      picks:[room.host.hero, room.guest.hero], venue:room.venue, courtWidth:room.courtWidth})
    }
   }
   if (room.state !== 'playing') return
+  // Only the authoritative host can mark a completed match; both peers must request another.
+  if (role === 'host' && type === 'event' && data.name === 'over' && data.state?.phase === 'over') room.finished = true
+  if (type === 'rematch' && room.finished && peer?.client) {
+   room.rematch[role] = true
+   both(room, {type:'rematch_status', ...room.rematch})
+   if (room.rematch.host && room.rematch.guest) {
+    room.finished = false; room.rematch = {host:false,guest:false}
+    both(room, {type:'match_start', seed:Date.now() & 0x7fffffff,
+     picks:[room.host.hero, room.guest.hero], venue:room.venue, courtWidth:room.courtWidth})
+   }
+   return
+  }
   if (type === 'flow_skip' || (role === 'guest' && type === 'input') ||
       (role === 'host' && (type === 'snapshot' || type === 'event'))) send(peer, data)
  }

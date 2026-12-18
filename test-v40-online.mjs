@@ -124,7 +124,7 @@ try {
  await checkOnlineClient()
  const page = await fetch(base)
  assert.equal(page.headers.get('cache-control'), 'no-store')
- assert.match(await page.text(), /V4\.0 · STAGING/)
+ assert.match(await page.text(), /V4\.1 · STAGING/)
  const script = await fetch(base + '/net.mjs', {method:'HEAD'})
  assert.equal(script.headers.get('content-type'), 'text/javascript')
  assert.equal(script.headers.get('cache-control'), 'no-store')
@@ -179,6 +179,17 @@ try {
  assert.equal((await guest.take('event')).name, 'dash')
  guest.send('flow_skip')
  await host.take('flow_skip')
+
+ // Online rematch is only available after host reports match over, and requires both votes.
+ host.send('event', {name:'over', player:0, state:{phase:'over'}})
+ await guest.take('event')
+ host.send('rematch')
+ assert.deepEqual(await host.take('rematch_status'), {type:'rematch_status', host:true, guest:false})
+ await guest.take('rematch_status')
+ guest.send('rematch')
+ await host.take('rematch_status'); await guest.take('rematch_status')
+ assert.deepEqual((await host.take('match_start')).picks,[4,2])
+ await guest.take('match_start')
 
  // Exercise medium and 64-bit payload lengths, in addition to short frames.
  for (const size of [256, 65514]) {

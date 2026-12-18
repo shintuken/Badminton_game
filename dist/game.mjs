@@ -125,7 +125,7 @@ const GLB_HEROES={
  2:{url:'models/zephyr.glb',height:1.68,rimColor:0x66ffd8,yaw:0,racketColor:0x6df6c3,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  3:{url:'models/titan.glb',height:1.76,rimColor:0xffc36b,yaw:0,racketColor:0xffc36b,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  4:{url:'models/volt.glb',height:1.68,rimColor:0xd088ff,yaw:0,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE}}
-const modelPool=[new Map(),new Map()]
+const modelPool=[new Map(),new Map(),new Map()]
 function heroModel(id,slot=0){
  const cached=modelPool[slot].get(id)
  if(cached){
@@ -833,6 +833,102 @@ function profile(i){
  const h=heroes[ids[i]]
  modal(`<div class="profile" style="${cssHero(h)}"><img src="${portraits[ids[i]]}"><div><h2>${h.name}</h2><p>${h.title} · ${h.role}</p><div class="stats">${['Tốc độ','Sức mạnh','Chính xác','Phòng thủ','Tích nộ'].map((x,j)=>'<label>'+x+' <span>'+h.s[j]+'/10</span></label><div class="bar"><i style="width:'+h.s[j]*10+'%"></i></div>').join('')}</div><h3>Nội tại</h3><p>${h.passives.join('<br>')}</p><h3>${h.active} · ${h.cd}s</h3><p>${h.activeDesc}</p><h3>${h.ult} · 100 nộ</h3><p>${h.ultDesc}</p></div></div>`)
 }
+// V4.1 presentation: navigation state is deliberately independent from Match/physics.
+let lobbyPage='pick', previewRenderer=null, previewScene=null, previewCam=null, previewModel=null, previewHost=null, previewId=-1, previewYaw=.18, previewWin=false, previewSince=0, previewLast=0
+const rotationHandlers=new WeakSet()
+function showPreview(host,id,win=false){
+ if(!host)return
+ if(previewHost===host&&previewId===id&&previewWin===win)return
+ previewHost=host;previewId=id;previewWin=win;previewSince=performance.now();previewYaw=.18
+ host.style.backgroundImage='url("art/h'+id+'.webp")'
+ if(renderer.isSoftware)return
+ try{
+  if(!previewRenderer){
+   previewRenderer=new T.WebGLRenderer({antialias:true,alpha:true})
+   previewRenderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+   previewRenderer.outputColorSpace=T.SRGBColorSpace
+   previewRenderer.toneMapping=T.ACESFilmicToneMapping;previewRenderer.toneMappingExposure=1.24
+   previewScene=new T.Scene();previewScene.add(new T.HemisphereLight(0xe0f0ff,0x596379,2.7))
+   const main=new T.DirectionalLight(0xffe4cb,3);main.position.set(-3,5,4);previewScene.add(main)
+   const edge=new T.DirectionalLight(0x83caff,2.1);edge.position.set(3,2,-4);previewScene.add(edge)
+   previewCam=new T.PerspectiveCamera(35,1,.1,25);previewCam.position.set(0,1.15,4.15);previewCam.lookAt(0,.88,0)
+  }
+  if(previewModel)previewScene.remove(previewModel)
+  previewModel=heroModel(id,2);previewScene.add(previewModel)
+  previewModel.position.set(0,0,0);previewModel.scale.setScalar(1);previewModel.rotation.set(0,0,0)
+  previewModel.userData.glow.visible=false
+  for(const node of Object.values(previewModel.userData.art))if(node?.isObject3D)node.visible=false
+  host.append(previewRenderer.domElement);host.classList.add('live-preview')
+  previewRenderer.domElement.setAttribute('aria-hidden','true')
+  if(!rotationHandlers.has(host)){
+   rotationHandlers.add(host);let drag=null
+   host.addEventListener('pointerdown',e=>{drag=e.clientX;host.setPointerCapture(e.pointerId);host.classList.add('dragging')})
+   host.addEventListener('pointermove',e=>{if(drag===null)return;previewYaw+=(e.clientX-drag)*.012;drag=e.clientX})
+   const end=()=>{drag=null;host.classList.remove('dragging')}
+   host.addEventListener('pointerup',end);host.addEventListener('pointercancel',end)
+   host.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();previewYaw+=e.key==='ArrowLeft'?-.2:.2}})
+  }
+ }catch(err){host.classList.remove('live-preview');console.warn('Preview unavailable',err)}
+}
+function drawPreview(now){
+ if(!previewRenderer||!previewHost?.isConnected||!previewHost.getClientRects().length||!previewModel)return
+ if(now-previewLast<30)return
+ const dt=Math.min(.06,(now-previewLast)/1000);previewLast=now
+ const w=previewHost.clientWidth,h=previewHost.clientHeight;if(!w||!h)return
+ if(previewRenderer._uiW!==w||previewRenderer._uiH!==h){previewRenderer._uiW=w;previewRenderer._uiH=h;previewRenderer.setSize(w,h,false);previewCam.aspect=w/h;previewCam.updateProjectionMatrix()}
+ const glb=previewModel.userData.glb,age=(now-previewSince)/1000
+ previewModel.rotation.y=previewYaw
+ previewModel.userData.rig.root.visible=!glb
+ if(glb){
+  glb.root.visible=true
+  const clip=previewWin&&age<2.4?reactionClip(Object.keys(glb.actions||{}),true):null
+  if(glb.mixer)animateGLB(glb,dt,clip||(glb.actions.standing_relax?'standing_relax':'idle'),0)
+  glb.root.position.set(0,.02+Math.sin(age*2)*.008,0);glb.root.scale.setScalar(1);glb.root.rotation.set(0,0,0)
+ }else{
+  // Keep a fallback pose while the original GLB is loading.
+  previewModel.userData.rig.root.rotation.y=0
+ }
+ previewRenderer.render(previewScene,previewCam)
+}
+function renderHeroDetail(){
+ const id=ids[selected],h=heroes[id]
+ $('heroStage').style.setProperty('--tone',hex(h.color));$('heroStage').style.backgroundImage='linear-gradient(180deg,#131d2ad9,#101e2a48),url(art/court'+[0,1,2,2,3][id]+'.webp)'
+ $('heroName').textContent=h.name;$('heroTitle').textContent=h.title;$('heroRole').textContent=h.role
+ const attrs=['Tốc độ','Lực đánh','Chính xác','Phòng thủ','Tích nộ'],cx=155,cy=100,r=64
+ const pt=(j,d)=>[cx+Math.sin(j*Math.PI*2/5)*d,cy-Math.cos(j*Math.PI*2/5)*d]
+ const points=d=>attrs.map((_,j)=>pt(j,d).join(',')).join(' ')
+ $('radar').innerHTML='<svg viewBox="0 0 310 195" role="img" aria-label="'+attrs.map((a,j)=>a+' '+h.s[j]).join(', ')+'">'+[.25,.5,.75,1].map(a=>'<polygon points="'+points(r*a)+'" fill="none" stroke="#48586d"/>').join('')+attrs.map((_,j)=>'<line x1="'+cx+'" y1="'+cy+'" x2="'+pt(j,r)[0]+'" y2="'+pt(j,r)[1]+'" stroke="#48586d"/>').join('')+'<polygon points="'+h.s.map((n,j)=>pt(j,r*n/10).join(',')).join(' ')+'" fill="'+hex(h.color)+'55" stroke="'+hex(h.color)+'" stroke-width="2"/>'+attrs.map((a,j)=>{let [x,y]=pt(j,r+15);return '<text x="'+x+'" y="'+(y+4)+'" text-anchor="'+(j===0?'middle':j<3?'start':'end')+'" fill="#edf3fa" font-size="11">'+a+' '+h.s[j]+'</text>'}).join('')+'</svg>'
+ $('heroPlaystyle').innerHTML='<h3>LỐI CHƠI</h3><strong>'+h.role+'</strong><p>'+['Điều cầu chính xác, làm chậm đối thủ.','Smash uy lực, ép sân.','Di chuyển linh hoạt, đổi nhịp cầu.','Chống đỡ và phản công.','Đánh lừa đối thủ bằng quỹ đạo.'][id]+'</p>'
+ const skills=[...h.passives.map(x=>[x.split(' – ')[0],x.split(' – ').slice(1).join(' – ')]),[h.active,h.activeDesc],[h.ult,h.ultDesc]]
+ $('skillDock').innerHTML=skills.map(([name,desc],j)=>'<button type="button" class="skill-tile '+(j===3?'ultimate':'')+'" aria-label="'+name+' – '+desc+'"><img alt="" src="art/skills/'+id+'-'+j+'.webp"><span>'+name+'</span><span class="skill-tooltip" role="tooltip"><b>'+['Nội tại','Nội tại','Tự động','Ultimate · 100 nộ'][j]+'</b><strong>'+name+'</strong>'+desc+'</span></button>').join('')
+ if(lobbyPage==='pick'&&!$('lobby').hidden&&!$('pickLayout').hidden)showPreview($('heroPreview'),id)
+}
+function updateLobbyPage(){
+ const room=mode==='online'&&!online.code
+ $('pickLayout').hidden=lobbyPage!=='pick'||room
+ $('pickSides').hidden=lobbyPage!=='pick'||room||mode==='training'
+ $('matchSetup').hidden=room||(mode!=='online'&&lobbyPage!=='setup')
+ $('pickFooter').hidden=room||lobbyPage!=='pick'||mode==='online'
+ $('randomOpponent').hidden=mode!=='ai'||selected!==1||lobbyPage!=='pick'
+ $('confirmPick').textContent=mode==='training'?'VÀO SÂN TẬP':(mode==='duo'||mode==='ai')&&selected===0?'CHỌN ĐỐI THỦ':'XÁC NHẬN'
+ $('turn').textContent=room?'Chơi Online · Tạo / Vào phòng':lobbyPage==='setup'?'Thiết lập trận đấu':'Chọn tướng cho '+(selected===1&&mode==='ai'?'CPU':'P'+(selected+1))
+ $('lobby').dataset.page=room?'room':lobbyPage
+}
+function openMode(next){
+ if(mode==='online'&&next!=='online')leaveOnline()
+ mode=next;selected=0;lobbyPage='pick';screen='lobby'
+ $('mainMenu').hidden=true;$('lobby').hidden=false
+ stadiumUI();selectUI()
+}
+function showMain(){
+ if(mode==='online')leaveOnline()
+ $('lobby').hidden=true;$('mainMenu').hidden=false;screen='menu'
+}
+$('mainMenu').querySelectorAll('[data-enter]').forEach(b=>b.onclick=()=>{initAudio();playSfx(audio,'ui_click',settings.volume);openMode(b.dataset.enter)})
+$('menuBack').onclick=()=>{if(lobbyPage==='setup'){lobbyPage='pick';selectUI()}else if(mode==='online'&&online.code){modal('<h2>Rời phòng?</h2><div class="modal-actions"><button id="confirmLeaveRoom">Rời phòng</button><button id="stayRoom">Ở lại</button></div>');$('confirmLeaveRoom').onclick=()=>{closeModal();showMain()};$('stayRoom').onclick=closeModal}else showMain()}
+$('confirmPick').onclick=()=>{if(mode==='training'){start();return}if(selected===0){selected=1;selectUI();return}lobbyPage='setup';selectUI()}
+$('rotateReset').onclick=()=>{previewYaw=.18}
+$('randomOpponent').onclick=()=>{ids[1]=Math.floor(Math.random()*heroes.length);selectUI()}
 function selectUI(){
  if(mode==='online')selected=localSlot()
  const who=i=>i===1&&mode!=='duo'&&mode!=='online'?'CPU':'P'+(i+1)
@@ -848,6 +944,7 @@ function selectUI(){
  $('aiOptions').hidden=mode!=='ai';$('start').textContent=mode==='training'?'VÀO SÂN TẬP':'VÀO TRẬN'
  renderOnlineLobby()
  $('modes').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode))
+ updateLobbyPage();renderHeroDetail()
 }
 const stadium=buildArena3D({software:renderer.isSoftware})
 scene.add(stadium.group)
@@ -1036,8 +1133,11 @@ function onOnline(msg){
   case 'lobby_state':
    applyLobby(msg)
    break
+  case 'rematch_status':
+   if($('again')){$('again').textContent=(isGuest()?msg.guest:msg.host)?'ĐANG CHỜ ĐỐI THỦ…':'TÁI ĐẤU';$('again').disabled=!!(isGuest()?msg.guest:msg.host)}
+   break
   case 'match_start':
-   hostReady=guestReady=false;onlineStart=msg
+   latestState=null;match=null;hostReady=guestReady=false;onlineStart=msg
    resetRemoteInput()
    venue=msg.venue;settings.courtWidth=msg.courtWidth
    void start()
@@ -1186,7 +1286,7 @@ $('modes').onclick=e=>{
  const b=e.target.closest('button')
  if(!b||b.dataset.mode===mode)return
  if(mode==='online')leaveOnline()
- mode=b.dataset.mode;stadiumUI();selectUI()
+ openMode(b.dataset.mode)
 };
 async function loadingScreen(picks,pending){
  const el=$('loadingVs'),skip=$('skipLoading')
@@ -1244,7 +1344,7 @@ async function start(tutor=false){
  if(mode==='training'){match.server=1;match.p[0].rage=100}
  for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(models[i])}
  keys.clear();holds={}
- $('lobby').hidden=true;$('hud').hidden=false;$('pause').hidden=mode==='online';$('home').hidden=false
+ $('mainMenu').hidden=true;$('lobby').hidden=true;$('hud').hidden=false;$('pause').hidden=mode==='online';$('home').hidden=false
  if(lesson<0){flow.intro(match);roundIntro()}else updateHUD()
  if(isGuest()&&latestState)applyState(latestState,true)
 }
@@ -1270,7 +1370,7 @@ function guide(dt){
  return stop
 }
 
-function home(){if(mode==='online')leaveOnline();chargeRings.forEach(r=>r.visible=false);resetShow();$('tutorial').hidden=false;lesson=-1;$('coach').hidden=true;screen='lobby';$('artReviewBtn').hidden=false;match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;$('pause').hidden=true;$('home').hidden=true;selectUI()}
+function home(toPick=false){if(mode==='online')leaveOnline();chargeRings.forEach(r=>r.visible=false);resetShow();$('tutorial').hidden=false;lesson=-1;$('coach').hidden=true;screen='lobby';$('artReviewBtn').hidden=false;match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;$('pause').hidden=true;$('home').hidden=true;selected=0;lobbyPage='pick';selectUI();if(toPick===true)openMode(mode);else showMain()}
 $('home').onclick=()=>{if(match&&match.phase!=='over')modal('<h2>Rời trận?</h2><p>Trận hiện tại sẽ kết thúc.</p><div class="modal-actions"><button id="leave">Về sảnh</button><button id="stay">Tiếp tục</button></div>');else return home();$('leave').onclick=home;$('stay').onclick=closeModal};
 function updateHUD(){
  if(!match)return
@@ -1498,10 +1598,18 @@ $('voicePanel').onclick=voiceManager;
 let rebind=null;function savePrefs(){try{localStorage.setItem('shuttlePrefs',JSON.stringify({...settings,courtWidth:previousLocalCourt?.width??settings.courtWidth}))}catch{}}
 function applyQuality(){renderer.setPixelRatio(renderer.isSoftware?.8:settings.quality==='low'?1:Math.min(devicePixelRatio,1.8));renderer.shadowMap.enabled=settings.quality==='high';resize()}
 applyQuality();
-function result(i){if(!match||match.phase!=='over')return;let p=match.p;modal('<h2 style="text-align:center;color:'+hex(p[i].h.color)+'">'+p[i].h.name.toUpperCase()+' CHIẾN THẮNG</h2><p style="text-align:center">Tỉ số set '+p[0].sets+' – '+p[1].sets+' · Rally dài nhất '+match.maxRally+'</p><table><tr><th>Thống kê</th><th>'+p[0].h.name+'</th><th>'+p[1].h.name+'</th></tr>'+match.history.map((r,j)=>'<tr><td>Set '+(j+1)+'</td><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+[['hits','Đánh thành công'],['perfect','Perfect'],['smash','Smash'],['ult','Ultimate'],['points','Điểm']].map(([k,l])=>'<tr><td>'+l+'</td><td>'+p[0].stats[k]+'</td><td>'+p[1].stats[k]+'</td></tr>').join('')+'</table><div class="modal-actions"><button id="again" class="primary">TÁI ĐẤU</button><button id="back">Chọn tướng</button></div>');$('again').onclick=mode==='online'?home:start;if(mode==='online')$('again').hidden=true;$('back').onclick=home;sound(660,.45,'triangle',1320)}
+function result(i){
+ if(!match||match.phase!=='over')return
+ const p=match.p,h=p[i].h,won=mode==='duo'||i===localSlot()
+ modal('<div class="result-layout"><section class="result-stage"><h2>'+ (won?'CHIẾN THẮNG!':'THẤT BẠI')+'</h2><p>'+h.name+' · '+h.title+'</p><div id="winnerPreview" class="hero-preview" tabindex="0" aria-label="Xoay nhân vật chiến thắng"></div></section><section class="result-summary"><h2>KẾT QUẢ TRẬN</h2><div class="result-score"><img src="'+portraits[p[0].id]+'" alt="'+p[0].h.name+'"><strong>'+p[0].sets+' – '+p[1].sets+'</strong><img src="'+portraits[p[1].id]+'" alt="'+p[1].h.name+'"></div><table><tr><th>'+p[0].h.name+'</th><th>Set</th><th>'+p[1].h.name+'</th></tr>'+match.history.map((r,j)=>'<tr><td>'+r[0]+'</td><td>Set '+(j+1)+'</td><td>'+r[1]+'</td></tr>').join('')+'</table><details><summary>Thống kê · Rally dài nhất '+match.maxRally+'</summary><table>'+[['hits','Đánh thành công'],['perfect','Perfect'],['smash','Smash'],['ult','Ultimate'],['points','Điểm']].map(([k,l])=>'<tr><td>'+p[0].stats[k]+'</td><td>'+l+'</td><td>'+p[1].stats[k]+'</td></tr>').join('')+'</table></details><div class="modal-actions"><button id="again" class="primary">TÁI ĐẤU</button><button id="back">Đổi tướng</button><button id="toMenu">Về menu</button></div></section></div>')
+ showPreview($('winnerPreview'),p[i].id,true)
+ $('again').onclick=()=>{if(mode==='online'){if(online.send('rematch')){$('again').textContent='ĐANG CHỜ ĐỐI THỦ…';$('again').disabled=true}}else start()}
+ $('back').onclick=()=>home(true);$('toMenu').onclick=()=>home()
+ sound(660,.45,'triangle',1320)
+}
 addEventListener('keydown',e=>{if(starting){if((e.code==='Escape'||e.code==='Space')&&!$('loadingVs').hidden){e.preventDefault();if(!e.repeat)$('skipLoading').click()}return}if(rebind&&!$('modal').hidden){if(e.code.startsWith('Shift'))return;e.preventDefault();if(e.code==='Escape'){rebind.textContent=keyLabel(settings.bindings[+rebind.dataset.p][+rebind.dataset.k]);rebind=null;return}let p=+rebind.dataset.p,k=+rebind.dataset.k,old=settings.bindings[p][k];for(let j=0;j<2;j++)for(let a=0;a<7;a++)if(settings.bindings[j][a]===e.code)settings.bindings[j][a]=old;settings.bindings[p][k]=e.code;savePrefs();introKeys();rebind=null;document.querySelectorAll('.rebind').forEach(b=>b.textContent=keyLabel(settings.bindings[+b.dataset.p][+b.dataset.k]));return}
 if(tape.playing){e.preventDefault();if(!e.repeat&&(e.code==='Escape'||e.code==='Space'))endReplay();return}
-if(e.code==='Escape'){e.preventDefault();if(!$('modal').hidden)closeModal();else pause();return}if(!match||match.paused||reconnectUntil||!$('modal').hidden)return;
+if(e.code==='Escape'){e.preventDefault();if(!$('modal').hidden)closeModal();else if(screen==='lobby')$('menuBack').click();else pause();return}if(!match||match.paused||reconnectUntil||!$('modal').hidden)return;
 if(flow.stage==='celebration'&&e.code==='Space'){e.preventDefault();if(!e.repeat){if(mode==='online')online.skipFlow();if(!isGuest())present(0,true)};return}
 if(flow.stage!=='live')return;
 if(e.code.startsWith('Shift')){
@@ -1515,7 +1623,7 @@ addEventListener('keyup',e=>{keys.delete(e.code);if(!match||match.paused||cut||t
 addEventListener('blur',()=>{clearControls();if(tape.playing)endReplay();if(match&&!match.paused&&match.phase!=='over')pause()});
 function directionFor(k){return [+keys.has(k[3])- +keys.has(k[1]),+keys.has(k[2])- +keys.has(k[0])]}
 function dirs(){return settings.bindings.map(directionFor)}
-selectUI();let last=performance.now(),hudTick=0;
+selectUI();if(!inviteCode&&!new URLSearchParams(location.search).has('art-review'))showMain();else $('mainMenu').hidden=true;let last=performance.now(),hudTick=0;
 const chargeNodes=[0,1].map(i=>$('charge'+i)),chargeProjection=V(0,0,0);
 function updateChargeHUD(){
  camera.updateMatrixWorld();
@@ -1525,7 +1633,7 @@ function updateChargeHUD(){
   el.hidden=!show;if(!show)continue;
   const power=Math.min(1,c.age/CHARGE_MAX),pct=Math.floor(power*100),max=power>=1;
   el.classList.toggle('max',max);el.classList.toggle('bottom-charge',settings.chargePosition==='bottom');
-  const label=el.querySelector('b');label.hidden=!max;label.textContent=max?'MAX':'';
+  const label=el.querySelector('b');label.hidden=false;label.textContent=max?'MAX':pct+'%';
   el.querySelector('i').style.width=pct+'%';
   if(settings.chargePosition==='head'){
    chargeProjection.set(p.x,2.85,p.z).project(camera);
@@ -1536,7 +1644,7 @@ function updateChargeHUD(){
   }
  }
 }
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;drawPreview(now);
 if(reconnectUntil){
  $('reconnectTime').textContent=Math.max(0,Math.ceil((reconnectUntil-now)/1000))+' giây'
  return
