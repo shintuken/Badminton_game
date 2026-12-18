@@ -12,32 +12,40 @@ export function dashPose(age){
  const k=1-smooth((age-D.duration)/F.recoverTime)
  return {stretch:1-F.brakeSquash*k,squash:1+F.brakeStretch*k,lean:-F.lean*.25*k}
 }
-// Freeze the *rendered* pose, including skeleton and racket. Never copy model
-// userData, animation mixers, or mutate/dispose the shared source geometry.
+// Bake the currently rendered skin into ordinary geometry in playLayer space.
+// A ghost must not retain live skeleton or stale bind matrices. In particular
+// attached skins cancel the CURRENT world transform, not the bind-pose transform.
 export function cloneDashPose(model,layer,color,opacity){
- layer.updateWorldMatrix(true,false);model.updateMatrixWorld(true)
- const inverse=layer.matrixWorld.clone().invert(),group=new T.Group(),mats=[]
+ layer.updateWorldMatrix(true,false)
+ model.updateMatrixWorld(true)
+ const inverse=layer.matrixWorld.clone().invert(),group=new T.Group(),mats=[],owned=[]
  const material=new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,toneMapped:false})
  mats.push(material)
  const visit=(source)=>{
   if(!source.visible)return
-  let m
+  let m,baked=false
   if(source.isSkinnedMesh){
-   m=new T.SkinnedMesh(source.geometry,material)
-   const bones=source.skeleton.bones.map(b=>{const copy=new T.Bone();copy.matrixWorld.copy(b.matrixWorld);return copy})
-   m.skeleton=new T.Skeleton(bones,source.skeleton.boneInverses.map(b=>b.clone()))
-   m.bindMode='detached';m.bindMatrix.copy(source.bindMatrix)
-   // Freeze the current source world inverse, not the original bind inverse.
-   m.bindMatrixInverse.copy(source.bindMode==='attached'?source.matrixWorld.clone().invert():source.bindMatrixInverse)
-   // Prevent SkinnedMesh from overwriting the frozen inverse on render.
-   m.updateMatrixWorld=function(force){T.Mesh.prototype.updateMatrixWorld.call(this,force)}
+   const position=source.geometry.getAttribute('position'),geometry=new T.BufferGeometry()
+   const points=new Float32Array(position.count*3),v=new T.Vector3()
+   const toLayer=new T.Matrix4().multiplyMatrices(inverse,source.matrixWorld)
+   // Same vertex skinning as the live WebGL mesh, after updateMatrixWorld.
+   for(let i=0;i<position.count;i++){
+    source.getVertexPosition(i,v).applyMatrix4(toLayer)
+    v.toArray(points,i*3)
+   }
+   geometry.setAttribute('position',new T.BufferAttribute(points,3))
+   if(source.geometry.index)geometry.setIndex(source.geometry.index.clone())
+   geometry.setDrawRange(source.geometry.drawRange.start,source.geometry.drawRange.count)
+   owned.push(geometry)
+   m=new T.Mesh(geometry,material);baked=true
   }else if(source.isMesh)m=new T.Mesh(source.geometry,material)
   else if(source.isSprite&&source.material.map){
-   const mat=new T.SpriteMaterial({map:source.material.map,color,transparent:true,opacity,depthWrite:false,toneMapped:false})
+   const mat=new T.SpriteMaterial({map:source.material.map,color,transparent:true,opacity,depthWrite:false,toneMapped:false,rotation:source.material.rotation})
    mats.push(mat);m=new T.Sprite(mat);m.center.copy(source.center)
   }
   if(m){
-   m.matrixAutoUpdate=false;m.matrix.multiplyMatrices(inverse,source.matrixWorld)
+   m.matrixAutoUpdate=false
+   if(!baked)m.matrix.multiplyMatrices(inverse,source.matrixWorld)
    m.matrix.decompose(m.position,m.quaternion,m.scale)
    m.frustumCulled=false;m.castShadow=false;m.receiveShadow=false;group.add(m)
   }
@@ -48,10 +56,12 @@ export function cloneDashPose(model,layer,color,opacity){
  else if(rig?.root.visible)visit(rig.root)
  else if(art?.sprite.visible)visit(art.sprite)
  group.userData.materials=mats
+ group.userData.ownedGeometry=owned
+ group.userData.samplePosition=model.getWorldPosition(new T.Vector3()).applyMatrix4(inverse)
  return group
 }
 export function disposeDashPose(group){
- group.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose()})
+ for(const geo of group.userData.ownedGeometry||[])geo.dispose()
  for(const mat of group.userData.materials||[])mat.dispose()
 }
 export class DashFeel{
@@ -62,7 +72,7 @@ export class DashFeel{
   const [dx,dz]=data?.direction||player.burst||player.aim||[0,0]
   const len=Math.hypot(dx,dz)||1,dir=new T.Vector3(dx/len,0,dz/len)
   const start=new T.Vector3(data?.x??player.x,.14,data?.z??player.z)
-  this.states[i]={age:0,dir,start,samples:0,softFlash}
+  this.states[i]={age:0,dir,start,samples:0,softFlash,lastSample:null}
   this.ring(start)
   this.dust(start,dir)
  }
@@ -100,23 +110,28 @@ export class DashFeel{
   for(let i=0;i<2;i++){
    const s=this.states[i];if(!s)continue
    const model=models[i],p=players[i]
-   if(s.age<D.duration&&s.samples<F.ghostCount&&s.age+1e-6>=s.samples*D.duration/F.ghostCount){
+   if(!model?.visible){this.states[i]=null;continue}
+   // Sample only distinct *displayed* positions, never extrapolate from dash direction.
+   this.layer.updateWorldMatrix(true,false)
+   const sample=model.getWorldPosition(new T.Vector3()).applyMatrix4(this.layer.matrixWorld.clone().invert())
+   const moved=!s.lastSample||sample.distanceTo(s.lastSample)>=.09
+   if(s.age<D.duration&&s.samples<F.ghostCount&&moved&&s.age+1e-6>=s.samples*D.duration/F.ghostCount){
     const white=s.samples===0&&!s.softFlash
     const g=cloneDashPose(model,this.layer,white?0xffffff:F.color,white?F.flashOpacity:F.ghostOpacity)
     const life=white?F.flashTime:F.ghostTime,alpha=white?F.flashOpacity:F.ghostOpacity
     this.add(g,life,t=>{for(const m of g.userData.materials)m.opacity=alpha*(1-t)},()=>disposeDashPose(g))
-    s.samples++
+    s.lastSample=sample;s.samples++
    }
    // Tapered wind slash from actual travel (including wall/crater stops).
-   if(s.age<D.duration&&s.dir.lengthSq()&&Math.hypot(p.x-s.start.x,p.z-s.start.z)>.12){
-    const a=s.start.clone(),b=new T.Vector3(p.x,.42,p.z),len=a.distanceTo(b)
+   if(s.age<D.duration&&s.dir.lengthSq()&&Math.hypot(sample.x-s.start.x,sample.z-s.start.z)>.12){
+    const a=s.start.clone(),b=new T.Vector3(sample.x,.42,sample.z),len=a.distanceTo(b)
     if(!s.slash){
      const m=new T.Mesh(new T.ConeGeometry(.16,1,3),new T.MeshBasicMaterial({color:F.color,transparent:true,opacity:.48,depthWrite:false,toneMapped:false}))
      s.slash=m;this.add(m,D.duration+F.slashTime,t=>{m.material.opacity=.48*(1-t)},()=>{m.geometry.dispose();m.material.dispose()})
     }
     s.slash.position.copy(a).lerp(b,.5);s.slash.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),a.clone().sub(b).normalize());s.slash.scale.y=len
    }
-   if(s.age<D.duration&&s.age+dt>=D.duration)this.dust(new T.Vector3(p.x,.14,p.z),s.dir)
+   if(s.age<D.duration&&s.age+dt>=D.duration)this.dust(new T.Vector3(sample.x,.14,sample.z),s.dir)
    s.age+=dt
    if(s.age>=D.duration+F.recoverTime)this.states[i]=null
   }

@@ -36,3 +36,9 @@ Shift + hướng → kiểm tra điều kiện → bật dáng & vòng sóng nga
 4. Ghost chụp pose độc lập, dùng lại geometry nguồn, không làm hỏng model; dọn sau khi hết hiệu ứng.
 5. Kiểm tra trực quan trong WebGL: 5 tướng, 4 hướng + chéo, dash sát biên/hố, dash rồi smash, tắt effects/soft flash, AI và PvP. Kiểm tra không có vệt kéo dài sang điểm kế tiếp.
 6. Duy trì khả năng đọc cầu, ưu tiên silhouette và hiệu ứng thấp dưới hông.
+
+## V4.2.1 — sửa lệch bóng mờ (18/12/2026)
+- Video QA 9–12 giây và 15–17 giây: silhouette cyan có thể xuất hiện ở phía sân đối diện khi người chơi lướt.
+- Nguyên nhân kỹ thuật: bản sao SkinnedMesh dùng bind inverse/skeleton trong hệ tọa độ không đồng nhất; chỉ kiểm tra vị trí xương không đủ để xác nhận vị trí bề mặt.
+- Giải pháp: cập nhật toàn bộ world matrix và bake vị trí đỉnh đã skin của model thật sang hệ tọa độ playLayer. Bóng mờ là mesh tĩnh, không còn phụ thuộc skeleton và bind matrix; vợt giữ transform của đúng frame. Giải phóng geometry riêng khi fade kết thúc. Chỉ lấy mẫu ở các vị trí đã render khác nhau, không dự đoán đường đi.
+- Regression: 5 GLB thật × 8 hướng × 2 phía sân, so sánh vị trí đỉnh bề mặt (bao gồm racket), kiểm tra ghost giữ nguyên vị trí khi model di chuyển và layer rung; kiểm tra không tạo bóng trùng khi bị chặn. Giữ nguyên DASH_BALANCE.
