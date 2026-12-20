@@ -1,3 +1,4 @@
+import {groundDive} from './dive-ground.mjs'
 import {RescueMatch} from './rescue-engine.mjs'
 import {DIVE_CASES,makeDiveReview,diveReviewInput,selectDiveClip,diveClipProgress,DIVE_DIRECTIONS,directionalDive} from './dive-review.mjs'
 import {chargeFraction} from './charge-config.mjs'
@@ -717,12 +718,8 @@ function updateHero(i,dt,time){
     m.rotation.x=m.rotation.z=0
     glb.root.position.set(0,.074,0);glb.root.rotation.set(0,0,0);glb.root.scale.setScalar(1)
     animateGLB(glb,dt,diveName,0,diveProgress,false,true)
-    // Keep the retargeted mesh above the court (only during rescue review).
-    // Ground correction is visual; never changes simulation position or hitbox.
-    glb.root.updateWorldMatrix(true,true)
-    let minY=Infinity
-    glb.root.traverse(o=>{if(o.isSkinnedMesh){o.computeBoundingBox();const bounds=o.boundingBox.clone().applyMatrix4(o.matrixWorld);minY=Math.min(minY,bounds.min.y)}})
-    if(Number.isFinite(minY))glb.root.position.y+=Math.max(0,.074-minY)
+    // Refresh skin bind transforms before measuring the current pose.
+    groundDive(glb.root)
     art.shadow.visible=true;glow.visible=false
     markers[i].position.set(p.x,.14,p.z)
     markers[i].scale.setScalar(1)
