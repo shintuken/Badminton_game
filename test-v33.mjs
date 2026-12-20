@@ -32,8 +32,8 @@ for(const width of COURT_WIDTHS)for(const i of [0,1]){
 for(const width of COURT_WIDTHS)for(const i of [0,1]){
  function shot(z,charge,key=4){const [m,p]=incoming(i,width);p.z=z*(i?-1:1);Object.assign(m.ball,{x:p.x,y:2,z:p.z});assert(m.action(i,key,charge));return m.ball}
  const light=shot(1.5,0),heavy=shot(1.5,1),farLight=shot(4,0),farHeavy=shot(4,1)
- assert.equal(light.type,'net');assert(Math.abs(light.tz)<1.2);assert.equal(heavy.type,'clear');assert(Math.abs(heavy.tz)>6)
- assert.equal(farLight.type,'clear');assert(Math.abs(farHeavy.tz)>Math.abs(farLight.tz));assert.equal(shot(1.5,.25).type,'net');assert.equal(shot(1.5,.26).type,'clear')
+ assert.equal(light.type,'net');assert(Math.abs(light.tz)<1.7);assert.equal(heavy.type,'clear');assert(Math.abs(heavy.tz)>6)
+ assert.equal(farLight.type,'drop');assert(farLight.prediction.fault);assert(!farHeavy.prediction.fault);assert.equal(shot(1.5,.25).type,'net');assert.equal(shot(1.5,.26).type,'clear')
  const [m,p]=incoming(i,width);p.z=1.5*(i?-1:1);assert(m.press(i,4));assert(m.release(i,4));Object.assign(m.ball,{x:p.x,y:1.2,z:p.z});m.tickInput(i,.01);assert.equal(m.ball.type,'net')
 }
 {const events=[];const [m,p]=incoming();m.event=(t)=>events.push(t);m.press(0,5);m.tickInput(0,.4);m.tickInput(0,.4);m.tickInput(0,.2);assert.equal(events.filter(x=>x==='chargeMax').length,1)}
@@ -52,7 +52,7 @@ for(const width of COURT_WIDTHS){
   for(let n=0;n<120;n++){
    const m=new Match([n%5,(n+1)%5],'ai',difficulty,()=>{},{width,rng:rng(n+7654)})
    m.server=1;m.hit(1);m.p[0].x=0;m.p[0].z=4;Object.assign(m.ball,{x:0,y:2,z:4})
-   m.p[0].aim=[n%2?1:-1,0];m.hit(0,n%3===0?'smash':n%3===1?'drop':'clear',n%2?1:0)
+   m.p[0].aim=[n%2?1:-1,0];m.hit(0,n%3===0?'smash':'clear',n%3===0?.1:.8)
    for(let f=0;f<300&&m.phase==='rally'&&m.ball.from===0;f++)m.update(1/60)
    if(m.ball.from===1)returned++
   }
