@@ -120,3 +120,10 @@ export const DEFENSE_FEEL={
   block:{drop:.11,pitch:.15,roll:.07,leg:.34,arm:.65},
  },
 }
+
+
+// V4.10.2: depth in court units from net. J charge is 0..1, full at 0.8s.
+export const J_BALANCE = Object.freeze({
+  dropLimit: .25, netRange: 2.2,
+  tapDepth: .98, dropDepth: 1.4, midDepth: 3.8, fullDepth: 6.75,
+})

@@ -33,7 +33,7 @@ for(const width of COURT_WIDTHS)for(const i of [0,1]){
  function shot(z,charge,key=4){const [m,p]=incoming(i,width);p.z=z*(i?-1:1);Object.assign(m.ball,{x:p.x,y:2,z:p.z});assert(m.action(i,key,charge));return m.ball}
  const light=shot(1.5,0),heavy=shot(1.5,1),farLight=shot(4,0),farHeavy=shot(4,1)
  assert.equal(light.type,'net');assert(Math.abs(light.tz)<1.2);assert.equal(heavy.type,'clear');assert(Math.abs(heavy.tz)>6)
- assert.equal(farLight.type,'clear');assert(Math.abs(farHeavy.tz)>Math.abs(farLight.tz));assert.equal(shot(1.5,.25).type,'net');assert.equal(shot(1.5,.26).type,'clear')
+ assert.equal(farLight.type,'drop');assert(Math.abs(farHeavy.tz)>Math.abs(farLight.tz));assert.equal(shot(1.5,.25).type,'net');assert.equal(shot(1.5,.26).type,'clear')
  const [m,p]=incoming(i,width);p.z=1.5*(i?-1:1);assert(m.press(i,4));assert(m.release(i,4));Object.assign(m.ball,{x:p.x,y:1.2,z:p.z});m.tickInput(i,.01);assert.equal(m.ball.type,'net')
 }
 {const events=[];const [m,p]=incoming();m.event=(t)=>events.push(t);m.press(0,5);m.tickInput(0,.4);m.tickInput(0,.4);m.tickInput(0,.2);assert.equal(events.filter(x=>x==='chargeMax').length,1)}

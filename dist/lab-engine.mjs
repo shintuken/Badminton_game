@@ -22,10 +22,7 @@ export class LabMatch extends Match {
   const [ax,az]=p.burst||[0,0],n=Math.hypot(ax,az)||1;
   return d>=r&&d<=r+L.diveExtraReach&&(dx*ax+dz*az)/(d*n)>=L.diveMinAlignment;
  }
- shotType(p,k,charge=0){
-  if(k===4)return Math.abs(p.z)<this.lab.netRange&&charge<=this.lab.netChargeLimit?'net':'clear';
-  return super.shotType(p,k,charge);
- }
+ jSettings(){return {...super.jSettings(),netRange:this.lab.netRange,dropLimit:this.lab.netChargeLimit};}
  lungeEligible(p){
   const b=this.ball,L=this.lab;
   if(!b||this.phase!=='rally'||b.from===p.i||p.recovery>0||p.dash>0||!p.moving||L.lungeExtraReach<=0)return false;
@@ -35,7 +32,7 @@ export class LabMatch extends Match {
   return n>0&&d>=r&&d<=r+L.lungeExtraReach&&(dx*ax+dz*az)/(d*n)>=.35;
  }
  quality(p){return this._divePlayer===p.i?'good':super.quality(p)}
- hit(i,type='clear',charge=0,buffer=true){
+ hit(i,type='clear',charge=0,buffer=true,jStroke=false){
   if(this.paused||this.presentationHold)return false;
   const p=this.p[i];
   const rescue=type!=='ultimate'&&super.quality(p)==='miss'?(this.diveEligible(p)?'dive':this.lungeEligible(p)?'lunge':null):null;
@@ -51,7 +48,7 @@ export class LabMatch extends Match {
    }
    return success;
   }
-  return super.hit(i,type,charge,buffer);
+  return super.hit(i,type,charge,buffer,jStroke);
  }
  tickInput(i,dt){
   const p=this.p[i],c=p.chargeInput;
@@ -61,8 +58,8 @@ export class LabMatch extends Match {
   super.tickInput(i,dt);
  }
  move(p,x,z,dt){if(p.diving>0||p.lunging>0){p.moving=false;return;}super.move(p,x,z,dt*((this.labMode==='spectate'||this.labMode==='ai'&&p.i===1)?this.botProfiles[p.i].speed:1));}
- launch(i,type,q,charge){
-  super.launch(i,type,q,charge);
+ launch(i,type,q,charge,jStroke=false){
+  super.launch(i,type,q,charge,jStroke);
   const b=this.ball,L=this.lab,p=this.p[i];
   if(type==='smash'&&Math.abs(b.sz)<=L.nearNetRange&&Math.abs(b.tz)>=L.deepSmashDepth)b.duration=Math.max(b.duration,b.ultimate||b.counter?Math.min(L.nearNetMinFlight,L.nearNetUltimateMinFlight):L.nearNetMinFlight);
   if(type==='net'||type==='drop')p.stats.drops++;

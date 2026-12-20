@@ -124,7 +124,7 @@ try {
  await checkOnlineClient()
  const page = await fetch(base)
  assert.equal(page.headers.get('cache-control'), 'no-store')
- assert.match(await page.text(), /V4\.10\.1 · STAGING/)
+ assert.match(await page.text(), /V4\.10\.2 · STAGING/)
  const script = await fetch(base + '/net.mjs', {method:'HEAD'})
  assert.equal(script.headers.get('content-type'), 'text/javascript')
  assert.equal(script.headers.get('cache-control'), 'no-store')

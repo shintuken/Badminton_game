@@ -18,7 +18,7 @@ for(let i of [0,1])for(let id=0;id<5;id++){
  g.set=3;g.p[i].score=0;assert.equal(scoreScene(g),'clutch')
  g.p[i].rage=100;Object.assign(g.ball,{x:0,y:2,z:g.p[i].z});assert(g.action(i,id===1?5:6));assert(g.ball.ultimate);assert(!g.p[i].armed)
 }
-for(let [k,y,z,name] of [[4,1,1,'net'],[4,2,4,'clear'],[5,2,4,'smash'],[5,1,5,'drive']]){
+for(let [k,y,z,name] of [[4,1,1,'net'],[4,2,4,'drop'],[5,2,4,'smash'],[5,1,5,'drive']]){
  const g=new Match();g.server=1;g.action(1,4);Object.assign(g.ball,{x:0,y,z});g.p[0].z=z;assert(g.action(0,k));assert.equal(g.ball.type,name)
 }
 console.log('PASS simplified controls, music transitions, both players')
@@ -29,7 +29,7 @@ for(let id=0;id<5;id++){
   assert.notEqual(g.quality(g.p[0]),'miss')
   if(step===4){g.p[0].rage=100}
   assert(g.action(0,step===4?(id===1?5:6):step===3?5:4))
-  assert.equal(g.ball.type,step===4&&id!==1?'ultimate':step>=3?'smash':'clear')
+  assert.equal(g.ball.type,step===4&&id!==1?'ultimate':step>=3?'smash':'drop')
  }
 }
 console.log('Tutorial shots passed')
