@@ -183,3 +183,12 @@ button:disabled,select:disabled{opacity:.55;cursor:default}
 .keycap.ready{opacity:1;filter:none;border-color:#ffe09a;background:color-mix(in srgb,var(--c) 32%,#172437);box-shadow:0 0 8px #ffd67c,inset 0 0 5px var(--c);color:#fff4bb}
 .keycap.ready small{color:#ffe298!important}
 @media(max-width:520px){#roomForms{grid-template-columns:1fr}.score-top .fighter:has(.keycaps:not([hidden])){grid-template-columns:minmax(0,1fr)}.fighter:has(.keycaps:not([hidden])) .rage-portrait{display:none}}
+
+/* V4.9.2 curved attack-only gauge; Dash remains in fighter HUD. */
+.attack-arc{position:absolute;z-index:2;transform:translate(-50%,-50%);pointer-events:none;--progress:0deg;--charge-color:#79e8ff;filter:drop-shadow(0 1px 2px #000b)}
+.attack-arc:before,.attack-arc:after{content:"";position:absolute;inset:0;border-radius:50%;mask:radial-gradient(transparent 57%,#000 59% 68%,transparent 70%);-webkit-mask:radial-gradient(transparent 57%,#000 59% 68%,transparent 70%)}
+.attack-arc:before{background:conic-gradient(from 285deg,#101923 0deg 150deg,transparent 150deg)}
+.attack-arc:after{inset:2px;background:conic-gradient(from 285deg,var(--charge-color) 0deg var(--progress),#74909b 0deg 150deg,transparent 150deg)}
+.attack-arc.max{--charge-color:#fff2a0!important;filter:drop-shadow(0 0 5px #ffed9cb0);animation:chargeGlowPulse .25s ease-in-out infinite alternate}
+@keyframes chargeGlowPulse{from{opacity:.78}to{opacity:1}}
+.attack-arc.soft,.attack-arc.max.soft{animation:none}@media(prefers-reduced-motion:reduce){.attack-arc.max{animation:none}}

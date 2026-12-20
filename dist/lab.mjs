@@ -1,3 +1,4 @@
+import {ATTACK_KEYS} from './charge-feel.mjs';
 import {LabMatch} from './lab-engine.mjs';
 import {heroes,AI_LIMITS,AI_PROFILES,CHARGE_MAX,flightPosition,clamp} from './engine.mjs';
 import {DASH_BALANCE} from './skill-balance.mjs';
@@ -7,7 +8,7 @@ const $=id=>document.getElementById(id),canvas=$('court'),ctx=canvas.getContext(
 const keys=new Set(),colors=['#77dafa','#ff956f','#75efbe','#efc976','#c6a2ff'];
 const labels={clear:'PHÔNG',net:'BỎ NHỎ',drop:'BỎ NHỎ',smash:'SMASH',drive:'TẠT',ultimate:'ULTIMATE',serve:'GIAO CẦU'};
 let match,freeze=0,notice='',noticeTime=0,slashes=[],trail=[],ghosts=[],last=performance.now(),acc=0,clock=0,scenario=null;
-const control=[['KeyW','KeyA','KeyS','KeyD','KeyH','KeyJ','KeyK'],['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyU','KeyI','KeyO']];
+const control=[['KeyW','KeyA','KeyS','KeyD',...ATTACK_KEYS],['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyU','KeyI','KeyO']];
 const fields={reaction:'Phản ứng (s)',late:'Chậm nhịp',error:'Sai số',speed:'Tốc độ',hit:'Nhịp đánh',smash:'Đập',drop:'Bỏ nhỏ',cross:'Đánh chéo',charge:'Tích lực',dash:'Lướt',ultimate:'Tuyệt kỹ'};
 for(let i=0;i<2;i++){
  $('hero'+i).innerHTML=heroes.map((h,j)=>'<option value="'+j+'">'+h.name+'</option>').join('');$('hero'+i).value=i;
@@ -116,7 +117,7 @@ function testCase(kind){
  const h=kind==='dive'||kind==='lunge'?.65:kind==='drop'?.95:2;const bx=kind==='dive'?match.reach(p)+1.30:kind==='lunge'?match.reach(p)+.55:0;
  match.ball={from:1,type:'clear',x:bx,z:p.z,y:h,sx:bx,sz:-4,sy:1.6,tx:bx,tz:p.z+.2,arc:2.35,duration:2.1,t:.85,elapsed:1.78};
  // Scenario uses controlled fixture, same actual input/launch path as live match.
- scenario={kind,age:0};msg(kind==='dive'?'SHIFT + H':kind==='lunge'?'DI CHUYỂN + H':kind==='clear'?'GIỮ H':kind==='charge'?'GIỮ J':kind==='drop'?'CHẠM H':kind==='ultimate'?'NHẤN K':'SMASH TỪ LƯỚI',.7);
+ scenario={kind,age:0};msg(kind==='dive'?'SHIFT + J':kind==='lunge'?'DI CHUYỂN + J':kind==='clear'?'GIỮ J':kind==='charge'?'GIỮ K':kind==='drop'?'CHẠM J':kind==='ultimate'?'NHẤN L':'SMASH TỪ LƯỚI',.7);
  if(kind==='ultimate')p.rage=100;
  if(kind==='near')Object.assign(match.ball,{sz:-2,sy:2,tz:2.8,t:.70,arc:2.2,duration:2});
  if(kind==='charge'||kind==='clear'){match.ball.t=.36;match.ball.duration=3.0;match.ball.sx=0;match.ball.sz=-5;match.ball.tz=4.7;match.ball.arc=2.6;match.ball.elapsed=1.08;}

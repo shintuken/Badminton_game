@@ -1,3 +1,4 @@
+import {attackCharge,chargeGlow} from './charge-feel.mjs'
 import * as T from './three.module.min.js'
 import {animatePose,viewSide,SHEET_POSES} from './presentation.mjs'
 const frames=Array.from({length:5},()=>({}))
@@ -35,13 +36,13 @@ export function makeAnimeLayer(){
  previous.center.copy(sprite.center);previous.visible=false
  return {sprite,shadow,halo,previous,track:{},blend:1}
 }
-export function applyAnime(layer,p,ball,phase,time,enabled,forceFront=false,dt=0){
+export function applyAnime(layer,p,ball,phase,time,enabled,forceFront=false,dt=0,effects=true,soft=false){
  const side=viewSide(p.i,forceFront),state=animatePose(layer.track,p,ball,phase,time,dt)
  const asset=frames[p.id][side+'-'+state.key],ready=frames[p.id][side+'-ready']
  const fallback=frames[p.id][side+'-'+({run2:'run',low:'contact',recover:'ready',dash:'run',serve:'low',ultimate:'contact'}[state.key]||'ready')]
  const entry=asset?.ready?asset:fallback?.ready?fallback:ready
  const show=!!(enabled&&entry?.ready)
- const {sprite,shadow,halo}=layer;sprite.visible=shadow.visible=show;halo.visible=show&&p.rage>=100
+ const {sprite,shadow,halo}=layer;sprite.visible=shadow.visible=show;halo.visible=show&&(p.rage>=100||effects&&attackCharge(p,phase)!==null)
  const prev=layer.previous
  if(!show){prev.visible=false;return false}
  if(sprite.material.map!==entry.texture){
@@ -72,7 +73,8 @@ export function applyAnime(layer,p,ball,phase,time,enabled,forceFront=false,dt=0
   if(halo.material.map!==entry.halo){halo.material.map=entry.halo;halo.material.needsUpdate=true}
   halo.position.copy(sprite.position);halo.position.z=p.i?-.015:.015
   halo.scale.set(size*1.04,size*1.04,1);halo.material.rotation=state.lean
-  halo.material.opacity=.86+.12*Math.sin(time*6)
+  halo.material.color.setHex(attackCharge(p,phase)===1&&effects?0xffe9a7:0xffffff)
+  halo.material.opacity=Math.max(p.rage>=100?.86+.12*Math.sin(time*6):0,effects?chargeGlow(p,phase,time,soft):0)
  }
  return true
 }

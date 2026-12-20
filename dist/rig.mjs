@@ -1,3 +1,4 @@
+import {idleChargeStance} from './charge-feel.mjs'
 import * as T from './three.module.min.js'
 import {dressLegend} from './legends.mjs'
 const v=(...a)=>new T.Vector3(...a),up=v(0,1,0),down=v(0,-1,0),clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -205,7 +206,7 @@ export function animate(r,p,b,phase,time,dt){
  const low=hit&&(['serve','net','drop','drive'].includes(p.last)||b.sy<1.22)
  const age=hit?.34-p.swing:1
  const strike=hit?1-ease(age/.174):0,follow=hit?ease(age/.14)*(1-ease((age-.145)/.195)):0
- t.wind+=((ready||p.pending||p.chargeInput?1:0)-t.wind)*smooth
+ t.wind=idleChargeStance(p,phase)?0:t.wind+((ready?1:0)-t.wind)*smooth
  const wind=hit?0:t.wind,high=low?0:strike,reach=low?strike+.52*follow:0
  const jump=high*(r.chibi?(p.last==='smash'||p.last==='ultimate'?.42:.34):(p.last==='smash'||p.last==='ultimate'?.16:.055))
  const forward=(p.i?1:-1)*(p.dz||0),side=(p.i?1:-1)*(p.dx||0),fwdLean=Math.max(0,forward)
