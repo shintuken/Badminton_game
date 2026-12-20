@@ -37,7 +37,7 @@ export class SmashFeel{
   const origin=V(b.sx,b.sy,b.sz),dir=V(b.tx-b.sx,0,b.tz-b.sz).normalize()
   if(!dir.lengthSq())dir.z=i?1:-1
   const hue=profile.tier==='ultimate'?color:profile.tier==='perfect'?0xffe7a0:0xffa646
-  const alpha=soft?.45:1
+  const alpha=soft?.33:profile.tier==='ultimate'?.85:.64
   this.swings[i]={life:SMASH_FEEL.recoverTime,prev:previous,color:hue,alpha}
   const flash=new T.Mesh(new T.OctahedronGeometry(1),material(0xfff2cf))
   flash.position.copy(origin)

@@ -18,7 +18,7 @@ import {react,silence} from './stands.mjs'
 import {SFX_SHEET,primeSfx,playSfx,playHitSfx,playScoreSfx,getSfxConfig,setSfxOverride,resetSfxOverrides,swapSfxFile,clearCustomSfx,exportSfxOverrides} from './sfx.mjs'
 import {VOICE_HEROES,VOICE_LABELS,primeVoices,playVoice,stopVoice,resetVoiceCooldowns,getVoiceRules,setVoiceRule,getVoiceEntry,setVoiceEntry,resetVoiceOverrides,swapVoiceFile,clearCustomVoice,exportVoiceOverrides} from './voice.mjs'
 import {TARGET,CHARGE_MAX,COURT_WIDTHS,AI_PROFILES,AI_LIMITS,aiProfile,flightPosition,ULT_BALANCE} from './engine.mjs'
-import {CUT_DURATION,cutPresentation,poseState,viewSide} from './presentation.mjs';
+import {CUT_DURATION,cutPresentation,poseState,viewSide,cinemaStateValid} from './presentation.mjs';
 import {Replay} from './replay.mjs';
 import {soundtrack} from './music.mjs';
 import {buildArena3D, courtHalfExtent, PORO_SEATS} from './arena3d.mjs';
@@ -388,14 +388,15 @@ function slashRibbon(p,col,strong,perfect){
  if(!settings.effects)return
 
  const dir=p.i?1:-1,y=strong?1.55:1.15
- for(let layer=0;layer<(strong?2:1);layer++){
+ for(let layer=0;layer<1;layer++){
   const g=slashGeo[strong?1+layer:0]
-  const mat=new T.MeshBasicMaterial({color:layer?(perfect?0xfff6b8:0xffffff):col,transparent:true,opacity:layer?.92:.78,side:T.DoubleSide,depthWrite:false,depthTest:!strong,blending:T.AdditiveBlending})
+  const mat=new T.MeshBasicMaterial({color:layer?(perfect?0xfff6b8:0xffffff):col,transparent:true,opacity:strong?.46:.65,side:T.DoubleSide,depthWrite:false,depthTest:!strong,blending:T.AdditiveBlending})
   const m=new T.Mesh(g,mat);m.renderOrder=strong?30:0
+  if(strong)m.scale.setScalar(.83)
   m.position.set(p.x,y,p.z+dir*.28)
   if(strong){m.quaternion.copy(camera.quaternion);m.rotateZ(dir*.8)}else m.rotation.set(-.95*dir,dir>0?0:Math.PI,-.6)
   playLayer.add(m)
-  fx.push({m,life:strong?.26:.17,max:strong?.26:.17,slash:true,spin:(strong?8.5:6.2)*dir})
+  fx.push({m,life:strong?.19:.17,max:strong?.19:.17,opacity:strong?.46:.65,slash:true,spin:(strong?7:6.2)*dir})
  }
 }
 function strike(p,data){
@@ -464,8 +465,11 @@ function broadcast(type,i,d,p){
   if(match.rally===9)callout('Pha đôi công tuyệt vời!','What a rally!')
   if(d.type==='smash'&&d.q==='perfect'&&match.rally<9)callout('Đập cầu hoàn hảo!','Perfect smash!')
  }
- if(type==='ultimate'&&mode!=='online'&&settings.cinema&&settings.effects){
-  cut={i,t:0};match.presentationHold=true;setCinema(p,i);callout(p.h.ult,'Ultimate!')
+ if(type==='ultimate'&&!isGuest()&&(mode==='online'||settings.cinema&&settings.effects)){
+  cut={i,t:0};match.presentationHold=true
+  if(mode==='online'){keys.clear();match.cancelInput(0);resetRemoteInput()}
+  if(settings.cinema&&settings.effects)setCinema(p,i)
+  callout(p.h.ult,'Ultimate!')
  }
  if(type==='point'){
   if(p.score===TARGET-2)callout(p.sets?'Điểm quyết định trận đấu':'Điểm quyết định ván đấu',p.sets?'Match point!':'Set point!')
@@ -579,6 +583,7 @@ function showFrame(dt,now){
  if(tape.playing){playback(dt);return true}
  if(match.paused||flow.stage==='result')return true
  if(cut){
+  if(isGuest()){applyCinema(cut.t);return true} // Host owns the pause and resume.
   cut.t=Math.min(CUT_DURATION,cut.t+dt)
   applyCinema(cut.t)
   if(cut.t<CUT_DURATION)return true
@@ -978,11 +983,11 @@ function updateLobbyPage(){
  const room=mode==='online'&&!online.code
  $('pickLayout').hidden=lobbyPage!=='pick'||room
  $('pickSides').hidden=lobbyPage!=='pick'||room||mode==='training'
- $('matchSetup').hidden=room||(mode!=='online'&&mode!=='ai'&&lobbyPage!=='setup')
- $('pickFooter').hidden=room||lobbyPage!=='pick'||mode==='online'||mode==='ai'
+ $('matchSetup').hidden=room
+ $('pickFooter').hidden=true
  $('randomOpponent').hidden=mode!=='ai'||lobbyPage!=='pick'
  $('confirmPick').textContent=mode==='training'?'VÀO SÂN TẬP':(mode==='duo'||mode==='ai')&&selected===0?'CHỌN ĐỐI THỦ':'XÁC NHẬN'
- $('turn').textContent=room?'Chơi Online · Tạo / Vào phòng':lobbyPage==='setup'?'Thiết lập trận đấu':'Chọn tướng cho '+(selected===1&&mode==='ai'?'CPU':'P'+(selected+1))
+ $('turn').textContent=room?'Chơi Online · Tạo / Vào phòng':'Chọn tướng cho '+(selected===1&&mode==='ai'?'CPU':'P'+(selected+1))
  $('lobby').dataset.page=room?'room':lobbyPage; $('lobby').dataset.mode=mode
 }
 function openMode(next){
@@ -1036,7 +1041,7 @@ if(renderer.isSoftware){
 }
 function loadVenue(){
  const width=settings.courtWidth;arena.scale.x=1.45*width
- stadium.layout(venue,width)
+ stadium.layout(venue,width,isGuest())
  layoutAudience(courtHalfExtent(width))
  const side=isGuest()?-1:1
  defaultCam.set(side*.7,13.5*(1+.18*(width-1)),side*19.3*(1+.32*(width-1)))
@@ -1090,7 +1095,7 @@ function renderOnlineLobby(){
  $('peerStatus').textContent=peerConnected?'Đã kết nối':'Đang chờ đối thủ...'
  $('courtWidth').disabled=isGuest()
  $('start').disabled=active&&!inRoom
- if(active)$('start').textContent=(isGuest()?guestReady:hostReady)?'HỦY SẴN SÀNG':'SẴN SÀNG'
+ $('start').textContent=active?((isGuest()?guestReady:hostReady)?'HỦY SẴN SÀNG':'SẴN SÀNG'):mode==='training'?'VÀO SÂN TẬP':'VÀO TRẬN'
  for(const form of [$('createRoom'),$('joinRoom')])form.querySelector('button').disabled=roomRequest
 }
 
@@ -1125,8 +1130,8 @@ for(const [form,role] of [['createRoom','host'],['joinRoom','guest']]){
   roomRequest=true;renderOnlineLobby()
   const revision=roomRevision
   try{
-   if(role==='host')await online.createRoom({pass:$('hostPass').value,hero:ids[0],venue,courtWidth:settings.courtWidth})
-   else await online.joinRoom({code:$('roomCode').value,pass:$('guestPass').value,hero:ids[1]})
+   if(role==='host')await online.createRoom({hero:ids[0],venue,courtWidth:settings.courtWidth})
+   else await online.joinRoom({code:$('roomCode').value,hero:ids[1]})
   }catch(error){
    if(revision!==roomRevision)return
    roomRequest=false;$('roomStatus').textContent=error.message;renderOnlineLobby()
@@ -1295,7 +1300,7 @@ function captureState(){
  const {p,ball,holes,time,phase,server,set,rally,history,maxRally,wait}=match
  return {p:p.map(({h,pending,...player})=>player),ball,holes,time,phase,server,set,rally,history,maxRally,wait,
   flow:{stage:flow.stage,time:flow.time,winner:flow.winner,final:flow.final,reactionSeed:flow.reactionSeed},
-  freeze}
+  freeze,cinematic:cut?{i:cut.i,t:cut.t}:null}
 }
 function hostEvent(name,player,data){
  event(name,player,data)
@@ -1307,7 +1312,7 @@ function applyState(state,syncFlow){
  const sameShot=match.phase==='rally'&&state.phase==='rally'&&match.set===state.set&&match.rally===state.rally&&match.ball?.from===state.ball?.from
  const lastT=sameShot?match.ball?.t:0
  latestState=state;snapshotAt=performance.now()
- const {p,flow:hostFlow,freeze:hitStop,...world}=state
+ const {p,flow:hostFlow,freeze:hitStop,cinematic,...world}=state
  Object.assign(match,world)
  // Keep the immutable flight sample separate from the render-time extrapolation.
  if(state.ball)match.ball={...state.ball,t:Math.max(state.ball.t,lastT||0)}
@@ -1316,6 +1321,12 @@ function applyState(state,syncFlow){
   Object.assign(fighter,p[i])
   if(!reset){fighter.x=x;fighter.z=z}
  }
+ if(cinemaStateValid(cinematic)){
+  if(!cut||cut.i!==cinematic.i){
+   keys.clear();lastSentDir='';if(settings.cinema&&settings.effects)setCinema(match.p[cinematic.i],cinematic.i,cinematic.t)
+  }
+  cut={i:cinematic.i,t:cinematic.t};match.presentationHold=true
+ }else if(cut){cut=null;$('cinema').hidden=true;lastSentDir=''}
  if(!syncFlow)return
  const stage=hostFlow.stage==='pending'?'celebration':hostFlow.stage
  if(stage==='celebration'&&oldStage!=='celebration'){
@@ -1323,7 +1334,7 @@ function applyState(state,syncFlow){
   present(0)
  }
  Object.assign(flow,hostFlow,{stage})
- match.presentationHold=flow.stage!=='live'
+ match.presentationHold=flow.stage!=='live'||!!cut
  if(flow.stage!==oldStage){
   if(flow.stage==='round')roundIntro()
   if(flow.stage==='start')banner('START!',START_TIME*1000)

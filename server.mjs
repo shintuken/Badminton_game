@@ -15,7 +15,6 @@ const graceMs = 15000
 const maxPayload = 65536
 const UTF8 = new TextDecoder('utf-8', {fatal:true})
 const normalize = code => String(code ?? '').trim().toUpperCase()
-const password = pass => String(pass || '').trim()
 const validHero = hero => Number.isInteger(hero) && hero >= 0 && hero < 5
 const validVenue = venue => Number.isInteger(venue) && venue >= 0 && venue < 4
 const validWidth = width => [1.35, 1.45, 1.5].includes(width)
@@ -197,7 +196,7 @@ export function createServer() {
     let code
     do { code = Array.from({length:4}, () => alphabet[randomInt(alphabet.length)]).join('') } while (rooms.has(code))
     const host = {token:randomBytes(24).toString('hex'), hero:validHero(data.hero) ? data.hero : 0, ready:false}
-    const created = {code, host, guest:null, pass:password(data.pass), state:'lobby',
+    const created = {code, host, guest:null, state:'lobby',
      venue:validVenue(data.venue) ? data.venue : 0, courtWidth:validWidth(data.courtWidth) ? data.courtWidth : 1.45}
     rooms.set(code, created)
     return attach(client, created, 'host', host, 'room_created')
@@ -205,7 +204,6 @@ export function createServer() {
    const found = rooms.get(normalize(data.code))
    if (!found) return error('Không tìm thấy phòng')
    if (type === 'join_room') {
-    if (password(data.pass) !== found.pass) return error('Sai mật khẩu phòng')
     if (found.guest) return error('Phòng đã đầy')
     const guest = {token:randomBytes(24).toString('hex'), hero:validHero(data.hero) ? data.hero : 1, ready:false}
     found.guest = guest

@@ -349,14 +349,14 @@ export function buildArena3D({software = false} = {}) {
    buildSide(stand,side,id,m,animations)
    return stand
   })
-  gate(node,id,m)
-  return {node,stands,animations,m}
+  const rearGate=new T.Group();rearGate.name="Far court gate";node.add(rearGate);gate(rearGate,id,m)
+  return {node,stands,animations,m,rearGate}
  })
 
  let active
- function layout(venueId,courtWidth) {
+ function layout(venueId,courtWidth,guest=false) {
   active=venues[venueId]
-  for (const venue of venues) venue.node.visible=venue===active
+  for (const venue of venues){venue.node.visible=venue===active;venue.rearGate.visible=!guest}
   for (const [i,stand] of active.stands.entries()) stand.position.x=sides[i]*courtHalfExtent(courtWidth)
  }
  function update(time,dt) {

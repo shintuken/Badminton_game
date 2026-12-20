@@ -124,7 +124,7 @@ try {
  await checkOnlineClient()
  const page = await fetch(base)
  assert.equal(page.headers.get('cache-control'), 'no-store')
- assert.match(await page.text(), /V4\.10\.0 · STAGING/)
+ assert.match(await page.text(), /V4\.10\.1 · STAGING/)
  const script = await fetch(base + '/net.mjs', {method:'HEAD'})
  assert.equal(script.headers.get('content-type'), 'text/javascript')
  assert.equal(script.headers.get('cache-control'), 'no-store')
@@ -139,9 +139,7 @@ try {
  assert.equal(created.hostReady, false)
  assert.equal(created.guestReady, false)
 
- guest.send('join_room', {code, pass:'wrong', hero:1})
- assert.equal((await guest.take('error')).message, 'Sai mật khẩu phòng')
- guest.send('join_room', {code:code.toLowerCase(), pass:'rally', hero:1})
+ guest.send('join_room', {code:code.toLowerCase(), hero:1})
  const joined = await guest.take('room_joined')
  assert.notEqual(joined.token, created.token)
  assert.equal(joined.role, 'guest')
@@ -177,6 +175,11 @@ try {
  assert.deepEqual(await guest.take('snapshot'), {state,type:'snapshot'})
  host.send('event', {name:'dash', player:1})
  assert.equal((await guest.take('event')).name, 'dash')
+ const cinematic={i:1,t:.15}
+ host.send('event',{name:'ultimate',player:1,state:{...state,cinematic}})
+ assert.deepEqual((await guest.take('event')).state.cinematic,cinematic)
+ host.send('snapshot',{state:{...state,cinematic:null}})
+ assert.equal((await guest.take('snapshot')).state.cinematic,null)
  guest.send('flow_skip')
  await host.take('flow_skip')
 
@@ -227,7 +230,7 @@ try {
  resumed.send('rejoin_room', {code, token:created.token})
  assert.equal((await resumed.take('error')).message, 'Không tìm thấy phòng')
 
- console.log('PASS V4.0 static hosting, password rooms, lobby sync, relay, RFC framing, automatic rejoin and grace expiry')
+ console.log('PASS V4.0 static hosting, code-only rooms, lobby sync, relay, RFC framing, automatic rejoin and grace expiry')
 } finally {
  for (const ws of clients)ws.close()
  await new Promise(resolve => server.close(resolve))

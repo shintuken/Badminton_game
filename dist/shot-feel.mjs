@@ -7,7 +7,7 @@ export const SHOT_FEEL={
  drop:{color:0xa8ffd6,trail:5,tail:.045,alpha:.30,particles:4,force:.6,noise:[.035,4200,.10],tone:[1050,.065,'sine',620]},
  net:{color:0xa8ffd6,trail:3,tail:.036,alpha:.28,particles:3,force:.5,noise:[.032,4500,.085],tone:[1150,.055,'sine',720]},
  drive:{color:0xffefb0,trail:9,tail:.078,alpha:.48,particles:9,force:2.4,noise:[.07,2100,.24],tone:[540,.10,'triangle',170]},
- smash:{color:0xffa24a,trail:19,tail:.145,alpha:.7,particles:26,force:5.2,noise:[.13,1150,.42],tone:[225,.16,'triangle',55]},
+ smash:{color:0xffa24a,trail:15,tail:.105,alpha:.53,particles:20,force:4.2,noise:[.13,1150,.42],tone:[225,.16,'triangle',55]},
  ultimate:{color:0xffedcd,trail:24,tail:.19,alpha:.68,particles:32,force:6,noise:[.16,850,.48],tone:[160,.23,'triangle',65]},
 }
 export function shotFeel(type,charge=0,perfect=false){const a=SHOT_FEEL[type]||SHOT_FEEL.clear;return {...a,impact:Math.min(1,Math.max(0,charge))*(perfect?1:.75)}}

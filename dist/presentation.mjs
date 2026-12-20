@@ -1,6 +1,7 @@
 import {idleChargeStance} from './charge-feel.mjs'
 // Presentation-only timing. Nothing here modifies the trajectory or score.
 export const CUT_DURATION = .68
+export function cinemaStateValid(c){return !!c&&[0,1].includes(c.i)&&Number.isFinite(c.t)&&c.t>=0&&c.t<=CUT_DURATION}
 export const SHEET_POSES = ['ready','run','windup','contact','run2','low','recover','dash','serve','ultimate']
 export function cutPresentation(t){
  const clamp=(n)=>Math.max(0,Math.min(1,n))
