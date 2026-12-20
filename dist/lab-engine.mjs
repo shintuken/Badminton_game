@@ -1,0 +1,98 @@
+import {Match, aiProfile, flightPosition, clamp, CHARGE_MAX} from './engine.mjs';
+import {LAB_BALANCE} from './lab-balance.mjs';
+export class LabMatch extends Match {
+ constructor(ids=[0,1], mode='ai', profiles=['normal','hard'], event=()=>{}, options={}){
+  super(ids,'duo','normal',event,options);
+  this.labMode=mode; this.botProfiles=profiles.map((d,i)=>aiProfile(d,options.ai?.[i]));
+  this.difficulties=profiles; this.lab=Object.assign({},LAB_BALANCE,options.lab);
+  this.botReads=[null,null]; this.botServe=.65;
+  this.p.forEach(p=>{p.diveAt=-999;p.diveUsed=true;p.stats.dives=0;p.stats.drops=0;p.stats.clears=0;p.stats.misses=0;});
+ }
+ resetPoint(){super.resetPoint();this.botServe=.65;this.botReads=[null,null];this.p.forEach(p=>{p.diveAt=-999;p.diveUsed=true;p.diving=0;});}
+ dash(i,dir){
+  if(this.p[i].diving>0)return false;
+  if(!super.dash(i,dir))return false;
+  this.p[i].diveAt=this.time;this.p[i].diveUsed=false;return true;
+ }
+ diveEligible(p){
+  const b=this.ball,L=this.lab;
+  if(!b||this.phase!=='rally'||b.from===p.i||p.diveUsed||this.time-p.diveAt>L.diveWindow||p.stamina<L.diveStamina||p.recovery>0)return false;
+  if(b.z*(p.i?-1:1)<.12||b.y<L.diveMinHeight||b.y>L.diveMaxHeight)return false;
+  const dx=b.x-p.x,dz=b.z-p.z,d=Math.hypot(dx,dz),r=this.reach(p);
+  const [ax,az]=p.burst||[0,0],n=Math.hypot(ax,az)||1;
+  return d>=r&&d<=r+L.diveExtraReach&&(dx*ax+dz*az)/(d*n)>=L.diveMinAlignment;
+ }
+ quality(p){return this._divePlayer===p.i?'good':super.quality(p)}
+ hit(i,type='clear',charge=0,buffer=true){
+  if(this.paused||this.presentationHold)return false;
+  const p=this.p[i];
+  if(type!=='ultimate'&&super.quality(p)==='miss'&&this.diveEligible(p)){
+   this._divePlayer=i;
+   const b=this.ball;const dir=[b.x-p.x,b.z-p.z];
+   let success;try{success=super.hit(i,'clear',0,false)}finally{this._divePlayer=null;}
+   if(success){p.diveUsed=true;p.diving=this.lab.diveAnimation;p.recovery=this.lab.diveRecovery;p.dash=0;p.stamina=Math.max(0,p.stamina-this.lab.diveStamina);p.diveDir=dir;p.stats.dives++;this.event('dive',i,{dir});}
+   return success;
+  }
+  return super.hit(i,type,charge,buffer);
+ }
+ tickInput(i,dt){
+  const p=this.p[i],c=p.chargeInput;
+  if(c?.held&&c.age>=.085&&p.recovery<=0&&this.diveEligible(p)){
+   p.chargeInput=null;this.hit(i,'clear',0,false);return;
+  }
+  super.tickInput(i,dt);
+ }
+ move(p,x,z,dt){if(p.diving>0)return;super.move(p,x,z,dt*((this.labMode==='spectate'||this.labMode==='ai'&&p.i===1)?this.botProfiles[p.i].speed:1));}
+ launch(i,type,q,charge){
+  super.launch(i,type,q,charge);
+  const b=this.ball,L=this.lab,p=this.p[i];
+  if(type==='smash'&&Math.abs(b.sz)<=L.nearNetRange&&Math.abs(b.tz)>=L.deepSmashDepth)b.duration=Math.max(b.duration,L.nearNetMinFlight);
+  if(type==='net'||type==='drop')p.stats.drops++;
+  if(type==='clear')p.stats.clears++;
+  this.botReads=[null,null];
+ }
+ point(i){if(this.phase==='rally')this.p[1-i].stats.misses++;super.point(i);}
+ botStep(i,dt){
+  const p=this.p[i],o=this.p[1-i],c=this.botProfiles[i],b=this.ball;
+  if(this.phase==='serve'){if(this.server===i&&this.botServe<=0)this.hit(i);return [0,0];}
+  if(this.phase!=='rally'||!b)return [0,0];
+  if(b.from===i)return [-p.x,(i?-3.7:3.7)-p.z].map(v=>Math.abs(v)>.2?v:0);
+  let read=this.botReads[i];
+  if(!read||read.b!==b){
+   const pressure=clamp(Math.hypot(b.tx-p.x,b.tz-p.z)/7,0,1);
+   read=this.botReads[i]={b,tx:b.tx+(this.rng()*2-1)*c.error,tz:b.tz+(this.rng()*2-1)*c.error*.6,
+    delay:c.reaction*(.8+.4*this.rng())+(this.rng()<c.late?.16+.18*pressure:0),turn:false,started:false};
+   if(b.decoy?.active&&this.rng()<.3){read.tx=b.decoy.tx;read.tz=b.decoy.tz;}
+  }
+  read.delay-=dt;if(read.delay>0)return [0,0];
+  if(b.turn?.started&&!read.turn){read.turn=true;read.tx=b.tx;read.tz=b.tz;read.delay=c.reaction*.45;return [0,0];}
+  const look=this.difficulties[i]==='easy'?1:clamp(b.t+.17/b.duration,.3,1);
+  const f=flightPosition(b,look,read.tx,read.tz);
+  const dx=f.x-p.x,dz=(i?Math.min(-.65,f.z):Math.max(.65,f.z))-p.z;
+  const dist=Math.hypot(dx,dz),dir=dist>.13?[dx,dz]:[0,0];
+  if(b.t>.2&&dist>2.2&&p.charges&&p.dash<=0&&this.rng()<c.dash*dt*8)this.dash(i,dir);
+  if((this.quality(p)!=='miss'||this.diveEligible(p))&&b.t>c.hit&&p.recovery<=0){
+   const canSmash=b.y>=1.25&&p.stamina>=15;
+   const cross=this.rng()<c.cross;
+   p.aim=[cross?(Math.abs(o.x)<.4?(this.rng()<.5?-1:1):o.x>=0?-1:1):0,0];
+   let kind='clear';
+   if(p.id===1&&p.rage>=100&&canSmash&&this.rng()<c.ultimate)kind='smash';
+   else if(p.id!==1&&p.rage>=100&&this.rng()<c.ultimate)kind='ultimate';
+   else if(Math.abs(o.z)>3&&this.rng()<c.drop)kind='drop';
+   else if(canSmash&&this.rng()<c.smash)kind='smash';
+   else if(this.rng()<c.drop*.35)kind='drop';
+   const power=c.charge*Math.min(1,b.elapsed/CHARGE_MAX);
+   this.hit(i,kind,power,false);
+   if(this.ball!==b&&kind==='smash'&&!cross){this.ball.tx=clamp(p.x,-4.05*this.width,4.05*this.width);}
+  }
+  return dir;
+ }
+ update(dt,dirs=[[0,0],[0,0]]){
+  if(this.paused||this.presentationHold||this.phase==='over')return;
+  this.botServe-=dt;
+  for(const p of this.p)p.diving=Math.max(0,(p.diving||0)-dt);
+  const input=dirs.map(d=>[...d]);
+  for(let i=0;i<2;i++)if(this.labMode==='spectate'||(this.labMode==='ai'&&i===1))input[i]=this.botStep(i,dt);
+  super.update(dt,input);
+ }
+}
