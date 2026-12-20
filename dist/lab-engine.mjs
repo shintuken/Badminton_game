@@ -1,3 +1,4 @@
+import {chargeMaxFor} from './charge-config.mjs';
 import {Match, aiProfile, flightPosition, clamp, CHARGE_MAX} from './engine.mjs';
 import {labProfile} from './lab-balance.mjs';
 export class LabMatch extends Match {
@@ -97,7 +98,7 @@ export class LabMatch extends Match {
    else if(Math.abs(o.z)>3&&this.rng()<c.drop)kind='drop';
    else if(canSmash&&this.rng()<c.smash)kind='smash';
    else if(this.rng()<c.drop*.35)kind='drop';
-   const power=c.charge*Math.min(1,b.elapsed/this.chargeConfig.maxSeconds);
+   const power=c.charge*Math.min(1,b.elapsed/chargeMaxFor(kind==='smash'||kind==='drive'?5:4,this.chargeConfig));
    this.hit(i,kind,power,false);
    if(this.ball!==b&&this.ball.type==='smash'&&!cross){this.ball.tx=clamp(p.x,-4.05*this.width,4.05*this.width);}
    if(this.ball!==b)return [0,0];

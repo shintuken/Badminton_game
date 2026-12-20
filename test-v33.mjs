@@ -13,7 +13,7 @@ for(const width of COURT_WIDTHS)for(const i of [0,1]){
   assert(!m.press(i,k===4?5:4));assert.equal(p.chargeInput.key,k)
   m.tickInput(i,.4);assert.equal(p.chargeInput.age,.4)
   // A second key is ignored and cannot steal accumulated charge.
-  m.tickInput(i,CHARGE_MAX);assert.equal(p.chargeInput.age,CHARGE_MAX)
+  const max=k===4?CHARGE_MAX:1.8;m.tickInput(i,max);assert.equal(p.chargeInput.age,max)
   Object.assign(m.ball,{x:p.x,y:2,z:p.z})
   m.tickInput(i,.016);assert.equal(m.ball.from,i)
   assert.equal(m.ball.type,k===4?'clear':'smash')
@@ -36,10 +36,10 @@ for(const width of COURT_WIDTHS)for(const i of [0,1]){
  assert.equal(farLight.type,'drop');assert(Math.abs(farHeavy.tz)>Math.abs(farLight.tz));assert.equal(shot(1.5,.25).type,'net');assert.equal(shot(1.5,.26).type,'clear')
  const [m,p]=incoming(i,width);p.z=1.5*(i?-1:1);assert(m.press(i,4));assert(m.release(i,4));Object.assign(m.ball,{x:p.x,y:1.2,z:p.z});m.tickInput(i,.01);assert.equal(m.ball.type,'net')
 }
-{const events=[];const [m,p]=incoming();m.event=(t)=>events.push(t);m.press(0,5);m.tickInput(0,CHARGE_MAX/2);m.tickInput(0,CHARGE_MAX/2);m.tickInput(0,.2);assert.equal(events.filter(x=>x==='chargeMax').length,1)}
+{const events=[];const [m,p]=incoming();m.event=(t)=>events.push(t);m.press(0,5);m.tickInput(0,.9);m.tickInput(0,.9);m.tickInput(0,.2);assert.equal(events.filter(x=>x==='chargeMax').length,1)}
 assert.equal(new Match().width,1.45)
 // Charge forces position trade-off and faster attack without shrinking recovery/physics windows to zero.
-{const [a,p]=incoming(),[b,q]=incoming();a.press(0,5);a.tickInput(0,CHARGE_MAX);a.move(p,1,0,.1);b.move(q,1,0,.1);assert(p.x<q.x*.66);Object.assign(a.ball,{x:p.x,y:2,z:p.z});Object.assign(b.ball,{x:q.x,y:2,z:q.z});a.tickInput(0,.01);b.action(0,5);assert(a.ball.duration<b.ball.duration);assert(a.ball.duration>=.57)}
+{const [a,p]=incoming(),[b,q]=incoming();a.press(0,5);a.tickInput(0,1.8);a.move(p,1,0,.1);b.move(q,1,0,.1);assert(p.x<q.x*.66);Object.assign(a.ball,{x:p.x,y:2,z:p.z});Object.assign(b.ball,{x:q.x,y:2,z:q.z});a.tickInput(0,.01);b.action(0,5);assert(a.ball.duration<b.ball.duration);assert(a.ball.duration>=.57)}
 // New active passives trigger automatically on valid contacts; L not armed and doesn't activate on low rage.
 {const [m,p]=incoming();p.rage=10;assert(!m.action(0,6));assert.equal(p.cd,0);Object.assign(m.ball,{x:0,y:2,z:p.z});m.action(0,5,1);assert(p.buff>0&&p.cd>0)}
 // Deterministic corner/speed pressure bot trials from center. Compare return rates,

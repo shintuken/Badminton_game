@@ -8,7 +8,7 @@ export function chargeSheet(container,{onApply=()=>{},locked=false}={}){
  const status=container.querySelector('[data-charge-status]'),inputs=[...container.querySelectorAll('[data-charge]')];
  const values=()=>chargeProfile(Object.fromEntries(inputs.map(el=>[el.dataset.charge,el.valueAsNumber])));
  const fill=data=>inputs.forEach(el=>el.value=data[el.dataset.charge]);
- const apply=data=>{if(locked)return;fill(data);const persisted=save(data);onApply(data);status.textContent='Đã áp dụng · '+data.maxSeconds.toFixed(2)+' giây'+(persisted?' · Đã lưu trên trình duyệt':' · Chỉ lưu phiên hiện tại');};
+ const apply=data=>{if(locked)return;fill(data);const persisted=save(data);onApply(data);status.textContent='Đã áp dụng · '+'J '+data.maxSeconds.toFixed(2)+'s / K '+data.smashMaxSeconds.toFixed(2)+'s'+(persisted?' · Đã lưu trên trình duyệt':' · Chỉ lưu phiên hiện tại');};
  container.querySelector('[data-charge-action="apply"]').onclick=()=>apply(values());
  container.querySelector('[data-charge-action="reset"]').onclick=()=>apply(chargeProfile(CHARGE_DEFAULTS));
  container.querySelector('[data-charge-action="export"]').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(values(),null,2)+'\n'],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='charge-attack-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};

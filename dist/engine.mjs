@@ -1,5 +1,5 @@
-import {CHARGE_DEFAULTS,chargeProfile,chargeFraction} from './charge-config.mjs'
-import {SKILL_BALANCE as S, HERO_BALANCE, RAGE_BALANCE as R, ULT_BALANCE, DASH_BALANCE, FLOW_BALANCE, J_BALANCE} from './skill-balance.mjs'
+import {CHARGE_DEFAULTS,chargeProfile,chargeFraction,chargeMaxFor} from './charge-config.mjs'
+import {SKILL_BALANCE as S, HERO_BALANCE, RAGE_BALANCE as R, ULT_BALANCE, DASH_BALANCE, FLOW_BALANCE, J_BALANCE, RALLY_PACE} from './skill-balance.mjs'
 export {ULT_BALANCE}
 export const TARGET=8
 export const COURT_WIDTHS=[1.35,1.45,1.5]
@@ -37,7 +37,7 @@ constructor(ids=[0,1],mode='duo',difficulty='normal',event=()=>{},options={}){th
 resetPoint(){this.fooled=false;this.late=false;this.readX=this.readZ=null;this.phase='serve';this.ball=null;this.rally=0;this.aiDelay=.65;for(const p of this.p){p.x=0;p.z=p.i?-4:4;p.blind=0;p.slow=0;p.dash=0;p.swing=0;p.recovery=0;p.buff=0;if(p.id!==3)p.ult=0;p.streak=0;p.pending=null;p.chargeInput=null;p.armed=false;p.burst=null;p.aim=[0,0]}this.event('serve',this.server)}
 setChargeConfig(config){this.chargeConfig=chargeProfile(config);for(const p of this.p)this.cancelInput(p.i);return this.chargeConfig}
 gain(p,n){p.rage=clamp(p.rage+n,0,100)}
-move(p,x,z,dt){if(this.presentationHold||this.phase!=='serve'&&this.phase!=='rally')return;if(p.dash>0&&p.burst){[x,z]=p.burst;dt=Math.min(dt,p.dash)}let n=Math.hypot(x,z);if(n){x/=n;z/=n;p.aim=[x,z];p.moving=true}else p.moving=false;p.dx=x;p.dz=z;let speed=(4.05+p.h.s[0]*.24)*Math.min(p.slow>0?(p.id===3?S.titan.slowResistanceSpeed:S.lyra.slowSpeed):1,p.frost>0?ULT_BALANCE.frostSpeed:1)*(p.id===3&&p.ult>0?ULT_BALANCE.titanSpeed:1)*(p.stamina<8?.72:1)*(p.dash>0?(p.burst?DASH_BALANCE.speedMultiplier:2.8):1)*(p.chargeInput?.held?1-this.chargeConfig.moveSlow*chargeFraction(p.chargeInput):1);if(p.i&&this.mode==="ai")speed*=this.aiProfile.speed;const nx=clamp(p.x+x*speed*dt,-4.42*this.width,4.42*this.width),nz=clamp(p.z+z*speed*dt,p.i?-7.1:.65,p.i?-.65:7.1);this.moveAroundHoles(p,nx,nz)
+move(p,x,z,dt){if(this.presentationHold||this.phase!=='serve'&&this.phase!=='rally')return;if(p.dash>0&&p.burst){[x,z]=p.burst;dt=Math.min(dt,p.dash)}let n=Math.hypot(x,z);if(n){x/=n;z/=n;p.aim=[x,z];p.moving=true}else p.moving=false;p.dx=x;p.dz=z;let speed=(4.05+p.h.s[0]*.24)*Math.min(p.slow>0?(p.id===3?S.titan.slowResistanceSpeed:S.lyra.slowSpeed):1,p.frost>0?ULT_BALANCE.frostSpeed:1)*(p.id===3&&p.ult>0?ULT_BALANCE.titanSpeed:1)*(p.stamina<8?.72:1)*(p.dash>0?(p.burst?DASH_BALANCE.speedMultiplier:2.8):1)*(p.chargeInput?.held?1-this.chargeConfig.moveSlow*chargeFraction(p.chargeInput):1);if(p.dash<=0)speed*=RALLY_PACE.runSpeed;if(p.i&&this.mode==="ai")speed*=this.aiProfile.speed;const nx=clamp(p.x+x*speed*dt,-4.42*this.width,4.42*this.width),nz=clamp(p.z+z*speed*dt,p.i?-7.1:.65,p.i?-.65:7.1);this.moveAroundHoles(p,nx,nz)
 if(this.phase==='serve'&&p.i===this.server){
  const center=p.i?-4:4
  p.x=clamp(p.x,-1.6,1.6);p.z=clamp(p.z,center-.75,center+.75)
@@ -94,7 +94,7 @@ press(i,k){
  if(this.paused||this.presentationHold||this.phase!=='rally'||!this.ball||this.ball.from===i||![4,5].includes(k))return false
  const c=p.chargeInput
  if(c?.held)return false
- p.pending=null;p.chargeInput={key:k,held:true,age:0,max:this.chargeConfig.maxSeconds,release:false};return true
+ p.pending=null;p.chargeInput={key:k,held:true,age:0,max:chargeMaxFor(k,this.chargeConfig),release:false};return true
 }
 release(i,k){
  const c=this.p[i].chargeInput;if(!c||c.key!==k)return false
@@ -104,7 +104,7 @@ cancelInput(i){const p=this.p[i];p.chargeInput=null;p.pending=null}
 tickInput(i,dt){
  const p=this.p[i],c=p.chargeInput;if(!c)return
  if(this.phase!=='rally'||this.ball?.from===i){p.chargeInput=null;return}
- if(c.held){const max=c.max||this.chargeConfig.maxSeconds,prev=c.age;c.age=Math.min(max,c.age+dt);if(prev<max&&c.age===max)this.event('chargeMax',i)}
+ if(c.held){const max=c.max||chargeMaxFor(c.key,this.chargeConfig),prev=c.age;c.age=Math.min(max,c.age+dt);if(prev<max&&c.age===max)this.event('chargeMax',i)}
  if(c.release){p.chargeInput=null;this.action(i,c.key,chargeFraction(c));return}
  if(c.age>=INPUT_WINDOW&&this.quality(p)!=='miss'&&p.recovery<=0){p.chargeInput=null;this.action(i,c.key,chargeFraction(c))}
 }
@@ -145,6 +145,8 @@ if(i&&easy)duration*=1.23
 if(i&&this.lesson)duration=2.3
 duration=Math.max(duration,type==='smash'?.57:.72)
 if(kaelUltimate)duration/=ULT_BALANCE.kaelSpeed;if(counter)duration/=ULT_BALANCE.titanCounter
+// Scale final smash flight after minimum duration and character modifiers.
+if(type==='smash'&&!this.lesson)duration/=RALLY_PACE.smashFlightSpeed
 let cross=Math.abs(sz)/(Math.abs(sz)+Math.abs(tz));arc=Math.max(arc,(1.72-sy*(1-cross))/(4*cross*(1-cross)));
 const decoy=ultimate&&p.id===4?{
  tx:clamp((tx>0?-1:1)*(S.volt.decoyMinOffset+this.rng()*S.volt.decoyRandomOffset)*this.width,-4.1*this.width,4.1*this.width),
@@ -241,7 +243,7 @@ ai(dt){
     else if(canSmash&&this.rng()<c.smash)kind='smash';
     else if(this.rng()<c.drop*.35)kind='drop';
    }
-   const power=training?0:c.charge*Math.min(1,(b.t*b.duration)/this.chargeConfig.maxSeconds);
+   const power=training?0:c.charge*Math.min(1,(b.t*b.duration)/chargeMaxFor(kind==='smash'||kind==='drive'?5:4,this.chargeConfig));
    this.hit(1,kind,power,false);
   }
  }else if(Math.hypot(p.x,p.z+4)>.13)this.move(p,-p.x,-4-p.z,dt);

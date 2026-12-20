@@ -1,5 +1,6 @@
 {
   "maxSeconds": 1.5,
+  "smashMaxSeconds": 1.8,
   "moveSlow": 0.35,
   "smashSpeedBonus": 0.35,
   "clearSpeedBonus": 0.1

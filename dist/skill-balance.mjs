@@ -1,6 +1,9 @@
 // SHUTTLE LEGENDS • Balance sheet V3.5
 // Chỉ cần sửa số, lưu file và tải lại game. Thời gian: giây; nộ: điểm trên 100.
 // Hệ số 1.35 = +35%; 0.75 = còn 75% tốc độ; 0..1 = tỷ lệ.
+// V4.10.4: global rally pacing. Dash speed/distance stays unchanged.
+export const RALLY_PACE = Object.freeze({ runSpeed:1.06, smashFlightSpeed:.90 })
+
 export const FLOW_BALANCE = {
   loadingDuration: 2.0, // Thời gian tối đa của màn hình giới thiệu hai tướng.
   roundBannerTime: 1.5, // Thời gian hiện ROUND <N>.
