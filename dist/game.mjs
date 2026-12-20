@@ -1,3 +1,4 @@
+import {RescueMatch} from './rescue-engine.mjs'
 import {DIVE_CASES,makeDiveReview,diveReviewInput,selectDiveClip,diveClipProgress,DIVE_DIRECTIONS,directionalDive} from './dive-review.mjs'
 import {chargeFraction} from './charge-config.mjs'
 import {chargeSheet,getChargeConfig} from './charge-sheet.mjs'
@@ -137,7 +138,7 @@ const GLB_HEROES={
  1:{url:'models/kael.glb',height:1.68,rimColor:0xff7043,yaw:0,racketColor:0xff7846,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  2:{url:'models/zephyr.glb',height:1.68,rimColor:0x66ffd8,yaw:0,racketColor:0x6df6c3,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  3:{url:'models/titan.glb',height:1.76,rimColor:0xffc36b,yaw:0,racketColor:0xffc36b,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
- 4:{url:'models/volt.glb',height:1.68,rimColor:0xd088ff,yaw:0,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE}}
+ 4:{url:'models/volt.glb?v=rig2',height:1.68,rimColor:0xd088ff,yaw:0,racketColor:0xd088ff,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE}}
 const modelPool=[new Map(),new Map(),new Map()]
 function heroModel(id,slot=0){
  const cached=modelPool[slot].get(id)
@@ -613,6 +614,7 @@ if(!i&&lesson>0){
 }
 if(data.kaelUltimate){sound(90,.29,'triangle',45);sound(420,.10,'sawtooth',95)}if(!data.ultimate&&!data.counter)notice((data.q==='perfect'?'PERFECT · ':'')+(data.charge>=.95?'MAX POWER · ':data.charge>=.45?'CHARGED · ':'')+shotNames[data.type],.65)}
 if(type==='ultimate'){notice(p.h.ult.toUpperCase(),1.35);particles(pos,co,48,5);shock(pos,co);for(let n=0;n<4;n++){let a=n*Math.PI/2;shock(V(p.x+Math.cos(a)*.55,0,p.z+Math.sin(a)*.55),co,.25+n*.12)}zoom=.5;const ultKey='ult_'+['lyra','kael','zephyr','titan','volt'][p.id];if(!playSfx(audio,ultKey,settings.volume))sound(130,.5,'sawtooth',880);playVoice(audio,p.id,'ult',settings.volume)}
+if(type==='dive'||type==='lunge'){notice(type==='dive'?'DIVING SAVE!':'LUNGE SAVE!',1.1);shock(V(p.x,.14,p.z),0x7dffe1,.38);return}
 if(type==='dash'){dashFeel.start(i,data,p,settings.effects,settings.softFlash);if(!playSfx(audio,'dash',settings.volume))sound(380,.14,'sine',850)}
 if(type==='active'){particles(pos,co,24,3);shock(pos,co);sound(380,.26,'sine',850);notice(p.h.active+' · Nội tại',.65)}
 if(type==='early')notice('P'+(i+1)+(Math.hypot(match.ball.tx-p.x,match.ball.tz-p.z)>match.reach(p)?' · Đến gần vòng hơn':' · Bấm sớm quá'),.48)
@@ -705,8 +707,8 @@ function updateHero(i,dt,time){
  if(glb){
   glb.root.visible=useGlb
   if(useGlb){
-   // Directional baked animation only in isolated test; physics still owns contact/recovery.
-   const diveProgress=p.i===0&&match.review?diveClipProgress(p,match):null
+   // Directional baked animation for actual offline saves; physics owns contact/recovery.
+   const diveProgress=match.lab?diveClipProgress(p,match):null
    const direction=p.diving>0?p.diveDir:p.burst
    const directional=direction?directionalDive(direction,i):null
    const diveName=directional&&glb.actions?.[directional.name]?directional.name:glb.reviewDive
@@ -764,7 +766,7 @@ function updateHero(i,dt,time){
    // Contextual Dash: Sprint Burst for repositioning vs Lunge/Dive Save only when chasing a low/late incoming shuttle
    const dash=p.dash>0?1:0
    const urgentSave=dash&&incoming&&(b.t>.52||b.y<1.38)&&distToDrop>match.reach(p)*.72
-   const rescueDive=match.review&&p.diving>0
+   const rescueDive=p.diving>0
    const dive=rescueDive?Math.sin(Math.PI*Math.min(1,1-p.diving/match.lab.diveAnimation))*.95:urgentSave?1:0
    const sprintDash=dash&&!urgentSave?1:0
      const clip=reacting&&glb.mixer?emotionClip(Object.keys(glb.actions),p.id,reaction.kind):null
@@ -1450,7 +1452,8 @@ async function start(tutor=false){
  initAudio();closeModal()
  screen='game';$('artReviewBtn').hidden=true
  const difficulty=$('difficulty').value
- match=new Match(picks,session?'duo':mode,difficulty,session?hostEvent:event,{
+ const MatchType=mode==='online'||session||tutor===true?Match:RescueMatch
+ match=new MatchType(picks,session?'duo':mode,difficulty,session?hostEvent:event,{
   width:settings.courtWidth,
   charge:session?undefined:getChargeConfig(),
   ai:settings.aiTuning[difficulty],
@@ -1940,15 +1943,15 @@ else if(new URLSearchParams(location.search).has('defense-review'))defenseReview
 else if(new URLSearchParams(location.search).has('art-review'))artReview()
 else requestAnimationFrame(frame);
 async function diveReview(){
- // Separate training screen, no writes to saved settings or normal Match behavior.
+ // Repeatable training screen uses the actual offline rescue engine; no saved settings writes.
  mode='duo';screen='game';venue=2;loadVenue()
  $('mainMenu').hidden=$('lobby').hidden=true;$('hud').hidden=false;$('artReviewBtn').hidden=true
- let reviewHero=2
- const next=[2,1].map((id,i)=>heroModel(id,i))
+ let reviewHero=4
+ const next=[4,1].map((id,i)=>heroModel(id,i))
  const panel=document.createElement('section')
  panel.id='diveReviewPanel'
  panel.style.cssText='position:fixed;right:12px;top:72px;z-index:9999;width:min(300px,42vw);background:#111e2ef2;border:1px solid #57988b;border-radius:10px;padding:12px;color:#e5faf6;font:13px system-ui;display:grid;gap:8px;max-height:85vh;overflow:auto'
- panel.innerHTML='<strong style="font-size:18px">DIVING SAVE · 3D TEST</strong><a href="./">Về game</a><label>Nạp GLB riêng (tùy chọn)<input id="diveFile" type="file" accept=".glb" style="width:100%"></label><span id="diveAsset" role="status">Đang tải Zephyr...</span><label>Tướng <select id="diveHero"><option value="0">Lyra</option><option value="1">Kael</option><option value="2" selected>Zephyr</option><option value="3">Titan</option><option value="4">Volt</option></select></label><label><input type="checkbox" id="diveAuto" checked> Tự thực hiện tình huống</label><div id="diveCases" style="display:grid;grid-template-columns:1fr 1fr;gap:5px"></div><label>Tốc độ <select id="diveSpeed"><option value="1">1×</option><option value=".5">0.5×</option></select></label><span id="diveResult" role="status">Chọn tình huống</span><small id="diveClipName"></small><small>Manual: WASD hướng cầu · Shift + J (Lunge: di chuyển + J). Không ảnh hưởng trận thường.</small>'
+ panel.innerHTML='<strong style="font-size:18px">DIVING SAVE · 3D TEST</strong><a href="./">Về game</a><label>Nạp GLB riêng (tùy chọn)<input id="diveFile" type="file" accept=".glb" style="width:100%"></label><span id="diveAsset" role="status">Đang tải Volt...</span><label>Tướng <select id="diveHero"><option value="0">Lyra</option><option value="1">Kael</option><option value="2">Zephyr</option><option value="3">Titan</option><option value="4" selected>Volt</option></select></label><label><input type="checkbox" id="diveAuto" checked> Tự thực hiện tình huống</label><div id="diveCases" style="display:grid;grid-template-columns:1fr 1fr;gap:5px"></div><label>Tốc độ <select id="diveSpeed"><option value="1">1×</option><option value=".5">0.5×</option></select></label><span id="diveResult" role="status">Chọn tình huống</span><small id="diveClipName"></small><small>Manual: WASD hướng cầu · Shift + J (Lunge: di chuyển + J). Cùng logic cứu cầu với đấu offline.</small>'
  document.body.append(panel)
  const status=$('diveAsset'),result=$('diveResult')
  await Promise.all(next.map(m=>m.userData.glbReady))
@@ -1963,14 +1966,12 @@ async function diveReview(){
   match=makeDiveReview(kind,(type,i,data)=>{
    event(type,i,data)
    if(type==='dive'||type==='lunge'){
-    notice(type==='dive'?'DIVING SAVE!':'LUNGE SAVE!',1.1)
     result.textContent=type==='dive'?'Cứu cầu thành công · Dive':'Cứu cầu thành công · Lunge'
-    shock(V(match.p[i].x,.14,match.p[i].z),0x7dffe1,.4)
    }else if(type==='point'&&!match.p[0].stats.dives&&!match.p[0].stats.lunges)result.textContent='Không cứu được cầu'
   },{hero:reviewHero,width:1.45,charge:getChargeConfig()})
   match.review.auto=$('diveAuto').checked
-  if(!match.review.auto){match.ball.duration=4.0;match.ball.t=.65;match.ball.elapsed=2.6;Object.assign(match.ball,flightPosition(match.ball,.65))}
-  accumulator=freeze=0;flow=new MatchFlow();result.textContent=DIVE_CASES[kind].label+' · '+(match.review.auto?'Auto':'Manual')
+  if(!match.review.auto){match.review.waiting=true;match.ball.duration=4.0;match.ball.t=.65;match.ball.elapsed=2.6;Object.assign(match.ball,flightPosition(match.ball,.65))}
+  accumulator=freeze=0;flow=new MatchFlow();result.textContent=DIVE_CASES[kind].label+' · '+(match.review.auto?'Auto':'Manual · Chờ bạn thao tác')
   $('hud').hidden=false;updateHUD()
  }
  for(const [k,v] of Object.entries(DIVE_CASES)){

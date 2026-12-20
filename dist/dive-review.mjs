@@ -1,5 +1,5 @@
-// Isolated offline review. Uses the same LabMatch rescue gates and real J/Shift input.
-import {LabMatch} from './lab-engine.mjs'
+// Isolated offline review. Uses the same offline match rescue gates and real J/Shift input.
+import {RescueMatch} from './rescue-engine.mjs'
 import {flightPosition} from './engine.mjs'
 export const DIVE_CASES={
  left:{label:'Cứu cầu trái',dir:[-1,0],z:4,type:'smash'},
@@ -12,7 +12,7 @@ export const DIVE_CASES={
 }
 export function makeDiveReview(kind,event=()=>{},options={}){
  const sc=DIVE_CASES[kind];if(!sc)throw Error('Unknown rescue')
- const m=new LabMatch([options.hero??2,(options.hero??2)===1?2:1],'duo',['normal','normal'],event,options),p=m.p[0]
+ const m=new RescueMatch([options.hero??2,(options.hero??2)===1?2:1],'duo','normal',event,options),p=m.p[0]
  m.phase='rally';m.server=1;p.x=0;p.z=sc.z
  const d=m.reach(p)+(sc.lunge?.55:sc.miss?3.2:1.3),[dx,dz]=sc.dir
  const x=p.x+dx*d,z=p.z+dz*d
@@ -48,7 +48,7 @@ export function selectDiveClip(clips){
 }
 export function diveClipProgress(p,match){
  if(p.diving>0)return 1/3+2/3*(1-Math.min(1,p.diving/match.lab.diveAnimation))
- if(p.dash>0&&match.review&&!match.review.sc.lunge&&match.ball?.from!==p.i&&match.diveEligible(p)){
+ if(p.dash>0&&match.diveEligible?.(p)&&(p.chargeInput?.held||p.pending)){
   return Math.min(1/3,Math.max(0,match.time-p.diveAt)/.085/3)
  }
  return null
