@@ -47,3 +47,14 @@ export function makeShuttle(){
  g.scale.setScalar(C.shuttleScale)
  return g
 }
+
+// Visual contact only: use actual mesh support points, never alter engine trajectory.
+const supportCache=new WeakMap(),supportV=new T.Vector3(),supportUp=new T.Vector3();
+export function keepShuttleAboveCourt(shuttle,floor=.115){
+ if(shuttle.position.y>=floor+.48*shuttle.scale.y)return;
+ let points=supportCache.get(shuttle);
+ if(!points){points=[];for(const child of shuttle.children){if(!child.geometry)continue;child.updateMatrix();const a=child.geometry.attributes.position;for(let i=0;i<a.count;i++)points.push(new T.Vector3().fromBufferAttribute(a,i).applyMatrix4(child.matrix))}supportCache.set(shuttle,points)}
+ supportUp.set(0,1,0).applyQuaternion(shuttle.quaternion.clone().invert());let min=Infinity;
+ for(const p of points)min=Math.min(min,supportV.copy(p).multiply(shuttle.scale).dot(supportUp));
+ if(Number.isFinite(min))shuttle.position.y=Math.max(shuttle.position.y,floor-min);
+}

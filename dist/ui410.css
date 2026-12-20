@@ -1,0 +1,61 @@
+/* Full graphics polish: visual-only attack gauge; dash stays in the fighter HUD. */
+.attack-arc:before{background:conic-gradient(from 15deg,#101923 0deg 150deg,transparent 150deg)}
+.attack-arc:after{background:conic-gradient(from 15deg,var(--charge-color) 0deg var(--progress),#74909b 0deg 150deg,transparent 150deg)}
+.main-menu{grid-template-columns:39% 61%;background:#101827}
+.menu-showcase{clip-path:polygon(0 0,100% 0,88% 100%,0 100%);background:#19263c}
+.menu-showcase img{inset:0;width:100%;height:100%;object-fit:cover;object-position:center;clip-path:none}
+.menu-modes{padding:clamp(14px,2.3vw,32px) 4% 3% 1%;gap:10px}
+.mode-art img{width:100%;height:100%;object-position:center 44%;object-fit:cover}
+.mode-tile:after{background:linear-gradient(115deg,#070c19d9,transparent 76%),linear-gradient(0deg,#080e1bd9,transparent 60%)}
+.online-tile{min-height:180px;flex:2.2}.mode-pair{min-height:145px;flex:1.5}.training-tile{min-height:100px;flex:.8}
+.training-tile .mode-art img{object-position:center 47%}
+#lobby{overflow-y:auto;min-height:0}
+.pick-layout{grid-template-columns:minmax(0,41fr) minmax(0,59fr);min-height:420px;flex:1 0 auto}
+.hero-stage{min-height:400px}
+.hero-preview{inset:16% 0 0}
+.hero-details{padding:4px 0;gap:8px;align-content:stretch;grid-template-rows:clamp(98px,15vh,150px) auto auto 1fr}
+.hero-details .hero-list{height:100%;min-height:0}
+.hero-stats{grid-template-columns:1.45fr 1fr;gap:14px}
+.stat-row{display:grid;grid-template-columns:83px 1fr 35px;gap:7px;align-items:center;margin:7px 0;font-size:13px}
+.stat-row i{height:9px;background:#34445a;overflow:hidden;transform:skewX(-12deg)}
+.stat-row i b{display:block;height:100%;box-shadow:0 0 8px #a6eaff66}
+.stat-row strong{text-align:right;font-size:13px}
+.skill-dock{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-content:stretch}
+.skill-tile{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:start;text-align:left;gap:9px;background:#202b3d;border-left:3px solid #5d8296;padding:9px;cursor:default}
+.skill-tile.ultimate{border-color:var(--accent)}
+.skill-tile img{width:48px}
+.skill-tile small{display:block;font-size:10px;letter-spacing:.035em;color:#9fb6c9}
+.skill-tile strong{display:block;font-size:14px;color:#fff;line-height:1.25}
+.skill-tile p{font-size:12px;line-height:1.35;margin:4px 0 0;color:#c8d4e2}
+#lobby[data-mode=ai] #matchSetup{padding:8px 12px;gap:8px}
+#lobby[data-mode=ai] .lobby-bottom{flex-wrap:wrap}
+#lobby[data-page=room] #onlinePanel{margin:auto;width:min(1150px,100%);padding:0;background:#192337;border:1px solid #4d6179}
+#lobby[data-page=room] .lobby-top{margin-bottom:0}
+#roomForms{grid-template-columns:1.15fr 1fr;gap:0;min-height:400px}
+#roomForms[hidden]{display:none!important}
+.online-art{position:relative;overflow:hidden;min-height:250px;background:#141f34}
+.online-art img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.online-art h2{position:absolute;bottom:0;left:0;right:0;margin:0;padding:40px 20px 20px;background:linear-gradient(transparent,#091220);font:clamp(28px,4vw,50px) Sports;color:#fff}
+.room-actions{display:grid;gap:12px;padding:24px}
+#roomForms form{display:grid;gap:9px;align-content:center;background:#101b2b;padding:18px;border-left:3px solid var(--cyan)}
+#roomForms form+form{border-color:var(--accent)}
+#roomForms strong{font:25px Sports;color:white}
+#roomForms p{font-size:13px;color:#b2c2d5;margin:0}
+#roomForms input{width:100%;padding:9px;min-width:0}
+#roomForms button{background:#f9e65b;color:#121827;font-weight:800;border:0;min-height:36px}
+#roomStatus:not(:empty){padding:10px}
+#loadingVs:not([hidden]) .vs-side{animation:vsBackground410 .25s ease-out both}
+#loadingVs:not([hidden]) .vs-side img{animation:vsFlyIn .42s .65s cubic-bezier(.16,.8,.26,1) both}
+#loadingVs:not([hidden]) .vs-side>div{animation:vsLabel410 .22s .89s ease-out both}
+#loadingVs:not([hidden]) .vs-emblem{animation:vsSlam .34s .29s cubic-bezier(.18,.8,.25,1) both}
+@keyframes vsBackground410{from{opacity:0}to{opacity:1}}
+@keyframes vsLabel410{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#loadingVs:not([hidden]) .vs-side,#loadingVs:not([hidden]) .vs-side img,#loadingVs:not([hidden]) .vs-side>div,#loadingVs:not([hidden]) .vs-emblem{animation:none}}
+@media(max-width:850px){.skill-tile{grid-template-columns:40px 1fr;padding:7px;gap:7px}.skill-tile img{width:40px}.stat-row{grid-template-columns:70px 1fr 30px;font-size:11px}.stat-row strong{font-size:11px}}
+@media(max-width:650px){.main-menu{grid-template-columns:1fr}.menu-showcase{display:none}.menu-modes{padding:15px;min-height:640px}.pick-layout{grid-template-columns:1fr}.hero-stage{min-height:350px}.hero-details{grid-template-rows:110px auto auto 1fr}.hero-stats{grid-template-columns:1.4fr 1fr}#roomForms{grid-template-columns:1fr}.room-actions{padding:12px}.online-art{min-height:210px}}
+#pickSides .select-panel{min-height:0;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#pickSides .pickPlayer{padding:4px 8px}
+#pickSides .viewSkill{padding:5px 9px}
+#lobby[data-mode=ai] #keyIntro{display:none}
+#lobby[data-mode=ai] .arenaSelect{min-height:0}
+#lobby[data-mode=ai] .venue{min-height:46px}

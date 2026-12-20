@@ -266,6 +266,11 @@ export function attachRacket(glb,{color=0x6df6c3,rimColor=0x66ffd8,reverseGrip=f
  // Lyra has the opposite local hand axis; keep the grip center and rotate the shaft.
  if(reverseGrip)racket.quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.PI))
  racket.position.copy(joint('Middle')).multiplyScalar(.88).addScaledVector(palm,.021/scale)
+ if(reverseGrip){
+  racket.position.set(0,0,0)
+  for(const name of ['Index','Middle','Ring','Pinky'])racket.position.add(joint(name))
+  racket.position.multiplyScalar(.25).addScaledVector(fingers,.006/scale).addScaledVector(palm,.003/scale)
+ }
  racket.scale.setScalar(1/scale)
  hand.add(racket)
  const dark=new T.MeshStandardMaterial({color:0x17243c,metalness:.55,roughness:.32})
