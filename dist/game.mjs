@@ -1871,7 +1871,8 @@ function stageUltimate(){
 }
 function restoreUltimate(){ultimateLayers.forEach(g=>g.visible=false);stadium.group.visible=audienceGroup.visible=foundation.visible=true;sigil.visible=false;arena.visible=true;markers.forEach(m=>m.visible=true);models[1-cut.i].visible=true}
 let qaDriver=null
-if(new URLSearchParams(location.search).has('celebration-review')||new URLSearchParams(location.search).has('qa-celebration')&&['localhost','127.0.0.1'].includes(location.hostname)){
+if(new URLSearchParams(location.search).has('physics-review'))physicsReview()
+else if(new URLSearchParams(location.search).has('celebration-review')||new URLSearchParams(location.search).has('qa-celebration')&&['localhost','127.0.0.1'].includes(location.hostname)){
  // Loopback-only deterministic end-to-end QA. Seed score; use real movement and shot checks.
  const qa={
   async setup(winner,opponent,seed=6){
@@ -1911,6 +1912,68 @@ if(new URLSearchParams(location.search).has('celebration-review')||new URLSearch
 else if(new URLSearchParams(location.search).has('defense-review'))defenseReview()
 else if(new URLSearchParams(location.search).has('art-review'))artReview()
 else requestAnimationFrame(frame);
+// Isolated deterministic review: no changes to normal match/online gameplay.
+function physicsReview(){
+ const panel=document.createElement('div')
+ panel.style.cssText='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;background:#111d2cf0;border:1px solid #59c9dc;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;color:white;font:14px system-ui'
+ panel.innerHTML='<a href="./" style="color:#b5eaff">Về game</a><button id="recordPhysics">Quay 6 tình huống V4.8</button><span id="physicsRecordState" role="status">QA · Vật lý thật</span><a id="physicsDownload" hidden>Tải clip</a>'
+ document.body.append(panel)
+ const btn=$('recordPhysics'),status=$('physicsRecordState'),link=$('physicsDownload')
+ btn.onclick=async()=>{
+  btn.disabled=true;link.hidden=true;settings.characterArt='mesh';settings.replays=false;settings.cinema=false;settings.effects=true;settings.quality='low'
+  mode='duo';ids=[0,1];venue=2;lesson=-1;screen='game';$('mainMenu').hidden=$('lobby').hidden=true;$('hud').hidden=false;$('artReviewBtn').hidden=true
+  applyQuality();loadVenue();const next=ids.map((id,i)=>heroModel(id,i)),fps=10,frames=[]
+  const output=document.createElement('canvas');output.width=800;output.height=450;const ctx=output.getContext('2d')
+  const cases=[
+   {title:'H NHẸ · BỎ NHỎ SÁT LƯỚI',z:1.5,y:2,k:4,c:0,type:'net',fault:null},
+   {title:'H GỒNG · PHÔNG CAO',z:4,y:2,k:4,c:1,type:'clear',fault:null},
+   {title:'J GỒNG · SMASH ĐỦ CAO',z:4,y:2,k:5,c:1,type:'smash',fault:null},
+   {title:'J GỒNG · SMASH QUÁ THẤP',z:4,y:1,k:5,c:1,type:'smash',fault:'NET'},
+   {title:'H NHẸ · ĐỨNG XA',z:6.7,y:1,k:4,c:0,type:'drop',fault:'SHORT'},
+   {title:'H GỒNG · QUÁ SÁT LƯỚI',z:.7,y:2.5,k:4,c:1,type:'clear',fault:'OUT'}
+  ]
+  try{
+   await Promise.all(next.map(m=>m.userData.glbReady));if(!next.every(m=>m.userData.glb))throw Error('GLB chưa tải đủ')
+   for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(next[i]);models[i].visible=true}
+   renderer.setPixelRatio(1);renderer.setSize(800,450,false);camera.aspect=800/450;camera.updateProjectionMatrix()
+   if(renderer.isSoftware){audienceGroup.visible=false;stadium.group.visible=false}
+   for(const [idx,sc] of cases.entries()){
+    resetShow();accumulator=0;freeze=0
+    let hitData,pointData
+    match=new Match(ids,'duo','normal',(type,i,data)=>{if(type==='hit'&&i===0)hitData=data;if(type==='point')pointData={i,data};event(type,i,data)},{width:1.45,rng:()=>.5})
+    match.server=1;match.hit(1);match.p[0].z=sc.z;Object.assign(match.ball,{x:0,y:sc.y,z:sc.z});match.p[1].z=-4;notice('',0);freeze=0;shake=zoom=0
+    const capture=async(label)=>{
+     ctx.drawImage(renderer.domElement,0,0,800,450)
+     ctx.fillStyle='#0e1829ef';ctx.fillRect(0,0,800,62);ctx.fillStyle='#f4d969';ctx.textAlign='left';ctx.font='bold 16px system-ui';ctx.fillText((idx+1)+'/6  '+sc.title,16,23)
+     ctx.fillStyle='#fff';ctx.font='14px system-ui';ctx.fillText('Lực '+Math.round(sc.c*100)+'%   ·   Cao '+sc.y.toFixed(1)+'   ·   Cách lưới '+sc.z.toFixed(1),16,46)
+     ctx.textAlign='right';ctx.font='bold 25px system-ui';ctx.fillText('LYRA '+match.p[0].score+' : '+match.p[1].score+' KAEL',784,33)
+     ctx.fillStyle='#0e1829ef';ctx.fillRect(0,407,800,43);ctx.fillStyle=pointData?(sc.fault?'#ff8b91':'#83ffb3'):'#dcecf8';ctx.textAlign='center';ctx.font='bold 15px system-ui';ctx.fillText(label,400,426)
+     ctx.fillStyle='#b4c9db';ctx.font='11px system-ui';ctx.fillText('V4.8 · QA đặt sẵn vị trí tiếp xúc · '+(renderer.isSoftware?'Canvas fallback':'WebGL'),400,443)
+     const jpg=await new Promise(r=>output.toBlob(r,'image/jpeg',.84));frames.push(new Uint8Array(await jpg.arrayBuffer()))
+    }
+    const renderStep=dt=>{if(renderer.isSoftware)renderer.last=0;frame(last+dt*1000,dt)}
+    match.paused=true;renderStep(0);await capture('Vị trí trước khi đánh');for(let n=0;n<3;n++)frames.push(frames.at(-1))
+    match.paused=false
+    if(!match.action(0,sc.k,sc.c))throw Error('Không tiếp xúc: '+sc.title)
+    const shot=match.ball, prediction=shot.prediction
+    if(shot.type!==sc.type||prediction.fault!==sc.fault)throw Error('Quỹ đạo khác kỳ vọng: '+sc.title)
+    if(sc.fault&&hitData?.q!=='fault')throw Error('Feedback lỗi không đúng')
+    for(let n=0;n<48;n++){
+     for(let j=0;j<6;j++)renderStep(1/60)
+     const name=({NET:'NET · CHẠM LƯỚI',SHORT:'SHORT · KHÔNG QUA LƯỚI',OUT:'OUT · CẦU NGOÀI'})[sc.fault]||'CẦU HỢP LỆ'
+     const lbl=pointData?name+'  |  +1 '+(pointData.i?'KAEL':'LYRA')+(sc.fault?' · Không Perfect/Good':''):sc.fault?'Đường cầu đang bay · Không Perfect/Good':(hitData?.q==='perfect'?'PERFECT · ':'')+'Đường cầu hợp lệ'
+     await capture(lbl)
+     status.textContent=(idx+1)+'/6 · '+sc.title+' · '+match.phase
+     if(pointData){if(pointData.i!==(sc.fault?1:0))throw Error('Tính điểm sai');for(let h=0;h<9;h++)frames.push(frames.at(-1));break}
+     await new Promise(r=>setTimeout(r,0))
+    }
+    if(!pointData)throw Error('Chưa có điểm: '+sc.title)
+   }
+   const video=mjpegAVI(frames,800,450,fps);link.href=URL.createObjectURL(video);link.download='SHUTTLE-LEGENDS-V4.8-Physics.avi';link.hidden=false;link.textContent='Tải clip '+Math.round(frames.length/fps)+' giây';status.textContent='Hoàn tất · 6/6 · '+frames.length+' khung hình · không thu âm';document.body.dataset.reviewReady='true'
+  }catch(e){status.textContent='Không hoàn tất: '+e.message;console.error(e)}
+  finally{btn.disabled=false}
+ }
+}
 async function celebrationReview(qa){
  const panel=document.createElement('div')
  panel.style.cssText='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;background:#111d2cf0;border:1px solid #59c9dc;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;color:white;font:14px system-ui'
