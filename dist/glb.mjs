@@ -122,6 +122,48 @@ async function parseGLB(url){
  return {gltf,bin}
 }
 
+// Read source bind transforms for rig-specific retargeting (same semantic joints,
+// different local axes/limb lengths). Cache the small shared animation asset.
+const companionRigCache=new Map()
+export async function loadRigCompanion(url){
+ if(!companionRigCache.has(url))companionRigCache.set(url,(async()=>{
+  const {gltf,bin}=await parseGLB(url),rest={}
+  const visit=(i,parent=new T.Quaternion())=>{
+   const n=gltf.nodes[i],q=new T.Quaternion().fromArray(n.rotation||[0,0,0,1]),bindQ=parent.clone().multiply(q)
+   rest[T.PropertyBinding.sanitizeNodeName(n.name||('Node'+i))]={q,bindQ,p:new T.Vector3().fromArray(n.translation||[0,0,0])}
+   for(const child of n.children||[])visit(child,bindQ)
+  }
+  for(const i of gltf.scenes[gltf.scene??0].nodes)visit(i)
+  return {clips:animationClips(gltf,bin),rest}
+ })())
+ return companionRigCache.get(url)
+}
+// Transfer animated world-bind deltas into target bone-local coordinates.
+// Constant target translations/scales preserve the target's bind proportions.
+export function retargetDiveClip(clip,sourceRest,glb){
+ const target=Object.fromEntries(Object.entries(glb.rest).map(([n,r])=>[T.PropertyBinding.sanitizeNodeName(n),r]))
+ const hip=target.mixamorigHips,srcHip=sourceRest.mixamorigHips
+ const scale=hip.p.y/srcHip.p.y
+ const tracks=clip.tracks.flatMap(tr=>{
+  const [name,path]=tr.name.split('.'),src=sourceRest[name],dst=target[name]
+  if(!src||!dst)return []
+  if(path==='quaternion'){
+   const tp=dst.bindQ.clone().multiply(dst.q.clone().invert()),sp=src.bindQ.clone().multiply(src.q.clone().invert())
+   const left=tp.invert().multiply(sp),right=src.bindQ.clone().invert().multiply(dst.bindQ)
+   const v=tr.values.slice(),q=new T.Quaternion()
+   for(let k=0;k<v.length;k+=4){q.fromArray(v,k).premultiply(left).multiply(right).normalize().toArray(v,k)}
+   return [new tr.constructor(tr.name,tr.times.slice(),v,tr.getInterpolation())]
+  }
+  if(path==='position'&&name==='mixamorigHips'){
+   const v=tr.values.slice()
+   for(let k=0;k<v.length;k+=3){v[k]=dst.p.x;v[k+1]=dst.p.y+(v[k+1]-src.p.y)*scale;v[k+2]=dst.p.z}
+   return [new tr.constructor(tr.name,tr.times.slice(),v,tr.getInterpolation())]
+  }
+  const v=path==='position'?dst.p:path==='scale'?dst.s:null
+  return v?[new tr.constructor(tr.name,[0,clip.duration],[...v.toArray(),...v.toArray()])]:[]
+ })
+ return new T.AnimationClip(clip.name,clip.duration,tracks)
+}
 // Companion animation files do not need meshes, skeletons or textures.
 export async function loadGLBClips(url){
  const {gltf,bin}=await parseGLB(url)
@@ -234,7 +276,7 @@ export async function loadGLB(url,{height=1.68,rimColor=0xd088ff,yaw=0,shareMate
   const rawName=gltf.nodes[idx].name||('Node'+idx)
   bones[rawName]=b
   const bindQ=b.getWorldQuaternion(new T.Quaternion())
-  rest[rawName]={bindQ,invBindQ:bindQ.clone().invert(),q:b.quaternion.clone(),p:b.position.clone()}
+  rest[rawName]={bindQ,invBindQ:bindQ.clone().invert(),q:b.quaternion.clone(),p:b.position.clone(),s:b.scale.clone()}
  }
 
  for(const {sm,skel} of skinned)sm.bind(skel,sm.matrixWorld)
