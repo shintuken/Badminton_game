@@ -1,3 +1,5 @@
+import {chargeFraction} from './charge-config.mjs';
+import {chargeSheet,getChargeConfig} from './charge-sheet.mjs';
 import {ATTACK_KEYS} from './charge-feel.mjs';
 import {LabMatch} from './lab-engine.mjs';
 import {heroes,AI_LIMITS,AI_PROFILES,CHARGE_MAX,flightPosition,clamp} from './engine.mjs';
@@ -21,6 +23,7 @@ $('balance').innerHTML=Object.entries(LAB_FIELDS).map(([k,[label,min,max,step]])
 function balanceDefaults(){for(const k in LAB_BALANCE)$('b-'+k).value=LAB_BALANCE[k]}
 function balanceConfig(){return labProfile(Object.fromEntries(Object.keys(LAB_BALANCE).map(k=>[k,$('b-'+k).valueAsNumber])))}
 balanceDefaults();
+chargeSheet($('chargeSheet'),{onApply:data=>{keys.clear();match?.setChargeConfig(data);document.activeElement?.blur()}});
 $('resetBalance').onclick=balanceDefaults;
 $('copyBalance').onclick=async()=>{const json=JSON.stringify(balanceConfig(),null,2);try{await navigator.clipboard.writeText(json);$('copyBalance').textContent='Đã copy';setTimeout(()=>$('copyBalance').textContent='Copy JSON',1000)}catch{prompt('Copy cấu hình Gameplay Lab',json)}};
 $('sound').onchange=e=>toggleSound(e.target.checked);
@@ -45,7 +48,7 @@ function event(type,i,d){
 }
 function start(){
  keys.clear();freeze=0;slashes=[];trail=[];ghosts=[];acc=0;scenario=null;
- match=new LabMatch([+$('hero0').value,+$('hero1').value],$('mode').value,[$('diff0').value,$('diff1').value],event,{width:+$('width').value,lab:balanceConfig(),ai:[0,1].map(i=>Object.fromEntries(Object.keys(fields).map(k=>[k,$('t'+i+k).valueAsNumber])))});
+ match=new LabMatch([+$('hero0').value,+$('hero1').value],$('mode').value,[$('diff0').value,$('diff1').value],event,{width:+$('width').value,lab:balanceConfig(),charge:getChargeConfig(),ai:[0,1].map(i=>Object.fromEntries(Object.keys(fields).map(k=>[k,$('t'+i+k).valueAsNumber])))});
  msg('GIAO CẦU',.7);$('pause').textContent='Tạm dừng';
 }
 function pause(){if(!match)return;match.paused=!match.paused;$('pause').textContent=match.paused?'Tiếp tục':'Tạm dừng';keys.clear();match.p.forEach(p=>match.cancelInput(p.i));}
@@ -79,7 +82,7 @@ function court(){
 }
 function net(){const w=4.42*match.width;for(let j=0;j<=32;j++){const x=-w+2*w*j/32;line([project(x,0,.67),project(x,0,1.55)],'#a6c9ce66',1);}for(let j=0;j<=6;j++){const y=.67+.88*j/6;line([project(-w,0,y),project(w,0,y)],'#a6c9ce88',j===6?3:1);}for(const x of [-w,w])line([project(x,0),project(x,0,1.65)],'#ebf4f0',5);}
 function player(p,ghost=false){
- const col=colors[p.id],c=p.chargeInput,power=c?clamp(c.age/CHARGE_MAX,0,1):0;
+ const col=colors[p.id],c=p.chargeInput,power=chargeFraction(c);
  const [sx,sy,s]=project(p.x,p.z);if(!ghost)ellipse(sx,sy,24*s,9*s,'#101d29a8');
  let [x,y]=project(p.x,p.z,.86),rot=0,stretch=1;
  if(p.diving>0){const progress=1-p.diving/match.lab.diveAnimation;const dir=p.diveDir||[1,0];const sign=dir[0]<-.1?-1:1;const pose=Math.sin(Math.PI*clamp(progress/.85,0,1));rot=sign*pose*1.28;x+=sign*pose*15*s;y+=pose*22*s;stretch=1+pose*.12;}

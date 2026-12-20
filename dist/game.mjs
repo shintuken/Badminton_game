@@ -1,3 +1,5 @@
+import {chargeFraction} from './charge-config.mjs'
+import {chargeSheet,getChargeConfig} from './charge-sheet.mjs'
 import {ATTACK_KEYS,ATTACK_ARC_DEGREES,attackCharge,idleChargeStance,chargeGlow} from './charge-feel.mjs'
 import {emotionState,emotionClip,emotionPose} from './emotion-feel.mjs'
 import {EmotionVFX} from './emotion-vfx.mjs'
@@ -684,7 +686,7 @@ function updateHero(i,dt,time){
  const winning=reacting&&reaction.kind==='win'
  m.userData.emotion.draw(reaction,pose,settings.effects)
  const motionAllowed=!reacting&&!p.dash&&!dashFeel.states[i]&&!p.swing
- const motion=updateMotion(rig.track.motion??=motionState(),p,match.phase,match.paused?0:dt,motionAllowed,(p.chargeInput?.age||0)/CHARGE_MAX)
+ const motion=updateMotion(rig.track.motion??=motionState(),p,match.phase,match.paused?0:dt,motionAllowed,chargeFraction(p.chargeInput))
  if(motion.dust&&settings.effects&&!match.paused&&!tape.playing&&!cut)particles(V(p.x-motion.dirX*.15,.115,p.z-motion.dirZ*.15),0xd9e8df,3,.45)
  m.position.set(p.x,0,p.z)
  m.scale.setScalar(1)
@@ -1417,6 +1419,7 @@ async function start(tutor=false){
  const difficulty=$('difficulty').value
  match=new Match(picks,session?'duo':mode,difficulty,session?hostEvent:event,{
   width:settings.courtWidth,
+  charge:session?undefined:getChargeConfig(),
   ai:settings.aiTuning[difficulty],
   rng:session?seededRandom(session.seed):undefined,
   hitBufferBonus:session?(i=>i===1?pendingBonus:0):undefined,
@@ -1504,7 +1507,8 @@ function closeModal(){rebind=null;$('modal').hidden=true;if(match&&pausedFromMod
 $('close').onclick=closeModal;
 function pause(){if(mode==='online')return;if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=start}
 $('pause').onclick=pause;
-$('help').onclick=()=>modal('<h2>Ba nút · Tích lực</h2><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. J nhấn nhẹ để bỏ nhỏ dù đứng cuối sân; giữ vừa để cầu rơi giữa sân, giữ đầy để phông sâu. K là đập cầu riêng. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Bỏ nhỏ</b>: lực thấp (tối đa 25%) khi sát lưới sẽ bỏ nhỏ; gồng lực để phông sâu. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Riêng Kael tự tung chiêu khi Smash hợp lệ ở 100 nộ; không cần bấm phím Ultimate. Nội tại kích hoạt tự động.</p><p>Shift lướt tối đa '+DASH_BALANCE.maxCharges+' lượt, hồi mỗi '+DASH_BALANCE.cooldown.toLocaleString('vi-VN')+' giây. Chọn sân ×1.35, ×1.45 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
+$('chargePanel').onclick=()=>{if(tape.playing||starting)return;modal('<h2>Charge Attack Sheet</h2><div id="chargeSheetBody"></div><div class="modal-actions"><button id="chargeDone" class="primary">Đóng / tiếp tục</button></div>');chargeSheet($('chargeSheetBody'),{locked:mode==='online',onApply:data=>{if(match&&mode!=='online')match.setChargeConfig(data)}});$('chargeDone').onclick=closeModal};
+$('help').onclick=()=>modal('<h2>Ba nút · Tích lực</h2><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. J nhấn nhẹ để bỏ nhỏ dù đứng cuối sân; giữ vừa để cầu rơi giữa sân, giữ đầy để phông sâu. K là đập cầu riêng. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Bỏ nhỏ</b>: lực thấp (tối đa 25%) sẽ bỏ nhỏ dù đứng xa lưới; gồng lực để phông sâu. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Riêng Kael tự tung chiêu khi Smash hợp lệ ở 100 nộ; không cần bấm phím Ultimate. Nội tại kích hoạt tự động.</p><p>Shift lướt tối đa '+DASH_BALANCE.maxCharges+' lượt, hồi mỗi '+DASH_BALANCE.cooldown.toLocaleString('vi-VN')+' giây. Chọn sân ×1.35, ×1.45 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
 $('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input type="range" id="bgm" min="0" max="1" step=".01" value="'+settings.music+'"></label><label>Hiệu ứng âm thanh <input id="volume" type="range" min="0" max="1" step=".05" value="'+settings.volume+'"></label><label>Âm lượng khán đài <input id="stands" type="range" min="0" max="1" step=".05" value="'+settings.stands+'"></label><div class="listen"><button id="attackTest">Nghe cú đập</button> <button id="winTest">Nghe Cheer</button> <button id="openSfxSheet">Bảng test & chọn SFX</button></div><label>Hiệu ứng kỹ năng <input type="checkbox" id="effects" '+(settings.effects?'checked':'')+'></label><label>Chất lượng đồ họa <select id="quality"><option value="high">Cao</option><option value="low">Thấp</option></select></label><h3>Đổi phím</h3><p>Chọn ô và nhấn phím mới. Phím trùng sẽ được hoán đổi.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td>'+[0,1].map(p=>'<td><button class="rebind" data-p="'+p+'" data-k="'+i+'">'+keyLabel(settings.bindings[p][i])+'</button></td>').join('')+'</tr>').join('')+'</table>');for(const [k,label] of Object.entries({softFlash:'Giảm chớp sáng (Soft/Dark Flash)',crowd:'Tiếng khán giả',cinema:'Ảnh cắt Ultimate (tạm dừng cầu)',replays:'Phát lại pha thắng ván'})){
  const row=document.createElement('label'),toggle=document.createElement('input')
  row.textContent=label;toggle.type='checkbox';toggle.checked=settings[k];row.append(toggle)

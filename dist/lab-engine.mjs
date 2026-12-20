@@ -97,7 +97,7 @@ export class LabMatch extends Match {
    else if(Math.abs(o.z)>3&&this.rng()<c.drop)kind='drop';
    else if(canSmash&&this.rng()<c.smash)kind='smash';
    else if(this.rng()<c.drop*.35)kind='drop';
-   const power=c.charge*Math.min(1,b.elapsed/CHARGE_MAX);
+   const power=c.charge*Math.min(1,b.elapsed/this.chargeConfig.maxSeconds);
    this.hit(i,kind,power,false);
    if(this.ball!==b&&this.ball.type==='smash'&&!cross){this.ball.tx=clamp(p.x,-4.05*this.width,4.05*this.width);}
    if(this.ball!==b)return [0,0];

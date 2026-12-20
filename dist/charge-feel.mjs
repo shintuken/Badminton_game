@@ -1,10 +1,10 @@
 // V4.9.2: presentation only; engine input/flight unchanged.
-import {CHARGE_MAX} from './engine.mjs'
+import {chargeFraction} from './charge-config.mjs'
 export const ATTACK_KEYS=['KeyJ','KeyK','KeyL']
 export const ATTACK_ARC_DEGREES=150
 export function attackCharge(p,phase='rally'){
  const c=p?.chargeInput
- return phase==='rally'&&c?.held&&[4,5].includes(c.key)?Math.max(0,Math.min(1,c.age/CHARGE_MAX)):null
+ return phase==='rally'&&c?.held&&[4,5].includes(c.key)?chargeFraction(c):null
 }
 export function idleChargeStance(p,phase='rally'){
  return attackCharge(p,phase)!==null || phase==='rally'&&!!p?.pending
