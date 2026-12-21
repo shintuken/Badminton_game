@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 const root = realpathSync(fileURLToPath(new URL('./dist/', import.meta.url)))
 const mime = {
  '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css',
- '.webp':'image/webp', '.png':'image/png', '.glb':'model/gltf-binary', '.ogg':'audio/ogg',
+ '.jpg':'image/jpeg', '.webp':'image/webp', '.png':'image/png', '.glb':'model/gltf-binary', '.ogg':'audio/ogg',
  '.wav':'audio/wav', '.mp3':'audio/mpeg', '.json':'application/json',
 }
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -28,10 +28,27 @@ export function devicePlatform(headers, params){
 }
 const reviewKeys=['art-review','defense-review','dive-review','charge-review','celebration-review','qa-celebration']
 const testPages=new Set(['lab.html','mobile-preview.html'])
+const socialPreview = `<meta name="description" content="Game cầu lông 3D miễn phí: đối kháng online, đấu bot, chơi 2 người và luyện tập trên PC hoặc Mobile.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SHUTTLE LEGENDS">
+<meta property="og:title" content="SHUTTLE LEGENDS – Đại chiến cầu lông">
+<meta property="og:description" content="Chọn tướng, tung tuyệt kỹ và thách đấu bạn bè! Chơi miễn phí trên PC và Mobile.">
+<meta property="og:url" content="https://shuttle-legends-play.onrender.com/">
+<meta property="og:image" content="https://shuttle-legends-play.onrender.com/art/social-preview.jpg">
+<meta property="og:image:secure_url" content="https://shuttle-legends-play.onrender.com/art/social-preview.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta property="og:image:alt" content="Năm tướng chibi SHUTTLE LEGENDS trên sân cầu lông">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SHUTTLE LEGENDS – Đại chiến cầu lông">
+<meta name="twitter:description" content="Chọn tướng, tung tuyệt kỹ và thách đấu bạn bè! Chơi miễn phí trên PC và Mobile.">
+<meta name="twitter:image" content="https://shuttle-legends-play.onrender.com/art/social-preview.jpg">`
 function productHtml(platform,autoDetect){
  const source=readFileSync(resolve(root,platform==='pc'?'pc/index.html':'index.html'),'utf8')
  return source.replace('<html lang="vi">','<html lang="vi" data-release="product" data-platform="'+platform+'">')
   .replace('<head>','<head><base href="/'+platform+'/">'+(autoDetect&&platform==='pc'?'<script>if(navigator.maxTouchPoints>1&&/Macintosh/i.test(navigator.userAgent)&&!new URLSearchParams(location.search).has("mobile"))location.replace("/mobile/"+location.search+location.hash)</script>':''))
+  .replace('<title>',socialPreview+'<title>')
   .replace(/<button id="gdHub">.*?<\/button>/,'<button id="feedback" title="Gửi góp ý (tab mới)" style="background:linear-gradient(180deg,#ffe77a,#ffc52e)!important;color:#302000!important;border-color:#9b6500!important;text-shadow:none!important;font-weight:800;box-shadow:0 2px 0 #795000,0 0 8px #ffc52e55!important">Feedback</button>')
   .replace(/<button id="botTuning"[^>]*>.*?<\/button>/,'')
   .replace(/ · (STAGING|MOBILE TEST)/,' · PRODUCT')
