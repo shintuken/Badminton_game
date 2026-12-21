@@ -1,6 +1,6 @@
 {
   "name": "shuttle-legends",
-  "version": "4.11.4",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,6 +13,7 @@
     "test:charge": "node test-v492-charge.mjs && node test-v4103-charge.mjs",
     "test:visual": "node test-v410-visual.mjs && node test-v411-online-visual.mjs && node test-v4102-j.mjs",
     "test:tutorial": "node test-tutorial.mjs",
-    "test:loading": "node test-resource-loading.mjs"
+    "test:loading": "node test-resource-loading.mjs",
+    "test:mobile": "node test-v500-mobile.mjs"
   }
 }

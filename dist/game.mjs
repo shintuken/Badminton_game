@@ -1,3 +1,4 @@
+import {mountMobileControls} from './mobile-controls.mjs'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
@@ -571,7 +572,7 @@ function endReplay(){
  returnModal=false
  if(match){models.forEach((_,i)=>updateHero(i,0,match.time));renderBall();updateHUD()}
 }
-function resetShow(){scoreboard.reset();dashFeel.clear();smashFeel.clear();silence();$('roundBanner').getAnimations().forEach(a=>a.cancel());$('roundBanner').hidden=true;frostRings.concat(titanRings,decoyBolts).forEach(r=>r.visible=false);craterMeshes.forEach(g=>g.visible=false);ghost.visible=decoyLanding.visible=false;
+function resetShow(){mobileControls.reset();scoreboard.reset();dashFeel.clear();smashFeel.clear();silence();$('roundBanner').getAnimations().forEach(a=>a.cancel());$('roundBanner').hidden=true;frostRings.concat(titanRings,decoyBolts).forEach(r=>r.visible=false);craterMeshes.forEach(g=>g.visible=false);ghost.visible=decoyLanding.visible=false;
  if(match)match.presentationHold=false;
  tape=new Replay();cut=null;flow=new MatchFlow();resetCamera();returnModal=false
  $('playback').hidden=$('cinema').hidden=$('celebrationPrompt').hidden=true
@@ -732,7 +733,7 @@ function updateHero(i,dt,time){
    const delta=Math.hypot(p.x-(t.x??p.x),p.z-(t.z??p.z))
    t.x=p.x;t.z=p.z
    const smooth=dt?1-Math.exp(-dt*18):1
-   const moving=delta<1&&dt>0&&['serve','rally'].includes(match.phase)
+   const moving=delta<1&&dt>0&&['serve','rally'].includes(match.phase)&&(lesson<0||match.state==='ready')
    t.speed=(t.speed||0)+((moving?Math.min(1,delta/dt/4.2):0)-(t.speed||0))*smooth
    if(moving)t.step=(t.step||0)+delta*(p.dash>0?2.0:2.35)
    const b=match.ball
@@ -1218,7 +1219,7 @@ function seededRandom(seed){
 }
 
 function clearControls(){
- keys.clear();holds={}
+ mobileControls.reset();keys.clear();holds={}
  if(isGuest())sendGuestInput('cancel')
  else if(match){
   match.cancelInput(0)
@@ -1278,7 +1279,7 @@ function onOnline(msg){
    break
   case 'input':
    if(!isGuest()&&match&&!reconnectUntil&&flow.stage==='live'){
-    const axis=value=>value===1||value===-1?value:0
+    const axis=value=>Number.isFinite(value)?clamp(value,-1,1):0
     remoteDir=[axis(msg.dx),axis(msg.dz)]
     if(msg.action==='cancel'){resetRemoteInput();break}
     if(remoteInputs.length<32 && (msg.action==='dash'||(['press','release'].includes(msg.action)&&[4,5,6].includes(msg.key)))){
@@ -1332,7 +1333,7 @@ function onOnline(msg){
 }
 
 function guestDirection(){
- const [x,z]=directionFor(settings.bindings[0])
+ const [x,z]=dirs()[0]
  return [-x,-z]
 }
 function sendGuestInput(action,key){
@@ -1504,7 +1505,7 @@ function prepareLesson(n){
  renderCoach()
 }
 function renderCoach(){
- const state=match.state, p=match.p[0], key=settings.bindings[0].map(keyLabel)
+ const state=match.state, p=match.p[0], key=mobileControls.enabled?['↑','←','↓','→','ĐÁNH','ĐẬP','ULTI']:settings.bindings[0].map(keyLabel)
  const mood=state==='pass'?'success':state==='fail'?'fail':lesson===8?'celebrate':lesson===0?'welcome':p.chargeInput?'focus':'explain'
  const tag=lesson+'/'+state+'/'+mood+'/'+match.dashed;if(coachState===tag)return;coachState=tag
  let message=LESSONS[lesson][1]
@@ -1515,9 +1516,9 @@ function renderCoach(){
  if(state==='flight')message='Cùng xem cầu rơi ở đâu nhé!'
  if(state==='pass')message=['','Đúng vị trí rồi!','Giao cầu qua lưới rồi!','Khéo lắm, cầu rơi sát lưới!','Hay quá, cầu rơi sâu cuối sân!','Cú đập chuẩn xác!','Cứu cầu thành công!','Tuyệt kỹ đổi hướng thành công!'][lesson]
  if(state==='fail')message=lesson===3?'Cầu đi sâu quá! Hãy chạm {j} nhanh hơn nhé.':lesson===4?'Cầu chưa tới cuối sân. Giữ {j} lâu hơn một chút nhé!':'Chưa đúng vòng vàng. Thử lại nhé!'
- message=tutorialKeys(message,key)
+ if(mobileControls.enabled)message=message.replaceAll('{move}','Joystick').replaceAll('{shift}','LƯỚT');message=tutorialKeys(message,key)
  const next=['dialog','pass','fail'].includes(state)
- $('coach').innerHTML='<img class="coach-face" src="art/tutorial/'+mood+'.webp" alt="Lyra"><div class="coach-copy"><div class="coach-name">LYRA <span>· HUẤN LUYỆN VIÊN</span></div><div class="coach-title">'+LESSONS[lesson][0]+(lesson>0&&lesson<8?' · '+lesson+'/7':'')+'</div><p>'+message+'</p>'+(next?'<button id="coachNext">'+(state==='fail'?'Thử lại':lesson===8?'Bắt đầu thử thách':'Tiếp tục')+' · '+tutorialKey('Space')+'</button>':'')+'</div>'
+ $('coach').innerHTML='<img class="coach-face" src="art/tutorial/'+mood+'.webp" alt="Lyra"><div class="coach-copy"><div class="coach-name">LYRA <span>· HUẤN LUYỆN VIÊN</span></div><div class="coach-title">'+LESSONS[lesson][0]+(lesson>0&&lesson<8?' · '+lesson+'/7':'')+'</div><p>'+message+'</p>'+(next?'<button id="coachNext">'+(state==='fail'?'Thử lại':lesson===8?'Bắt đầu thử thách':'Tiếp tục')+(mobileControls.enabled?'':' · '+tutorialKey('Space'))+'</button>':'')+'</div>'
  if(next)$('coachNext').onclick=nextLesson
  if(tutorialRing&&TARGETS[lesson])tutorialRing.material.color.setHex(state==='pass'?0x63ffd1:state==='fail'?0xff857e:0xffdf4b)
 }
@@ -1542,7 +1543,7 @@ function finishTraining(){
 }
 function guide(dt){match.advance(dt,dirs()[0]);renderCoach();return true}
 
-function home(toPick=false){if(mode==='online')leaveOnline();resetShow();lesson=-1;if(tutorialRing)tutorialRing.visible=false;$('coach').hidden=true;screen='lobby';updateHeader();match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;selected=0;lobbyPage='pick';selectUI();if(toPick===true)openMode(mode);else showMain()}
+function home(toPick=false){mobileControls.reset();if(mode==='online')leaveOnline();resetShow();lesson=-1;if(tutorialRing)tutorialRing.visible=false;$('coach').hidden=true;screen='lobby';updateHeader();match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;selected=0;lobbyPage='pick';selectUI();if(toPick===true)openMode(mode);else showMain()}
 $('home').onclick=()=>{if(match&&match.phase!=='over')modal('<h2>Rời trận?</h2><p>Trận hiện tại sẽ kết thúc.</p><div class="modal-actions"><button id="leave">Về sảnh</button><button id="stay">Tiếp tục</button></div>');else return home();$('leave').onclick=home;$('stay').onclick=closeModal};
 function updateHUD(){
  if(!match)return
@@ -1568,7 +1569,7 @@ function updateHUD(){
   f.style.setProperty('--rage',rage+'%')
   f.classList.toggle('charged',ready);f.classList.toggle('tired',a.stamina<SMASH_STAMINA_BALANCE.minStaminaToSmash)
   const caps=f.querySelector('.keycaps')
-  caps.hidden=!local
+  caps.hidden=!local||mobileControls.enabled
   if(local){
    for(let j=0;j<3;j++){
     const node=caps.children[j],auto=j===2&&a.id===1
@@ -1795,7 +1796,28 @@ for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;let k=settings.bindings[i].
 addEventListener('keyup',e=>{keys.delete(e.code);if(!match||match.paused||cut||tape.playing||flow.stage!=='live')return;for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;const k=settings.bindings[i].indexOf(e.code);if(k===4||k===5){if(isGuest())sendGuestInput('release',k);else match.release(i,k)}}});
 addEventListener('blur',()=>{clearControls();if(tape.playing)endReplay();if(match&&!match.paused&&match.phase!=='over')pause()});
 function directionFor(k){return [+keys.has(k[3])- +keys.has(k[1]),+keys.has(k[2])- +keys.has(k[0])]}
-function dirs(){return settings.bindings.map(directionFor)}
+let touchDirection=[0,0]
+function dirs(){const d=settings.bindings.map(directionFor);if(touchDirection.some(Boolean))d[0]=touchDirection.slice();return d}
+const touchAllowed=()=>!!match&&screen==='game'&&mode!=='duo'&&!starting&&!match.paused&&!cut&&!tape.playing&&!reconnectUntil&&$('modal').hidden&&flow.stage==='live'&&['serve','rally'].includes(match.phase)
+const touchKey={clear:4,smash:5,ult:6}
+const mobileControls=mountMobileControls({
+ move:dir=>{touchDirection=dir},
+ press:action=>{
+  if(!touchAllowed())return
+  if(action==='dash'){if(isGuest())sendGuestInput('dash');else match.dash(0,dirs()[0]);return}
+  const k=touchKey[action],d=dirs()[0]
+  if(isGuest())sendGuestInput('press',k)
+  else{if(d.some(Boolean))match.p[0].aim=d;match.press(0,k)}
+ },
+ release:action=>{if(!touchAllowed()||!['clear','smash'].includes(action))return;const k=touchKey[action];if(isGuest())sendGuestInput('release',k);else match.release(0,k)},
+ cancel:()=>{if(!match)return;if(isGuest())sendGuestInput('cancel');else match.cancelInput(0)},
+ advance:()=>{if(match&&flow.stage==='celebration'){if(mode==='online')online.skipFlow();if(!isGuest())present(0,true)}}
+})
+function syncMobile(){
+ const p=match?.p[localSlot()]
+ mobileControls.sync({matchVisible:!!match&&screen==='game'&&mode!=='duo'&&$('modal').hidden&&!reconnectUntil&&!tape.playing,
+ canPlay:touchAllowed(),canAdvance:!!match&&flow.stage==='celebration'&&!cut,rage:p?.rage,charges:p?.charges,auto:p?.id===1})
+}
 if(!inviteCode&&!new URLSearchParams(location.search).has('art-review')&&!new URLSearchParams(location.search).has('defense-review')&&!new URLSearchParams(location.search).has('dive-review'))showMain();else {$('mainMenu').hidden=true;selectUI();}let last=performance.now(),hudTick=0;
 document.addEventListener('sl-initial-ready',scheduleWarm);document.addEventListener('visibilitychange',scheduleWarm);
 const chargeNodes=[0,1].map(i=>$('charge'+i)),chargeProjection=V(0,0,0),chargeTop=V(0,0,0);
@@ -1817,7 +1839,7 @@ function updateChargeHUD(){
   el.style.top=((1-chargeProjection.y)*innerHeight/2+size*.66)+'px';
  }
 }
-function frame(now,manualDt=null){if(manualDt==null)requestAnimationFrame(frame);let dt=manualDt??Math.min(.05,(now-last)/1000);last=now;drawPreview(now);
+function frame(now,manualDt=null){if(manualDt==null)requestAnimationFrame(frame);let dt=manualDt??Math.min(.05,(now-last)/1000);last=now;drawPreview(now);if(mobileControls.enabled)syncMobile();
 if(reconnectUntil){
  $('reconnectTime').textContent=Math.max(0,Math.ceil((reconnectUntil-now)/1000))+' giây'
  return
@@ -2303,3 +2325,4 @@ function inspectRig(id){
  }
  requestAnimationFrame(draw)
 }
+

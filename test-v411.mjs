@@ -96,9 +96,9 @@ const buttons=[...nav.matchAll(/<button id="([^"]+)"([^>]*)>/g)]
 assert.deepEqual(buttons.filter(([, ,attributes])=>!attributes.includes('hidden')).map(([,id])=>id), ['music','help','gdHub','settings'])
 assert.deepEqual(buttons.map(([,id])=>id).filter(id=>id!=='help'), ['music','gdHub','settings','pause','home'])
 
-assert.match(html, /ui411-comic\.css[^>]*><\/head>/)
-assert.match(html, /game\.mjs\?v=4\.11\.4/)
-assert.match(html, /V4\.11\.4 \u00b7 STAGING/)
+assert.match(html, /ui411-comic\.css[^>]*>/)
+assert.match(html, /game\.mjs\?v=5\.0\.0/)
+assert.match(html, /V5\.0\.0 \u00b7 MOBILE TEST/)
 assert.match(html, /id="initialLoading"/)
 assert.match(html, /initial-loading\.mjs\?v=4\.11\.3/)
 assert.match(html, /id="trainingMenu"/)
@@ -114,3 +114,4 @@ assert.equal(gd.CHARGE_DEFAULTS.smashMaxSeconds,.9)
 const chargeFile=JSON.parse(readFileSync(new URL('./dist/charge-attack-config.json',import.meta.url),'utf8'))
 for(const key of ['maxSeconds','smashMaxSeconds'])assert.equal(chargeFile[key],gd.CHARGE_DEFAULTS[key])
 console.log('PASS V4.11.4 master config, stamina chain, header, loading, and Training Hub')
+
