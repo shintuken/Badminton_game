@@ -201,3 +201,6 @@ button:disabled,select:disabled{opacity:.55;cursor:default}
 #coach .coach-key{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:28px;vertical-align:middle;margin:0 2px 3px;padding:2px 6px 5px;font:900 16px/1 Inter,Segoe UI,sans-serif;letter-spacing:.01em;color:#17283d;background:linear-gradient(#fff 0%,#e5edf8 80%);border:2px solid #142945;border-radius:5px;box-shadow:0 3px 0 #7e8fa9,0 5px 0 #10203a,inset 0 -3px 0 #b3c3d8;text-shadow:0 1px #fff;white-space:nowrap}
 #coach .coach-key-wide{min-width:56px;font-size:13px}
 #coach p{line-height:1.9}#coach #coachNext{line-height:1.55}
+
+/* Keep presentation transforms inside the game viewport; modal remains internally scrollable. */
+#app{overflow:hidden}
