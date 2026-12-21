@@ -1,5 +1,9 @@
 # Shuttle Legends · AI Development Framework V3
 
+## V3.1 — vận hành xuyên nền tảng (22/12/2026)
+Đọc [bootstrap](../AGENTS.md) và [hướng dẫn](v31/GUIDE.md). Sáu cấu hình Codex và sáu Antigravity kế thừa các vai trò V3. Nhánh chuẩn vẫn là `docs/ai-framework-v3`. Cần đọc SHA hiện tại, state V3.1 và backlog V3 trước khi nhận task. Các bản ghi cũ là lịch sử. V3.1 dùng lock hợp tác toàn cục, Git non-fast-forward rejection, không phải ACL và không cấp quyền game. Các Agent chỉ được thực hiện đúng quyền của người dùng và nền tảng. PM đối chiếu ngoài luồng trước cấp khóa. Không sửa game hay deploy trong rollout V3.1.
+
+
 ## Bốn target bắt buộc — xác minh GitHub và cấu hình service 22/12/2026 (GMT+7)
 | Target | Nhánh | Version nhãn | Source game | SHA HEAD | URL |
 |---|---|---|---|---|---|

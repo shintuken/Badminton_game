@@ -1,5 +1,9 @@
 # Bàn giao sang phiên mới
 
+## Tiếp nhận V3.1
+Đọc [AGENTS.md](../../AGENTS.md) và [GUIDE](../v31/GUIDE.md); lấy SHA docs mới nhất, chọn đúng target, đọc task, state lock, report trước. Không nhớ ngày/SHA từ chat làm nguồn chuẩn. Nếu chuyển nền tảng, bàn giao Markdown và lock qua Git, agent mới đọc lại trước khi làm; không giả runtime. Không có quyền Git thì báo SYNC_PENDING. Nếu repo ở nhánh game chưa có AGENTS.md, dùng installer local từ clone docs.
+
+
 ## Bốn target bắt buộc — xác minh GitHub và cấu hình service 22/12/2026 (GMT+7)
 | Target | Nhánh | Version nhãn | Source game | SHA HEAD | URL |
 |---|---|---|---|---|---|

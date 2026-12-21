@@ -1,5 +1,10 @@
 # Trạng thái bàn giao hiện hành — Framework V3
 
+## V3.1 — Cross-Platform Agent Sync
+Thêm bootstrap local, 12 cấu hình agent, CLI Sync Framework/Task/Report, validator Markdown và fixture kiểm thử. [Hướng dẫn](v31/GUIDE.md), [PM report](v31/reports/00_PM.md). State kỹ thuật mới tại [LOCK.json](v31/state/LOCK.json); lock trống chỉ nghĩa chưa có lock V3.1, không chứng minh không có writer ngoài luồng. MASTER_BACKLOG V3 vẫn là nguồn task nghiệp vụ, PM/05 đối chiếu thủ công với state V3.1; không chuyển trạng thái task cũ tự động.
+Render bật auto-deploy cho main, develop và feature/mobile. Giữ nguyên ba refs game; cài bootstrap local có kiểm tra, không commit/push nhánh game. Không đổi nhãn game hoặc deployment. QA gameplay/device vẫn giữ tình trạng cũ.
+
+
 ## Bốn target bắt buộc — xác minh GitHub và cấu hình service 22/12/2026 (GMT+7)
 | Target | Nhánh | Version nhãn | Source game | SHA HEAD | URL |
 |---|---|---|---|---|---|

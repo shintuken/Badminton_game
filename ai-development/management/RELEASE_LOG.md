@@ -1,5 +1,9 @@
 # RELEASE_LOG — Quản lý phiên bản, Staging và Production
 
+## Release Framework V3.1 (không phải release game)
+Chỉ tài liệu/config/tool trên nhánh docs. Không thay đổi release game, không yêu cầu Render deploy. Các nhánh game bật auto-deploy; không push chúng trong đợt rollout. Xem [PM report](../v31/reports/00_PM.md).
+
+
 ## Bốn target bắt buộc — xác minh GitHub và cấu hình service 22/12/2026 (GMT+7)
 | Target | Nhánh | Version nhãn | Source game | SHA HEAD | URL |
 |---|---|---|---|---|---|

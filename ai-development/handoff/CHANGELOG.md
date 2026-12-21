@@ -1,5 +1,11 @@
 # Lịch sử tài liệu
 
+## Framework V3.1 | 22/12/2026
+- Thêm cấu hình agent xuyên nền tảng, bootstrap, công cụ đồng bộ và kiểm tra Markdown; xem [hướng dẫn](../v31/GUIDE.md) và [báo cáo](../v31/reports/00_PM.md).
+- Chỉ thay đổi Framework, không bump game, không deploy, không merge Staging sang Main.
+- Git fixture chạy với remote giả lập; không giả kết quả kiểm thử IDE trực tiếp.
+
+
 ## AV-DIVE · 21/12/2026 — Cập nhật theo V3
 
 Nguồn: [PC Staging `f694167`](https://github.com/shintuken/Badminton_game/blob/f694167254690dbf826916d3123c4b4a48750e38/HOTFIX-AUDIO-VIEWPORT-CHANGELOG.md) · [Mobile Staging `15f4c33`](https://github.com/shintuken/Badminton_game/blob/15f4c3347ae006c3b1c70a4831d291cf4849c501/HOTFIX-AUDIO-VIEWPORT-CHANGELOG.md) · [Agent 01](../reports/V3-DRY/01_FIX_BUG.md) · [Agent 02](../reports/V3-DRY/02_UPDATE_LOGIC.md) · [Agent 03](../reports/V3-DRY/03_UPDATE_VISUAL.md) · [Agent 04](../reports/V3-DRY/04_UPDATE_SOUND.md) · [Agent 05](../reports/V3-DRY/05_DOCUMENTATION.md). SHA theo xác minh PM ở lượt triển khai trước; lượt V3-DRY không truy vấn lại GitHub/Render hoặc test thiết bị.

@@ -1,5 +1,9 @@
 # AGENT_LOCK — V3: Sổ điều phối khóa và chống conflict
 
+## V3.1 — trạng thái kỹ thuật
+[LOCK.json](../v31/state/LOCK.json) là nguồn chuẩn lock máy đọc của giao thức V3.1; [LOCK.md](../v31/state/LOCK.md) là mirror trong cùng commit. Sổ này giữ chính sách và lịch sử, không dùng làm mutex song song. Một lock toàn cục; PM kiểm tra người viết ngoài luồng, task/scope/approval trước khi cấp. Không tự hết hạn/reclaim. Quyền READ_ONLY/PATCH_LOCAL là giao thức hợp tác, không phải quyền GitHub; GitHub ACL/branch protection vẫn cần quản trị riêng. Conflict ref/SHA thì dừng, Sync Framework lại, không force-push.
+
+
 **Quy định bắt buộc:** mỗi task và report ghi TARGET (một hoặc nhiều ID trong bốn target), branch + SHA, source/route, quyền, impacted/unaffected/N/A, QA từng target. Nếu người dùng không rõ target, hỏi Product Owner trước khi sửa code hoặc deploy. Không tự mở rộng qua target khác. Mọi thay đổi shared module hoặc main cần đánh giá ảnh hưởng cả Main PC và Main Mobile; deploy main là deploy chung, không được gọi là deploy riêng PC/Mobile. Production cần approval đúng candidate và scope, không tự merge Staging sang main. Chỉ PM cập nhật master state và phối hợp Agent 05. Nhánh `docs/ai-framework-v3` dùng cho hồ sơ Markdown chung, không phải nhánh game, không gắn Render; không merge vào nhánh game chỉ vì đồng bộ tài liệu.
 
 - TARGET: PROD-PC / PROD-MOBILE / STG-PC / STG-MOBILE (chọn chính xác; thiếu thì hỏi).

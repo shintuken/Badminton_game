@@ -1,5 +1,9 @@
 # MASTER_BACKLOG — Hàng đợi công việc Shuttle Legends
 
+## V3.1 — TASK FRAMEWORK-031
+Task nội bộ Framework; phạm vi docs/config/tool/test, không đụng source cả bốn target. PM/05 đối chiếu task nghiệp vụ trong backlog này với [state và report V3.1](../v31/). Không tự đóng task gameplay hay coi lock mới là phê duyệt code. Cài bootstrap local theo [hướng dẫn](../v31/GUIDE.md). Kiểm thử thực tế IDE Antigravity/Codex còn cần xác nhận trên máy của Thanh.
+
+
 **Quy định bắt buộc:** mỗi task và report ghi TARGET (một hoặc nhiều ID trong bốn target), branch + SHA, source/route, quyền, impacted/unaffected/N/A, QA từng target. Nếu người dùng không rõ target, hỏi Product Owner trước khi sửa code hoặc deploy. Không tự mở rộng qua target khác. Mọi thay đổi shared module hoặc main cần đánh giá ảnh hưởng cả Main PC và Main Mobile; deploy main là deploy chung, không được gọi là deploy riêng PC/Mobile. Production cần approval đúng candidate và scope, không tự merge Staging sang main. Chỉ PM cập nhật master state và phối hợp Agent 05. Nhánh `docs/ai-framework-v3` dùng cho hồ sơ Markdown chung, không phải nhánh game, không gắn Render; không merge vào nhánh game chỉ vì đồng bộ tài liệu.
 
 - TARGET: PROD-PC / PROD-MOBILE / STG-PC / STG-MOBILE (chọn chính xác; thiếu thì hỏi).
