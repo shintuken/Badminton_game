@@ -120,6 +120,7 @@ export function mountMobileControls({move,press,release,cancel,advance}){
   root.querySelector('.mobile-actions').hidden=!live
   const ult=root.querySelector('.mobile-ult'),dash=root.querySelector('.mobile-dash')
   ult.disabled=auto||rage<100;ult.classList.toggle('ready',rage>=100&&!auto);const ultText=auto?'AUTO':'ULTI';if(ult.textContent!==ultText)ult.textContent=ultText
+  ult.dataset.hudStatus=auto?'':Math.floor(rage)+'%';dash.dataset.hudStatus=charges+'/3';
   dash.disabled=charges<=0;const dashText=charges?'LƯỚT':'HỒI';if(dash.textContent!==dashText)dash.textContent=dashText
   // Authoritative charge only, no second clock or change to gameplay charge timing.
   for(const [action,key] of [['clear',4],['smash',5]]){

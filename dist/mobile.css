@@ -321,3 +321,60 @@
 /* Mobile match: prevent browser zoom/overscroll without altering render resolution. */
 html.sl-mobile-match,html.sl-mobile-match body{overscroll-behavior:none}
 .sl-mobile-match #world,.sl-mobile-match #mobileControls,.sl-mobile-match #hud{touch-action:none;-webkit-touch-callout:none}
+
+/* V5.0.7 — approved server HUD config; landscape match only. */
+@media (orientation:landscape){
+ .sl-mobile-match #mobileControls .mobile-actions{position:static;display:contents}
+ .sl-mobile-match #mobileControls .mobile-stick,
+ .sl-mobile-match #mobileControls .mobile-actions button{
+  position:fixed;left:var(--hud-x);top:var(--hud-y);width:var(--hud-w);height:var(--hud-h);
+  right:auto;bottom:auto;min-width:0;aspect-ratio:auto;transform:translate(-50%,-50%);
+  border:1.5px solid #c3e3f7b0;box-shadow:0 2px 4px #0b172b66;isolation:isolate
+ }
+ .sl-mobile-match #mobileControls .mobile-stick{background:rgb(12 32 53 / var(--hud-o));box-shadow:none}
+ .sl-mobile-match #mobileControls .mobile-stick::before{inset:0}
+ .sl-mobile-match #mobileControls .mobile-actions button{background:rgb(23 55 83 / var(--hud-o));font-size:clamp(11px,3.6vh,17px);line-height:1.1;opacity:1}
+ .sl-mobile-match #mobileControls .mobile-actions .mobile-clear{background:rgb(15 85 122 / var(--hud-o))}
+ .sl-mobile-match #mobileControls .mobile-actions .mobile-smash{background:rgb(158 64 52 / var(--hud-o))}
+ .sl-mobile-match #mobileControls .mobile-actions .mobile-ult{background:rgb(100 75 150 / var(--hud-o))}
+ .sl-mobile-match #mobileControls .mobile-actions button small{display:none}
+ .sl-mobile-match #mobileControls .mobile-actions button[data-hud-status]::before{content:attr(data-hud-status);font-size:.68em;grid-row:2;opacity:.95}
+ .sl-mobile-match #mobileControls .mobile-actions button:disabled{filter:saturate(.55);color:#c3cad5}
+ .sl-mobile-match #mobileControls .mobile-actions button.held{transform:translate(-50%,-50%) scale(.93)}
+ .sl-mobile-match #app:has(#hud:not([hidden]))>header{position:fixed;inset:auto;left:var(--menu-x,auto);top:var(--menu-y,auto)}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #matchMenuToggle{position:fixed;left:var(--hud-x);top:var(--hud-y);width:var(--hud-w);height:var(--hud-h);transform:translate(-50%,-50%);background:rgb(12 28 44 / var(--hud-o))}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #matchMenuPanel{position:fixed;top:max(50px,calc(env(safe-area-inset-top) + 48px));right:max(4px,env(safe-area-inset-right))}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .score-top{
+  position:fixed;left:var(--hud-x);top:var(--hud-y);right:auto;bottom:auto;transform:translate(-50%,-50%);
+  width:var(--hud-w);height:auto;min-height:var(--hud-h);grid-template-columns:1fr 1fr;gap:2px 7px;padding:3px 6px;
+  background:rgb(11 24 37 / var(--hud-o));border:1px solid #8aa7b9;border-radius:7px
+ }
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .score-top .scoreboard44{grid-column:1/-1;grid-row:1;width:100%}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .scoreboard44 .score-main,
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .scoreboard44 #setHistory{grid-template-columns:1fr 16px 1fr}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .scoreboard44 .score-side{display:flex;align-items:center;justify-content:space-between;gap:2px}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .scoreboard44 .side-1{flex-direction:row-reverse}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .scoreboard44 .score-side strong{position:static;width:auto;height:auto;clip-path:none;font:700 clamp(8px,2.4vh,11px)/1 Arial;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .scoreboard44 .score-point{font-size:clamp(17px,5.4vh,25px)}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .scoreboard44 #setLabel{display:none}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .scoreboard44 .score-middle{display:grid;place-items:center}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .scoreboard44 #setHistory{padding:1px 0 0}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .scoreboard44 .set-pip{width:6px;height:6px;border-width:1px}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .score-top .fighter,
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .score-top .fighter.right{display:block;grid-row:2;width:100%;padding:0}
+ .sl-mobile-match #app #hud .score-top .fighter .rage-portrait,
+ .sl-mobile-match #app #hud .score-top .fighter .dash-pill,
+ .sl-mobile-match #app #hud .score-top .fighter .who strong,
+ .sl-mobile-match #app #hud .score-top .fighter .who small,
+ .sl-mobile-match #app #hud .score-top .fighter .rage-label{display:none}
+ .sl-mobile-match #app #hud .score-top .fighter .fighter-details{display:grid;grid-template-columns:1fr 1fr!important;gap:3px}
+ .sl-mobile-match #app #hud .score-top .fighter .who{display:block;grid-column:1}
+ .sl-mobile-match #app #hud .score-top .fighter .fighter-status{display:block;margin:0}
+ .sl-mobile-match #app #hud .score-top .fighter .rage-bar{grid-row:1;grid-column:2!important}
+ .sl-mobile-match #app #hud .score-top .fighter .bar{height:3px}
+ .sl-mobile-match #app #hud #rally{display:none}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #pingBadge{top:54px;font-size:9px}
+}
+@media (orientation:landscape){
+ .sl-mobile-match #mobileControls .mobile-actions .mobile-dash,.sl-mobile-match #mobileControls .mobile-actions .mobile-ult{width:var(--hud-w);height:var(--hud-h);min-width:0}
+}

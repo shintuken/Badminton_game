@@ -1,4 +1,5 @@
-import {mountMobileControls} from './mobile-controls.mjs?v=5.0.5-zoom.1'
+import {HUD_CONFIG,mountHudLayout} from './mobile-hud-config.mjs?v=5.0.7'
+import {mountMobileControls} from './mobile-controls.mjs?v=5.0.7'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
@@ -498,6 +499,7 @@ function broadcast(type,i,d,p){
  flow.scored(type,i,mode!=='online'&&settings.replays)
 }
 function resetCamera(){
+ camera.zoom=1;camera.updateProjectionMatrix()
  camBase.copy(defaultCam);camera.position.copy(defaultCam);camera.lookAt(0,.1,cameraLookZ())
  playLayer.position.set(0,0,0);$('vista').style.transform=''
  net.visible=true;$('hud').classList.remove('finishing')
@@ -1607,7 +1609,9 @@ function updateHUD(){
   dash.title=dash.textContent
   f.querySelector('.stamina-bar i').style.width=a.stamina+'%'
  }
- scoreboard.render(scoreboardState(match,mode,isGuest()),settings.effects&&!tape.playing&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)
+ const scoreState=scoreboardState(match,mode,isGuest());
+ scoreboard.render(scoreState,settings.effects&&!tape.playing&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+ if(mobileControls.enabled)for(const [slot,player] of scoreState.players.entries()){const label=$('scoreName'+slot);if(label.textContent!==player.name)label.textContent=player.name;}
 }
 function modal(content){if(tape.playing)return;setMatchMenu(false);if(mode!=='online'&&match&&screen==='game'){pausedFromModal ||= !match.paused;match.paused=true}clearControls();$('modalContent').innerHTML=content
  if(flow.stage==='result'&&tape.clip.length>1&&content.includes('class="modal-actions"')&&!content.includes('id="leave"')){
@@ -1836,6 +1840,7 @@ const mobileControls=mountMobileControls({
  cancel:()=>{if(!match)return;if(isGuest())sendGuestInput('cancel');else match.cancelInput(0)},
  advance:()=>{if(match&&flow.stage==='celebration'){if(mode==='online')online.skipFlow();if(!isGuest())present(0,true)}}
 })
+const mobileHud=mobileControls.enabled?mountHudLayout(document,window):null;
 function syncMobile(){
  const p=match?.p[localSlot()]
  mobileControls.sync({matchActive:!!match&&screen==='game',matchVisible:!!match&&screen==='game'&&mode!=='duo'&&$('modal').hidden&&!reconnectUntil&&!tape.playing,
@@ -1856,7 +1861,12 @@ function updateChargeHUD(){
   const height=models[i]?.userData.glb?.root.visible?(p.id===3?1.76:1.68):1.75;
   chargeProjection.set(p.x,height*(mobileControls.enabled?1.12:1),p.z).project(camera);
   chargeTop.set(p.x,0,p.z).project(camera);
-  const size=Math.max(48,Math.min(112,Math.abs(chargeTop.y-chargeProjection.y)*innerHeight*.48));
+  let size=Math.max(48,Math.min(112,Math.abs(chargeTop.y-chargeProjection.y)*innerHeight*.48));
+  if(mobileHud&&i===localSlot()){
+   const c=HUD_CONFIG.controls[7],r=mobileHud.safe();
+   if(r?.width){const x=(chargeTop.x+1)*innerWidth/2+(c.x-50)*r.width/100,y=(1-chargeTop.y)*innerHeight/2+(c.y-79)*r.height/100;size*=c.s/100;el.style.width=size+'px';el.style.height=size+'px';el.style.opacity=c.o/100;el.style.left=clamp(x,r.left+size/2,r.right-size/2)+'px';el.style.top=clamp(y,r.top+size/2,r.bottom-size/2)+'px';continue;}
+  }
+  el.style.opacity='';
   el.style.width=size+'px';el.style.height=size+'px';
   el.style.left=Math.min(innerWidth-size*.52,(chargeProjection.x+1)*innerWidth/2+size*.28)+'px';
   el.style.top=((1-chargeProjection.y)*innerHeight/2+size*.66)+'px';
@@ -1867,9 +1877,11 @@ if(reconnectUntil){
  $('reconnectTime').textContent=Math.max(0,Math.ceil((reconnectUntil-now)/1000))+' giây'
  return
 }
-if(!match){chargeNodes.forEach(el=>el.hidden=true);return}
+if(!match){if(camera.zoom!==1){camera.zoom=1;camera.updateProjectionMatrix()}chargeNodes.forEach(el=>el.hidden=true);return}
 serviceZone.visible=match.phase==='serve'&&!tape.playing
 serviceZone.position.z=match.server?-4:4
+const focusZoom=mobileControls.enabled&&screen==='game'&&innerWidth>innerHeight&&!cut&&!tape.playing&&!['celebration','result'].includes(flow.stage)?Math.min(HUD_CONFIG.cameraScale,innerWidth/innerHeight/1.35):1;
+if(camera.zoom!==focusZoom){camera.zoom=focusZoom;camera.updateProjectionMatrix()}
 const showing=showFrame(dt,now)
 if(!showing){
  const frozen=freeze>0
