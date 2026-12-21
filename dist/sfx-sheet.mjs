@@ -5,7 +5,7 @@
 export const SFX_SHEET = {
   // === 1. Đánh & Đập cầu ===
   hit_light: {
-    label: 'Đánh cầu thường (Phông / Tạt / Giao)',
+    label: 'Đánh cầu thường (Phông / Giao)',
     mode: 'random', active: 0, volume: 0.85, rate: 1.02,
     files: [
       'audio/hit/sfx_badminton_racket_smash_04_tight.wav',
@@ -13,13 +13,31 @@ export const SFX_SHEET = {
       'audio/hit/sfx_badminton_racket_smash_11_deep_string.wav',
     ],
   },
+  hit_drive: {
+    label: 'Tạt cầu (Drive)',
+    mode: 'random', active: 0, volume: 0.85, rate: 1.0,
+    files: [
+      'audio/hit-v3/sfx_drive_01.wav',
+      'audio/hit-v3/sfx_drive_02.wav',
+      'audio/hit-v3/sfx_drive_03.wav',
+    ],
+  },
   hit_heavy: {
     label: 'Đập cầu mạnh (Smash / Charged / Ult)',
-    mode: 'random', active: 0, volume: 1.05, rate: 0.96,
+    mode: 'random', active: 0, volume: 1.05, rate: 1.0,
     files: [
-      'audio/hit/sfx_badminton_racket_smash_03_deep.wav',
-      'audio/hit/sfx_badminton_racket_smash_08_deep_snap.wav',
-      'audio/hit/sfx_badminton_racket_smash_11_deep_string.wav',
+      'audio/hit-v3/sfx_smash_01.wav',
+      'audio/hit-v3/sfx_smash_02.wav',
+      'audio/hit-v3/sfx_smash_03.wav',
+    ],
+  },
+  hit_perfect_smash: {
+    label: 'Đập cầu Perfect',
+    mode: 'random', active: 0, volume: 1.05, rate: 1.0,
+    files: [
+      'audio/hit-v3/sfx_perfect_smash_01.wav',
+      'audio/hit-v3/sfx_perfect_smash_02.wav',
+      'audio/hit-v3/sfx_perfect_smash_03.wav',
     ],
   },
   drop: {
