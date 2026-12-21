@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {joystickVector} from './dist/mobile-controls.mjs'
+import {joystickVector,stableJoystick} from './dist/mobile-controls.mjs'
 import {Match} from './dist/engine.mjs'
 import {readFileSync} from 'node:fs'
 assert.deepEqual(joystickVector(0,0,40),[0,0])
@@ -7,6 +7,10 @@ assert.deepEqual(joystickVector(3,2,40),[0,0])
 assert.deepEqual(joystickVector(40,0,40),[1,0])
 assert.deepEqual(joystickVector(-30,-40,40),[-.6,-.8])
 assert.deepEqual(joystickVector(0,40,40),[0,1])
+assert.deepEqual(joystickVector(40,0,0),[0,0])
+assert.deepEqual(stableJoystick(6,0,40,false),[0,0])
+assert.deepEqual(stableJoystick(6,0,40,true),[1,0])
+assert.deepEqual(stableJoystick(3,0,40,true),[0,0])
 const m=new Match([0,1],'duo')
 m.press(0,4)
 assert.equal(m.phase,'rally')
@@ -19,7 +23,7 @@ console.log('PASS mobile direction, existing serve/charge/cancel, guest analog i
 // Exercise actual pointer handlers using a tiny DOM double (no browser required).
 const {mountMobileControls}=await import('./dist/mobile-controls.mjs')
 class Element{
- constructor(){this.hidden=false;this.disabled=false;this.dataset={};this.style={};this.handlers={};this.classes=new Set();this.classList={add:k=>this.classes.add(k),remove:k=>this.classes.delete(k),toggle:(k,v)=>v?this.classes.add(k):this.classes.delete(k)}}
+ constructor(){this.hidden=false;this.disabled=false;this.dataset={};this.style={setProperty:(k,v)=>this.style[k]=v};this.handlers={};this.classes=new Set();this.classList={add:k=>this.classes.add(k),remove:k=>this.classes.delete(k),toggle:(k,v)=>v?this.classes.add(k):this.classes.delete(k)}}
  addEventListener(k,fn){(this.handlers[k]??=[]).push(fn)}
  fire(k,id,x=0,y=0){for(const fn of this.handlers[k]||[])fn({pointerId:id,clientX:x,clientY:y,preventDefault(){}})}
  setPointerCapture(){}
@@ -44,8 +48,25 @@ assert.equal(ui.held('clear'),true);assert.deepEqual(moves.at(-1),[-.6,.8])
 buttons[3].fire('pointerdown',3);assert.deepEqual(calls,['press:clear'])
 buttons[2].fire('pointerup',2);assert.deepEqual(calls,['press:clear','release:clear'])
 buttons[3].fire('pointerdown',3);buttons[3].fire('pointercancel',3)
-assert.deepEqual(calls,['press:clear','release:clear','press:smash','cancel']);assert.deepEqual(moves.at(-1),[0,0])
+assert.deepEqual(calls,['press:clear','release:clear','press:smash','cancel']);assert.deepEqual(moves.at(-1),[-.6,.8])
+stick.fire('pointercancel',1);assert.deepEqual(moves.at(-1),[0,0])
 buttons[2].fire('pointerdown',4);ui.sync({matchVisible:true,canPlay:false})
 assert.equal(ui.held('clear'),false);assert.equal(calls.at(-1),'cancel')
 buttons[2].fire('pointerup',4);assert.equal(calls.at(-1),'cancel')
 console.log('PASS multi-pointer movement + charge, dual-shot exclusion, cancel, state transition')
+
+ui.sync({matchVisible:true,canPlay:true,rage:100,charges:1,chargeKey:4,chargePower:.5})
+assert.equal(buttons[2].style['--charge-progress'],'180deg')
+assert(buttons[2].classes.has('charging'))
+ui.sync({matchVisible:true,canPlay:true,rage:100,charges:1,chargeKey:4,chargePower:1})
+assert(buttons[2].classes.has('full-charge'))
+ui.sync({matchVisible:true,canPlay:true,rage:100,charges:1})
+assert(!buttons[2].classes.has('charging'))
+stick.fire('pointerdown',5,80,50);buttons[3].fire('pointerdown',6)
+stick.fire('lostpointercapture',5);assert(ui.held('smash'));assert.deepEqual(moves.at(-1),[0,0])
+window.fire('pointerup',6);assert(!ui.held('smash'));assert.equal(calls.at(-1),'release:smash')
+buttons[2].fire('pointerdown',7);buttons[0].fire('pointerdown',8)
+buttons[0].fire('pointercancel',8);assert(ui.held('clear'))
+innerHeight=900;ui.sync({matchVisible:true,canPlay:true})
+assert(root.hidden);assert(!ui.held('clear'));assert.equal(calls.at(-1),'cancel')
+console.log('PASS V5.0.2 hysteresis, independent pointer cancellation, global release, charge ring and rotation')

@@ -1,4 +1,4 @@
-import {mountMobileControls} from './mobile-controls.mjs'
+import {mountMobileControls} from './mobile-controls.mjs?v=5.0.2'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
@@ -1816,7 +1816,7 @@ const mobileControls=mountMobileControls({
 function syncMobile(){
  const p=match?.p[localSlot()]
  mobileControls.sync({matchVisible:!!match&&screen==='game'&&mode!=='duo'&&$('modal').hidden&&!reconnectUntil&&!tape.playing,
- canPlay:touchAllowed(),canAdvance:!!match&&flow.stage==='celebration'&&!cut,rage:p?.rage,charges:p?.charges,auto:p?.id===1})
+ canPlay:touchAllowed(),canAdvance:!!match&&flow.stage==='celebration'&&!cut,rage:p?.rage,charges:p?.charges,auto:p?.id===1,chargeKey:p?.chargeInput?.key,chargePower:attackCharge(p,match?.phase)})
 }
 if(!inviteCode&&!new URLSearchParams(location.search).has('art-review')&&!new URLSearchParams(location.search).has('defense-review')&&!new URLSearchParams(location.search).has('dive-review'))showMain();else {$('mainMenu').hidden=true;selectUI();}let last=performance.now(),hudTick=0;
 document.addEventListener('sl-initial-ready',scheduleWarm);document.addEventListener('visibilitychange',scheduleWarm);

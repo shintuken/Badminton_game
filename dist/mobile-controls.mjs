@@ -1,7 +1,11 @@
 // Mobile-only touch adapter. No mutations to combat rules or keyboard bindings.
 export function joystickVector(dx,dz,radius,dead=.14){
  const length=Math.hypot(dx,dz)
- return length<=radius*dead||!Number.isFinite(length)?[0,0]:[+(dx/length).toFixed(3),+(dz/length).toFixed(3)]
+ return !Number.isFinite(radius)||radius<=0||length<=radius*dead||!Number.isFinite(length)?[0,0]:[+(dx/length).toFixed(3),+(dz/length).toFixed(3)]
+}
+// 18% engage, 10% release: avoid flicker near the center while keeping full movement speed.
+export function stableJoystick(dx,dz,radius,engaged=false){
+ return joystickVector(dx,dz,radius,engaged ? .10 : .18)
 }
 export function mountMobileControls({move,press,release,cancel,advance}){
  const enabled=new URLSearchParams(location.search).get('mobile')==='1'||matchMedia('(pointer:coarse)').matches
@@ -15,27 +19,35 @@ export function mountMobileControls({move,press,release,cancel,advance}){
  document.getElementById('app').append(rotate)
  const stick=root.querySelector('.mobile-stick'),knob=stick.firstElementChild,next=root.querySelector('.mobile-next')
  const active=new Map()
- let stickId=null,shown=false,live=false
+ let stickId=null,shown=false,live=false,engaged=false
+ const capture=(el,id)=>{try{el.setPointerCapture(id)}catch{ /* window fallback below */ }}
+ const releaseCapture=(el,id)=>{try{if(el.hasPointerCapture?.(id))el.releasePointerCapture(id)}catch{}}
  const applyStick=e=>{
   const r=stick.getBoundingClientRect(),radius=r.width*.36
+  if(!radius||!Number.isFinite(radius))return
   const dx=e.clientX-r.left-r.width/2,dz=e.clientY-r.top-r.height/2,n=Math.hypot(dx,dz),scale=n>radius?radius/n:1
   knob.style.transform='translate('+dx*scale+'px,'+dz*scale+'px)'
-  move(joystickVector(dx,dz,radius))
+  const dir=stableJoystick(dx,dz,radius,engaged);engaged=dir.some(Boolean);move(dir)
+  stick.classList.toggle('engaged',engaged)
  }
  function reset(){
   const had=stickId!==null||active.size>0
-  stickId=null;active.clear();knob.style.transform='';move([0,0])
+  const oldStick=stickId,oldActions=[...active];stickId=null;active.clear();engaged=false;knob.style.transform='';move([0,0]);stick.classList.remove('engaged')
+  if(oldStick!==null)releaseCapture(stick,oldStick)
+  for(const [id,action] of oldActions){const b=buttonByAction.get(action);if(b)releaseCapture(b,id)}
   root.querySelectorAll('.held').forEach(el=>el.classList.remove('held'))
   return had
  }
  function abort(){if(reset())cancel()}
  const canUse=()=>shown&&live
- stick.addEventListener('pointerdown',e=>{if(!canUse()||stickId!==null)return;e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(e.pointerId);applyStick(e)})
+ const lastPower=new Map()
+ const buttonByAction=new Map([...root.querySelectorAll('[data-touch]')].map(b=>[b.dataset.touch,b]))
+ stick.addEventListener('pointerdown',e=>{if(!canUse()||stickId!==null)return;e.preventDefault();stickId=e.pointerId;capture(stick,e.pointerId);applyStick(e)})
  stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId&&canUse())applyStick(e)})
- function endStick(e){if(e.pointerId!==stickId)return;stickId=null;knob.style.transform='';move([0,0])}
+ function endStick(e){if(e.pointerId!==stickId)return;stickId=null;engaged=false;knob.style.transform='';stick.classList.remove('engaged');move([0,0]);releaseCapture(stick,e.pointerId)}
  stick.addEventListener('pointerup',endStick)
- stick.addEventListener('pointercancel',e=>{if(e.pointerId===stickId)abort()})
- stick.addEventListener('lostpointercapture',e=>{if(e.pointerId===stickId)abort()})
+ stick.addEventListener('pointercancel',endStick)
+ stick.addEventListener('lostpointercapture',endStick)
  for(const b of root.querySelectorAll('[data-touch]')){
   const action=b.dataset.touch
   b.addEventListener('pointerdown',e=>{
@@ -43,16 +55,26 @@ export function mountMobileControls({move,press,release,cancel,advance}){
    e.preventDefault()
    // Prevent overlapping charge buttons, but allow joystick + charge + dash.
    if(['clear','smash'].includes(action)&&[...active.values()].some(a=>a==='clear'||a==='smash'))return
-   active.set(e.pointerId,action);b.setPointerCapture(e.pointerId);b.classList.add('held');press(action)
+   active.set(e.pointerId,action);capture(b,e.pointerId);b.classList.add('held');press(action)
   })
-  b.addEventListener('pointerup',e=>{if(active.get(e.pointerId)!==action)return;e.preventDefault();active.delete(e.pointerId);b.classList.remove('held');if(canUse())release(action)})
-  for(const type of ['pointercancel','lostpointercapture'])b.addEventListener(type,e=>{if(active.has(e.pointerId))abort()})
+  b.addEventListener('pointerup',e=>endAction(e,false))
+  for(const type of ['pointercancel','lostpointercapture'])b.addEventListener(type,e=>endAction(e,true))
  }
+ function endAction(e,cancelled){
+  const action=active.get(e.pointerId);if(!action)return
+  const b=buttonByAction.get(action);active.delete(e.pointerId);b.classList.remove('held')
+  releaseCapture(b,e.pointerId)
+  if(cancelled){if(['clear','smash'].includes(action))cancel();return}
+  if(canUse())release(action)
+ }
+ // Capture failures and releases outside controls must not leave stuck input.
+ window.addEventListener('pointerup',e=>{endStick(e);endAction(e,false)})
+ window.addEventListener('pointercancel',e=>{endStick(e);endAction(e,true)})
  next.addEventListener('click',advance)
  root.addEventListener('contextmenu',e=>e.preventDefault())
  window.addEventListener('blur',abort)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)abort()})
- return {enabled,reset,held:action=>[...active.values()].includes(action),sync({matchVisible,canPlay,canAdvance,rage=0,charges=0,auto=false}){
+ return {enabled,reset,held:action=>[...active.values()].includes(action),sync({matchVisible,canPlay,canAdvance,rage=0,charges=0,auto=false,chargeKey=null,chargePower=null}){
   const portrait=enabled&&innerHeight>innerWidth
   const show=enabled&&matchVisible&&!portrait
   if((shown&&!show)||(live&&!canPlay))abort()
@@ -63,7 +85,16 @@ export function mountMobileControls({move,press,release,cancel,advance}){
   stick.hidden=!live
   root.querySelector('.mobile-actions').hidden=!live
   const ult=root.querySelector('.mobile-ult'),dash=root.querySelector('.mobile-dash')
-  ult.disabled=auto||rage<100;ult.classList.toggle('ready',rage>=100&&!auto);ult.textContent=auto?'AUTO':'ULTI'
-  dash.disabled=charges<=0;dash.textContent=charges?'LƯỚT':'HỒI'
+  ult.disabled=auto||rage<100;ult.classList.toggle('ready',rage>=100&&!auto);const ultText=auto?'AUTO':'ULTI';if(ult.textContent!==ultText)ult.textContent=ultText
+  dash.disabled=charges<=0;const dashText=charges?'LƯỚT':'HỒI';if(dash.textContent!==dashText)dash.textContent=dashText
+  // Authoritative charge only, no second clock or change to gameplay charge timing.
+  for(const [action,key] of [['clear',4],['smash',5]]){
+   const b=buttonByAction.get(action),power=live&&chargeKey===key&&Number.isFinite(chargePower)?Math.max(0,Math.min(1,chargePower)):null
+   if(lastPower.has(action)&&lastPower.get(action)===power)continue
+   lastPower.set(action,power)
+   b.classList.toggle('charging',power!==null)
+   b.classList.toggle('full-charge',power===1)
+   b.style.setProperty?.('--charge-progress',((power??0)*360)+'deg')
+  }
  }}
 }
