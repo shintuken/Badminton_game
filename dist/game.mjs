@@ -1,4 +1,4 @@
-import {mountMobileControls} from './mobile-controls.mjs?v=5.0.3'
+import {mountMobileControls} from './mobile-controls.mjs?v=5.0.4'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
@@ -371,7 +371,7 @@ introKeys()
 const labels=['Lên','Trái','Xuống','Phải','Phông / Bỏ nhỏ / Giao cầu','Tấn công','Tuyệt kỹ (100 nộ)']
 const playMusic=soundtrack(()=>match,settings)
 let musicStarted=false
-function musicLabel(){$('music').textContent=musicStarted&&settings.music?'♫ Tắt nhạc':'♫ Bật nhạc'}
+function musicLabel(){const on=!!(musicStarted&&settings.music);$('music').textContent=on?'♫ Tắt nhạc':'♫ Bật nhạc';$('music').setAttribute('aria-pressed',String(on));$('music').title=on?'Tắt nhạc':'Bật nhạc'}
 function firstMusic(e){if(e.target===$('music'))return;musicStarted=true;musicLabel()}
 addEventListener('pointerdown',firstMusic);addEventListener('keydown',firstMusic)
 $('music').onclick=()=>{if(musicStarted&&settings.music){settings.lastMusic=settings.music;settings.music=0}else settings.music=settings.lastMusic||settings.music||.32;musicStarted=true;playMusic();musicLabel();savePrefs()}

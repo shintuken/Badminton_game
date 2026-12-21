@@ -217,3 +217,33 @@
  .sl-mobile #mobileControls .mobile-actions{grid-template-columns:repeat(2,clamp(68px,22vh,80px));gap:7px}
  .sl-mobile #mobileControls .mobile-stick{width:clamp(94px,32vh,112px)}
 }
+
+/* V5.0.4: floating match toolbar, no full-width header over the court. */
+@media (orientation:landscape) {
+ .sl-mobile #app:has(#hud:not([hidden]))>header{
+  inset:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) auto auto;
+  width:auto;height:auto;padding:0;background:none;border:0;box-shadow:none;z-index:4;pointer-events:none
+ }
+ .sl-mobile #app:has(#hud:not([hidden]))>header .brand,
+ .sl-mobile #app:has(#hud:not([hidden]))>header #help,
+ .sl-mobile #app:has(#hud:not([hidden]))>header #gdHub{display:none!important}
+ .sl-mobile #app:has(#hud:not([hidden]))>header .nav{display:flex;gap:4px;pointer-events:none}
+ .sl-mobile #app:has(#hud:not([hidden]))>header .nav button{
+  width:32px;height:32px;min-height:0;padding:0;border:1px solid #92b7d0aa;border-radius:6px;
+  background:#11243bd9;box-shadow:0 2px 3px #0006;color:#eef7ff;font-size:0;
+  line-height:1;display:grid;place-items:center;position:relative;pointer-events:auto;touch-action:manipulation
+ }
+ .sl-mobile #app:has(#hud:not([hidden]))>header .nav button[hidden]{display:none!important}
+ .sl-mobile #app:has(#hud:not([hidden]))>header .nav button::before{font:700 18px/1 Arial,sans-serif}
+ .sl-mobile #app:has(#hud:not([hidden]))>header #music::before{content:'♫'}
+ .sl-mobile #app:has(#hud:not([hidden]))>header #music[aria-pressed=false]{color:#91a5b8}
+ .sl-mobile #app:has(#hud:not([hidden]))>header #music[aria-pressed=false]::after{content:'';position:absolute;width:20px;height:2px;background:currentColor;transform:rotate(-43deg)}
+ .sl-mobile #app:has(#hud:not([hidden]))>header #settings::before{content:'⚙'}
+ .sl-mobile #app:has(#hud:not([hidden]))>header #pause::before{content:'Ⅱ'}
+ .sl-mobile #app:has(#hud:not([hidden]))>header #pause:disabled{opacity:.42}
+ .sl-mobile #app:has(#hud:not([hidden]))>header #home{background:#682d3cdd}
+ .sl-mobile #app:has(#hud:not([hidden]))>header #home::before{content:'⌂'}
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top{top:max(4px,env(safe-area-inset-top))}
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top .fighter.right{top:36px}
+ .sl-mobile #app:has(#hud:not([hidden])) #pingBadge{top:max(62px,calc(env(safe-area-inset-top) + 58px))}
+}
