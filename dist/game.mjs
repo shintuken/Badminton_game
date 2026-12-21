@@ -1,4 +1,4 @@
-import {mountMobileControls} from './mobile-controls.mjs?v=5.0.2'
+import {mountMobileControls} from './mobile-controls.mjs?v=5.0.3'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
@@ -704,6 +704,9 @@ function updateHero(i,dt,time){
 
  const glb=m.userData.glb
  const useGlb=!!glb
+ // Visual size only — match coordinates, reach, physics and animation timing are unchanged.
+ const visualScale=mobileControls.enabled?1.12:1
+ rig.root.scale.setScalar(visualScale)
  rig.root.visible=!useGlb
  if(glb){
   glb.root.visible=useGlb
@@ -716,7 +719,7 @@ function updateHero(i,dt,time){
    if(diveProgress!==null&&diveName&&!reacting){
     m.rotation.y=directional&&glb.actions?.[directional.name]?directional.yaw:Math.atan2(direction?.[0]||0,direction?.[1]||-1)
     m.rotation.x=m.rotation.z=0
-    glb.root.position.set(0,.074,0);glb.root.rotation.set(0,0,0);glb.root.scale.setScalar(1)
+    glb.root.position.set(0,.074,0);glb.root.rotation.set(0,0,0);glb.root.scale.setScalar(visualScale)
     animateGLB(glb,dt,diveName,0,diveProgress,false,true)
     // Refresh skin bind transforms before measuring the current pose.
     groundDive(glb.root)
@@ -807,7 +810,7 @@ function updateHero(i,dt,time){
    const twist=smashClip?smashPose.twist:bh?(.42*poseWind-(strong?1.05:.65*finish)*follow):(-.52*poseWind+(strong?1.15:.68*finish)*follow)
    const roll=(defense?.roll||0)*dw*ds-turnLean-.08*side*run*(1-dive)-.12*(low||smashClip?0:strike)*(bh?-1:1)+.05*Math.sin(time*5+p.id)*wonPoint
    glb.root.rotation.set(pitch,twist+.08*step*run*fwdRun*(1-dive),roll)
-   glb.root.scale.set(sx,sy,sx)
+   glb.root.scale.set(sx*visualScale,sy*visualScale,sx*visualScale)
 
    if(glb.bones){
     const poseBone=(name,rx=0,ry=0,rz=0,undoThigh=0)=>{
@@ -856,7 +859,7 @@ function updateHero(i,dt,time){
    if(reacting){
     glb.root.position.set(0,courtY+pose.hop,0)
     glb.root.rotation.set(pose.pitch,pose.yaw,pose.roll)
-    glb.root.scale.setScalar(1)
+    glb.root.scale.setScalar(visualScale)
     emotionBones(glb,pose)
    }else if(reaction?.kind==='tension'&&!hit&&!run&&!p.dash){
     glb.root.rotation.x+=.035
@@ -1010,6 +1013,8 @@ function renderHeroDetail(){
  $('heroPlaystyle').innerHTML='<h3>LỐI CHƠI</h3><strong>'+h.role+'</strong><p>'+['Điều cầu chính xác, làm chậm đối thủ.','Smash uy lực, ép sân.','Di chuyển linh hoạt, đổi nhịp cầu.','Chống đỡ và phản công.','Đánh lừa đối thủ bằng quỹ đạo.'][id]+'</p>'
  const skills=[...h.passives.map(x=>[x.split(' – ')[0],x.split(' – ').slice(1).join(' – ')]),[h.active,h.activeDesc],[h.ult,h.ultDesc]]
  $('skillDock').innerHTML=skills.map(([name,desc],j)=>'<article class="skill-tile '+(j===3?'ultimate':'')+'"><img alt="" src="art/skills/'+id+'-'+j+'.webp"><div><small>'+['Nội tại','Nội tại','Tự động','Ultimate · 100 nộ'][j]+'</small><strong>'+name+'</strong><p>'+desc+'</p></div></article>').join('')
+
+ if(document.documentElement.classList.contains('sl-mobile'))for(const tile of $('skillDock').children){tile.tabIndex=0;tile.setAttribute('role','button');tile.setAttribute('aria-label',tile.textContent+' · Xem kỹ năng');tile.onclick=()=>profile(selected);tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();profile(selected)}}}
 
  if(lobbyPage==='pick'&&!$('lobby').hidden&&!$('pickLayout').hidden)showPreview($('heroPreview'),id)
 }
@@ -1831,7 +1836,7 @@ function updateChargeHUD(){
   el.style.setProperty('--progress',(power*ATTACK_ARC_DEGREES)+'deg');
   el.style.setProperty('--charge-color',hex(p.h.color));
   const height=models[i]?.userData.glb?.root.visible?(p.id===3?1.76:1.68):1.75;
-  chargeProjection.set(p.x,height,p.z).project(camera);
+  chargeProjection.set(p.x,height*(mobileControls.enabled?1.12:1),p.z).project(camera);
   chargeTop.set(p.x,0,p.z).project(camera);
   const size=Math.max(48,Math.min(112,Math.abs(chargeTop.y-chargeProjection.y)*innerHeight*.48));
   el.style.width=size+'px';el.style.height=size+'px';
