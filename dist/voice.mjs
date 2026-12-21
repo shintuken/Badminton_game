@@ -1,3 +1,4 @@
+import {audioOutput} from './audio-mixer.mjs'
 import {VOICE_HEROES, VOICE_LABELS, VOICE_PRIORITIES, VOICE_RULES, VOICE_SHEET} from './voice-sheet.mjs'
 
 const STORAGE_KEY = 'shuttleVoicePrefs'
@@ -214,11 +215,11 @@ export function playVoice(ctx, heroId, eventKey, masterVolume, opts = {}) {
   const vol = Math.min(1.6, masterVolume * (rules.masterVolume ?? 1) * cfg.volume * (opts.gainScale ?? 1))
   gain.gain.setValueAtTime(vol, ctx.currentTime)
   src.connect(gain)
-  gain.connect(ctx.destination)
+  gain.connect(audioOutput(ctx))
   const durationMs = (buf.duration / rate) * 1000
   const token = { src, gain, ctx, priority, eventKey, endAt: nowMs + durationMs }
   currentVoice = token
-  src.onended = () => { if (currentVoice === token) currentVoice = null }
+  src.onended = () => { if (currentVoice === token) currentVoice = null; src.disconnect(); gain.disconnect() }
   src.start()
 
   if (!opts.preview) {
