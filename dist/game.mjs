@@ -1,5 +1,5 @@
-import {HUD_CONFIG,mountHudLayout} from './mobile-hud-config.mjs?v=5.0.7'
-import {mountMobileControls} from './mobile-controls.mjs?v=5.0.7'
+import {HUD_CONFIG,mountHudLayout,mobileChargeBounds,createMenuPause} from './mobile-hud-config.mjs?v=5.0.8'
+import {mountMobileControls} from './mobile-controls.mjs?v=5.0.8'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
@@ -1038,13 +1038,22 @@ function scheduleWarm(){
  const picks=mode==='training'&&!$('trainingMenu').hidden?[2,0]:[ids[selected],ids[1-selected]]
  modelResources.plan(prefetchPlan(picks,{tutorial:mode==='training'}))
 }
+const matchMenuPause=createMenuPause();
 function setMatchMenu(open){
+ const mobileMatch=document.documentElement.classList.contains('sl-mobile')&&screen==='game';
+ const wasOpen=$('matchMenuToggle').getAttribute('aria-expanded')==='true';
+ if(mobileMatch&&open&&!wasOpen){
+  matchMenuPause(true,match,mode!=='online'&&match?.phase!=='over'&&!tape.playing);
+  if(match)clearControls();
+ }
+ if(!open)matchMenuPause(false,match,false);
+ if(mobileMatch)$('pause').textContent=open&&mode!=='online'?'▶ Tiếp tục':'Ⅱ Tạm dừng';
  $('matchMenuToggle').setAttribute('aria-expanded',String(open))
  $('matchMenuPanel').classList.toggle('match-menu-open',open)
 }
 const matchMenuToggle=$('matchMenuToggle')
 matchMenuToggle.onclick=()=>setMatchMenu(matchMenuToggle.getAttribute('aria-expanded')!=='true')
-$('matchMenuPanel').addEventListener('click',e=>{if(e.target.closest('button'))setMatchMenu(false)})
+$('matchMenuPanel').addEventListener('click',e=>{if(e.target.closest('button')&&!(document.documentElement.classList.contains('sl-mobile')&&e.target.closest('#music')))setMatchMenu(false)})
 document.addEventListener('pointerdown',e=>{
  if(!matchMenuToggle.contains(e.target)&&!$('matchMenuPanel').contains(e.target))setMatchMenu(false)
 },{capture:true})
@@ -1622,7 +1631,7 @@ function modal(content){if(tape.playing)return;setMatchMenu(false);if(mode!=='on
 function closeModal(){rebind=null;$('modal').hidden=true;if(match&&pausedFromModal)match.paused=false;pausedFromModal=false}
 $('close').onclick=closeModal;
 function pause(){if(mode==='online')return;if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=()=>{if(lesson>=0||match.challenge)start(true);else start()}}
-$('pause').onclick=pause;
+$('pause').onclick=()=>{if(document.documentElement.classList.contains('sl-mobile')&&$('matchMenuToggle').getAttribute('aria-expanded')==='true'){setMatchMenu(false);return;}pause();};
 function openGdHub(initial=0){
  if(tape.playing||starting)return
  const locked=mode==='online'&&screen!=='menu'
@@ -1825,7 +1834,7 @@ addEventListener('blur',()=>{clearControls();if(tape.playing)endReplay();if(matc
 function directionFor(k){return [+keys.has(k[3])- +keys.has(k[1]),+keys.has(k[2])- +keys.has(k[0])]}
 let touchDirection=[0,0]
 function dirs(){const d=settings.bindings.map(directionFor);if(touchDirection.some(Boolean))d[0]=touchDirection.slice();return d}
-const touchAllowed=()=>!!match&&screen==='game'&&mode!=='duo'&&!starting&&!match.paused&&!cut&&!tape.playing&&!reconnectUntil&&$('modal').hidden&&flow.stage==='live'&&['serve','rally'].includes(match.phase)
+const touchAllowed=()=> $('matchMenuToggle').getAttribute('aria-expanded')!=='true'&&!!match&&screen==='game'&&mode!=='duo'&&!starting&&!match.paused&&!cut&&!tape.playing&&!reconnectUntil&&$('modal').hidden&&flow.stage==='live'&&['serve','rally'].includes(match.phase)
 const touchKey={clear:4,smash:5,ult:6}
 const mobileControls=mountMobileControls({
  move:dir=>{touchDirection=dir},
@@ -1844,7 +1853,7 @@ const mobileHud=mobileControls.enabled?mountHudLayout(document,window):null;
 function syncMobile(){
  const p=match?.p[localSlot()]
  mobileControls.sync({matchActive:!!match&&screen==='game',matchVisible:!!match&&screen==='game'&&mode!=='duo'&&$('modal').hidden&&!reconnectUntil&&!tape.playing,
- canPlay:touchAllowed(),canAdvance:!!match&&flow.stage==='celebration'&&!cut,rage:p?.rage,charges:p?.charges,auto:p?.id===1,chargeKey:p?.chargeInput?.key,chargePower:attackCharge(p,match?.phase)})
+ canPlay:touchAllowed(),canAdvance:!!match&&flow.stage==='celebration'&&!match.paused&&!cut&&$('matchMenuToggle').getAttribute('aria-expanded')!=='true',rage:p?.rage,charges:p?.charges,dashMax:DASH_BALANCE.maxCharges,recharge:p?.recharge,dashCooldown:DASH_BALANCE.cooldown,auto:p?.id===1,chargeKey:p?.chargeInput?.key,chargePower:attackCharge(p,match?.phase)})
 }
 if(!inviteCode&&!new URLSearchParams(location.search).has('art-review')&&!new URLSearchParams(location.search).has('defense-review')&&!new URLSearchParams(location.search).has('dive-review'))showMain();else {$('mainMenu').hidden=true;selectUI();}let last=performance.now(),hudTick=0;
 document.addEventListener('sl-initial-ready',scheduleWarm);document.addEventListener('visibilitychange',scheduleWarm);
@@ -1864,9 +1873,13 @@ function updateChargeHUD(){
   let size=Math.max(48,Math.min(112,Math.abs(chargeTop.y-chargeProjection.y)*innerHeight*.48));
   if(mobileHud&&i===localSlot()){
    const c=HUD_CONFIG.controls[7],r=mobileHud.safe();
-   if(r?.width){const x=(chargeTop.x+1)*innerWidth/2+(c.x-50)*r.width/100,y=(1-chargeTop.y)*innerHeight/2+(c.y-79)*r.height/100;size*=c.s/100;el.style.width=size+'px';el.style.height=size+'px';el.style.opacity=c.o/100;el.style.left=clamp(x,r.left+size/2,r.right-size/2)+'px';el.style.top=clamp(y,r.top+size/2,r.bottom-size/2)+'px';continue;}
+   if(r?.width){
+    const point=v=>({x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2});
+    const b=mobileChargeBounds(point(chargeProjection),point(chargeTop),r,c.s/100);
+    el.classList.add('mobile-attached');el.style.width=b.size+'px';el.style.height=b.size+'px';el.style.opacity=c.o/100;el.style.left=b.x+'px';el.style.top=b.y+'px';continue;
+   }
   }
-  el.style.opacity='';
+  el.classList.remove('mobile-attached');el.style.opacity='';
   el.style.width=size+'px';el.style.height=size+'px';
   el.style.left=Math.min(innerWidth-size*.52,(chargeProjection.x+1)*innerWidth/2+size*.28)+'px';
   el.style.top=((1-chargeProjection.y)*innerHeight/2+size*.66)+'px';

@@ -97,3 +97,21 @@ export function mountHudLayout(doc,win){
  win.addEventListener('resize',update);win.visualViewport?.addEventListener('resize',update);update();
  return {safe:()=>safe,update};
 }
+
+// Screen-space arc follows the body rather than a percentage of viewport width.
+// The right semicircle is centered over the body; radius scales with its screen height.
+export function mobileChargeBounds(head,foot,safe,scale=1){
+ const body=Math.max(1,Math.abs(foot.y-head.y));
+ const size=Math.max(22,Math.min(112,body*1.16))*scale;
+ const x=head.x+size*.12,y=(head.y+foot.y)/2;
+ return {size,x:clamp(x,safe.left+size/2,safe.right-size/2),y:clamp(y,safe.top+size/2,safe.bottom-size/2)};
+}
+// Only release a pause the menu itself acquired; never pause a network match.
+export function createMenuPause(){
+ let owner=null;
+ return (open,match,eligible)=>{
+  if(!open){if(owner&&owner===match)owner.paused=false;owner=null;return false;}
+  if(!eligible||!match||match.paused)return false;
+  owner=match;match.paused=true;return true;
+ };
+}

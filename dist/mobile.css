@@ -378,3 +378,25 @@ html.sl-mobile-match,html.sl-mobile-match body{overscroll-behavior:none}
 @media (orientation:landscape){
  .sl-mobile-match #mobileControls .mobile-actions .mobile-dash,.sl-mobile-match #mobileControls .mobile-actions .mobile-ult{width:var(--hud-w);height:var(--hud-h);min-width:0}
 }
+
+/* V5.0.8 — match-only HUD polish. Desktop and out-of-game untouched. */
+@media (orientation:landscape){
+ .sl-mobile-match #app #hud #celebrationPrompt{display:none!important}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .score-top .fighter,
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .score-top .fighter.right{display:none!important}
+ .sl-mobile-match #app:has(#hud:not([hidden])) #hud .score-top{grid-template-rows:auto;gap:0}
+ .sl-mobile-match #app #hud .attack-arc.mobile-attached:before{background:conic-gradient(from 15deg,#101923 0deg 150deg,transparent 150deg)}
+ .sl-mobile-match #app #hud .attack-arc.mobile-attached:after{background:conic-gradient(from 15deg,var(--charge-color) 0deg var(--progress),#74909b 0deg 150deg,transparent 150deg)}
+ .sl-mobile-match #mobileControls .mobile-actions :is(.mobile-dash,.mobile-ult)::after{
+  content:"";position:absolute;inset:1px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(#9ee9ff var(--skill-progress,0deg),#b9e3ff22 0);
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))
+ }
+ .sl-mobile-match #mobileControls .mobile-actions .mobile-ult::after{background:conic-gradient(#ffdb75 var(--skill-progress,0deg),#e1ccff22 0)}
+ .sl-mobile-match #mobileControls .mobile-actions :is(.mobile-dash,.mobile-ult).ready::after{filter:drop-shadow(0 0 3px #d5f6ff)}
+ .sl-mobile-match #mobileControls .mobile-actions :is(.mobile-dash,.mobile-ult):disabled{filter:none;opacity:1}
+ .sl-mobile-match #mobileControls .mobile-actions [data-hud-status=""]::before{display:none}
+ .sl-mobile-match #mobileControls .mobile-next{min-height:44px}
+ .sl-mobile-match #hud,.sl-mobile-match #app>header{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+}

@@ -1,3 +1,8 @@
+export function skillProgress({rage=0,charges=0,dashMax=1,recharge=0,dashCooldown=2.5}={}){
+ const clamp=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
+ const dash=charges>=dashMax?1:clamp(1-recharge/Math.max(.001,dashCooldown));
+ return {ult:clamp(rage/100),dash};
+}
 // Mobile-only touch adapter. No mutations to combat rules or keyboard bindings.
 export function joystickVector(dx,dz,radius,dead=.14){
  const length=Math.hypot(dx,dz)
@@ -107,7 +112,7 @@ export function mountMobileControls({move,press,release,cancel,advance}){
  root.addEventListener('contextmenu',e=>e.preventDefault())
  window.addEventListener('blur',abort)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)abort()})
- return {enabled,reset,held:action=>[...active.values()].includes(action),sync({matchVisible,matchActive=matchVisible,canPlay,canAdvance,rage=0,charges=0,auto=false,chargeKey=null,chargePower=null}){
+ return {enabled,reset,held:action=>[...active.values()].includes(action),sync({matchVisible,matchActive=matchVisible,canPlay,canAdvance,rage=0,charges=0,dashMax=1,recharge=0,dashCooldown=2.5,auto=false,chargeKey=null,chargePower=null}){
   setZoomLock(!!matchActive)
   const portrait=enabled&&innerHeight>innerWidth
   const show=enabled&&matchVisible&&!portrait
@@ -120,8 +125,14 @@ export function mountMobileControls({move,press,release,cancel,advance}){
   root.querySelector('.mobile-actions').hidden=!live
   const ult=root.querySelector('.mobile-ult'),dash=root.querySelector('.mobile-dash')
   ult.disabled=auto||rage<100;ult.classList.toggle('ready',rage>=100&&!auto);const ultText=auto?'AUTO':'ULTI';if(ult.textContent!==ultText)ult.textContent=ultText
-  ult.dataset.hudStatus=auto?'':Math.floor(rage)+'%';dash.dataset.hudStatus=charges+'/3';
-  dash.disabled=charges<=0;const dashText=charges?'LƯỚT':'HỒI';if(dash.textContent!==dashText)dash.textContent=dashText
+  const progress=skillProgress({rage,charges,dashMax,recharge,dashCooldown});
+  ult.dataset.hudStatus=Math.floor(progress.ult*100)+'%';
+  dash.dataset.hudStatus=charges>=dashMax?(dashMax>1?charges+'/'+dashMax:''):(Math.ceil(Math.max(0,recharge)*10)/10).toFixed(1)+'s';
+  dash.disabled=charges<=0;dash.classList.toggle('ready',charges>0);const dashText='LƯỚT';if(dash.textContent!==dashText)dash.textContent=dashText;
+  for(const [b,value] of [[ult,progress.ult],[dash,progress.dash]]){
+   const degrees=Math.round(value*360);
+   if(b.dataset.skillProgress!==String(degrees)){b.dataset.skillProgress=String(degrees);b.style.setProperty?.('--skill-progress',degrees+'deg');}
+  }
   // Authoritative charge only, no second clock or change to gameplay charge timing.
   for(const [action,key] of [['clear',4],['smash',5]]){
    const b=buttonByAction.get(action),power=live&&chargeKey===key&&Number.isFinite(chargePower)?Math.max(0,Math.min(1,chargePower)):null
