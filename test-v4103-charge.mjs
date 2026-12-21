@@ -19,7 +19,8 @@ for(const Type of [Match,LabMatch])for(const i of [0,1])for(const k of [4,5]){
 }
 const main=await readFile('dist/game.mjs','utf8'),lab=await readFile('dist/lab.mjs','utf8')
 assert(main.includes('charge:session?undefined:getChargeConfig()'))
-assert(main.includes("locked:mode==='online'"))
+assert(main.includes("const locked=mode==='online'&&screen!=='menu'"))
+assert(main.includes('charge:root=>chargeSheet(root,{locked,'))
 assert(lab.includes('charge:getChargeConfig()'))
 const saved=JSON.parse(await readFile('dist/charge-attack-config.json','utf8'));assert.deepEqual(saved,CHARGE_DEFAULTS)
 console.log('PASS V4.10.3: default J 0.75 s / K 0.9 s, custom live apply, both sides, J/K, Lab and Full, offline-only config, JSON defaults')

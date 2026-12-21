@@ -38,15 +38,15 @@ export class MatchFlow {
  tick(match,dt){
   if(match.paused)return
   this.time+=dt
-  if(this.stage==='round'&&this.time>=ROUND_TIME)this.stage='start'
-  if(this.stage==='start'&&this.time>=INTRO){
+  if(this.stage==='round'&&this.time>=FLOW_BALANCE.roundBannerTime)this.stage='start'
+  if(this.stage==='start'&&this.time>=FLOW_BALANCE.roundBannerTime+FLOW_BALANCE.startBannerTime){
    this.stage='live';match.presentationHold=false
   }
-  if(this.time>=FINISH)this.skipCelebration(match)
+  if(this.time>=FLOW_BALANCE.celebrationDuration)this.skipCelebration(match)
  }
  skipCelebration(match){
   if(match.paused||this.stage!=='celebration')return false
-  if(this.final){this.time=FINISH;this.stage='result'}
+  if(this.final){this.time=FLOW_BALANCE.celebrationDuration;this.stage='result'}
   else {
    // Let the engine own score, court, cooldown and serve resets.
    match.update(match.wait)

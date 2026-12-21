@@ -1,3 +1,5 @@
+import {mountGdHub} from './gd-hub.mjs'
+import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
 import {TutorialMatch,GraduationMatch,LESSONS,TARGETS,tutorialKey,tutorialKeys} from './tutorial.mjs?v=4.11.2'
 import {groundDive} from './dive-ground.mjs'
@@ -16,7 +18,7 @@ import {Scoreboard,scoreboardState} from './scoreboard.mjs?v=4.11.2'
 import {DashFeel} from './dash-feel.mjs'
 import {SmashFeel,racketPoints} from './smash-feel.mjs'
 import {OnlineClient} from './net.mjs'
-import {MatchFlow,ROUND_TIME,START_TIME,FINISH} from './flow.mjs'
+import {MatchFlow} from './flow.mjs'
 import {SKILL_BALANCE as S,FLOW_BALANCE,DASH_BALANCE,VFX_BALANCE,CONTACT_FEEL,MOVEMENT_FEEL as MF} from './skill-balance.mjs'
 import {shotFeel,strokeImpact,smashProfile,smashMotion} from './shot-feel.mjs'
 import {basicAthlete,drawBasic} from './basic-athlete.mjs'
@@ -509,12 +511,12 @@ function banner(text,duration){
 }
 function roundIntro(){
  resetCamera();keys.clear();notice('',0)
- banner('ROUND '+match.set,ROUND_TIME*1000);if(match.set===1&&mode!=='training')playVoice(audio,match.p[0].id,'start',settings.volume);updateHUD()
+ banner('ROUND '+match.set,FLOW_BALANCE.roundBannerTime*1000);if(match.set===1&&mode!=='training')playVoice(audio,match.p[0].id,'start',settings.volume);updateHUD()
 }
 function finisherCamera(){
  const p=match.p[flow.winner],t=flow.time
  const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
- const f=ease(t/(FINISH*.34))*(flow.final?1:1-ease((t-FINISH*.65)/(FINISH*.35)))
+ const f=ease(t/(FLOW_BALANCE.celebrationDuration*.34))*(flow.final?1:1-ease((t-FLOW_BALANCE.celebrationDuration*.65)/(FLOW_BALANCE.celebrationDuration*.35)))
  const side=p.x>0?-1:1
  const distance=3.85
  camera.position.copy(defaultCam).lerp(V(p.x+side*(1.8-.85*f),2.15,p.z+(isGuest()?-distance:distance)),f)
@@ -542,9 +544,9 @@ function present(dt,skip=false){
  else if(!isGuest())flow.tick(match,dt)
  $('celebrationPrompt').hidden=flow.stage!=='celebration'
  if(flow.stage==='round'&&prev!==flow.stage)roundIntro()
- if(flow.stage==='start'&&prev!==flow.stage)banner('START!',START_TIME*1000)
+ if(flow.stage==='start'&&prev!==flow.stage)banner('START!',FLOW_BALANCE.startBannerTime*1000)
  if(flow.stage==='round'||flow.stage==='start'){
-  const elapsed=flow.stage==='start'?flow.time-ROUND_TIME:flow.time
+  const elapsed=flow.stage==='start'?flow.time-FLOW_BALANCE.roundBannerTime:flow.time
   for(const animation of $('roundBanner').getAnimations())animation.currentTime=elapsed*1000
  }
  if(flow.stage==='live'){$('roundBanner').hidden=true;keys.clear();updateHUD()}
@@ -987,10 +989,10 @@ function drawPreview(now){
  previewModel.userData.rig.root.visible=!glb
  if(glb){
   glb.root.visible=true
-  const reaction=previewWin&&age<FINISH?{kind:'win',tier:'set',age,duration:FINISH}:null,pose=emotionPose(previewId,reaction)
+  const reaction=previewWin&&age<FLOW_BALANCE.celebrationDuration?{kind:'win',tier:'set',age,duration:FLOW_BALANCE.celebrationDuration}:null,pose=emotionPose(previewId,reaction)
   const clip=reaction?emotionClip(Object.keys(glb.actions||{}),previewId,'win'):null
   previewModel.userData.emotion.draw(reaction,pose,settings.effects)
-  if(glb.mixer)animateGLB(glb,dt,clip||(glb.actions.standing_relax?'standing_relax':'idle'),0,reaction?Math.min(.96,age/FINISH):null)
+  if(glb.mixer)animateGLB(glb,dt,clip||(glb.actions.standing_relax?'standing_relax':'idle'),0,reaction?Math.min(.96,age/FLOW_BALANCE.celebrationDuration):null)
   glb.root.position.set(0,.02+Math.sin(age*2)*.008,0);glb.root.scale.setScalar(1);glb.root.rotation.set(pose.pitch,pose.yaw,pose.roll);glb.root.position.y+=pose.hop;emotionBones(glb,pose)
  }else{
   // Keep a fallback pose while the original GLB is loading.
@@ -1027,6 +1029,13 @@ function scheduleWarm(){
  if(document.getElementById('initialLoading')||document.hidden||screen==='game'||starting){modelResources.pause();return}
  const picks=mode==='training'&&!$('trainingMenu').hidden?[2,0]:[ids[selected],ids[1-selected]]
  modelResources.plan(prefetchPlan(picks,{tutorial:mode==='training'}))
+}
+function updateHeader(){
+ const inMatch=screen==='game'
+ $('help').hidden=inMatch
+ $('pause').hidden=$('home').hidden=!inMatch
+ $('pause').disabled=inMatch&&mode==='online'
+ $('pause').title=$('pause').disabled?'Trận Online không thể tạm dừng':''
 }
 function showTraining(){
  if(mode==='online')leaveOnline();mode='training';screen='menu';$('lobby').hidden=true;$('mainMenu').hidden=true;$('trainingMenu').hidden=false;scheduleWarm()
@@ -1152,6 +1161,7 @@ function rememberCourt(){
 
 function leaveOnline(){
  online.leave()
+ useOnlineGdDefaults(false)
  roomRevision++
  roomRequest=peerConnected=hostReady=guestReady=false
  onlineStart=latestState=null
@@ -1245,6 +1255,7 @@ function onOnline(msg){
    roomRequest=false;$('roomStatus').textContent=msg.message;renderOnlineLobby()
    break
   case 'room_created': case 'room_joined':
+   useOnlineGdDefaults(true)
    rememberCourt()
    roomRequest=false;peerConnected=msg.type==='room_joined'
    $('roomStatus').textContent=''
@@ -1384,7 +1395,7 @@ function applyState(state,syncFlow){
  match.presentationHold=flow.stage!=='live'||!!cut
  if(flow.stage!==oldStage){
   if(flow.stage==='round')roundIntro()
-  if(flow.stage==='start')banner('START!',START_TIME*1000)
+  if(flow.stage==='start')banner('START!',FLOW_BALANCE.startBannerTime*1000)
   if(flow.stage==='live'){$('roundBanner').hidden=true;$('celebrationPrompt').hidden=true;lastSentDir=''}
   if(flow.stage==='result'){$('celebrationPrompt').hidden=true;result(flow.winner)}
  }
@@ -1458,10 +1469,9 @@ async function start(tutor=false){
  loadVenue()
  resetShow()
  lesson=tutor===true?0:-1;lessonHits=0;freeze=0
- $('tutorial').hidden=true
  $('coach').hidden=lesson<0
  initAudio();closeModal()
- screen='game';$('artReviewBtn').hidden=true
+ screen='game';updateHeader()
  const difficulty=$('difficulty').value
  const MatchType=tutor===true?TutorialMatch:mode==='online'||session?Match:RescueMatch
  match=new MatchType(picks,session?'duo':mode,difficulty,session?hostEvent:event,{
@@ -1475,7 +1485,7 @@ async function start(tutor=false){
  if(mode==='training'){match.server=1;match.p[0].rage=100}
  for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(models[i])}
  keys.clear();holds={}
- $('trainingMenu').hidden=true;$('mainMenu').hidden=true;$('lobby').hidden=true;$('hud').hidden=false;$('pause').hidden=mode==='online';$('home').hidden=false
+ $('trainingMenu').hidden=true;$('mainMenu').hidden=true;$('lobby').hidden=true;$('hud').hidden=false
  if(lesson<0){flow.intro(match);roundIntro()}else {prepareLesson(0);updateHUD()}
  if(isGuest()&&latestState)applyState(latestState,true)
 }
@@ -1484,7 +1494,7 @@ $('start').onclick=()=>{
  start()
 }
 $('trainingGuide').onclick=()=>start(true)
-$('tutorial').onclick=()=>{if(mode==='online')leaveOnline();mode='training';start(true)}
+function beginTutorial(){if(starting)return;if(mode==='online')leaveOnline();mode='training';start(true)}
 let tutorialRing=null,coachState=''
 function prepareLesson(n){
  lesson=n;coachState='';clearControls();match.prepare(n)
@@ -1532,7 +1542,7 @@ function finishTraining(){
 }
 function guide(dt){match.advance(dt,dirs()[0]);renderCoach();return true}
 
-function home(toPick=false){if(mode==='online')leaveOnline();resetShow();$('tutorial').hidden=false;lesson=-1;if(tutorialRing)tutorialRing.visible=false;$('coach').hidden=true;screen='lobby';$('artReviewBtn').hidden=false;match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;$('pause').hidden=true;$('home').hidden=true;selected=0;lobbyPage='pick';selectUI();if(toPick===true)openMode(mode);else showMain()}
+function home(toPick=false){if(mode==='online')leaveOnline();resetShow();lesson=-1;if(tutorialRing)tutorialRing.visible=false;$('coach').hidden=true;screen='lobby';updateHeader();match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;selected=0;lobbyPage='pick';selectUI();if(toPick===true)openMode(mode);else showMain()}
 $('home').onclick=()=>{if(match&&match.phase!=='over')modal('<h2>Rời trận?</h2><p>Trận hiện tại sẽ kết thúc.</p><div class="modal-actions"><button id="leave">Về sảnh</button><button id="stay">Tiếp tục</button></div>');else return home();$('leave').onclick=home;$('stay').onclick=closeModal};
 function updateHUD(){
  if(!match)return
@@ -1556,7 +1566,7 @@ function updateHUD(){
   const rage=clamp(a.rage,0,100),ready=rage>=100
   f.querySelector('small').textContent=tag
   f.style.setProperty('--rage',rage+'%')
-  f.classList.toggle('charged',ready);f.classList.toggle('tired',a.stamina<15)
+  f.classList.toggle('charged',ready);f.classList.toggle('tired',a.stamina<SMASH_STAMINA_BALANCE.minStaminaToSmash)
   const caps=f.querySelector('.keycaps')
   caps.hidden=!local
   if(local){
@@ -1564,7 +1574,7 @@ function updateHUD(){
     const node=caps.children[j],auto=j===2&&a.id===1
     node.firstChild.textContent=auto?'AUTO':keyLabel(k[j+4])
     node.classList.toggle('active',(!auto&&keys.has(k[j+4]))||(j===0&&serve&&match.server===i))
-    node.classList.toggle('dim',j===1&&a.stamina<15||j===2&&!ready)
+    node.classList.toggle('dim',j===1&&a.stamina<SMASH_STAMINA_BALANCE.minStaminaToSmash||j===2&&!ready)
     node.classList.toggle('ready',j===2&&ready)
    }
   }
@@ -1575,7 +1585,7 @@ function updateHUD(){
  }
  scoreboard.render(scoreboardState(match,mode,isGuest()),settings.effects&&!tape.playing&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)
 }
-function modal(content){if(tape.playing)return;if(mode!=='online'&&match&&screen==='game'){pausedFromModal=!match.paused;match.paused=true}clearControls();$('modalContent').innerHTML=content
+function modal(content){if(tape.playing)return;if(mode!=='online'&&match&&screen==='game'){pausedFromModal ||= !match.paused;match.paused=true}clearControls();$('modalContent').innerHTML=content
  if(flow.stage==='result'&&tape.clip.length>1&&content.includes('class="modal-actions"')&&!content.includes('id="leave"')){
  const btn=document.createElement('button');btn.textContent='Xem lại pha gần nhất';btn.onclick=beginReplay
  $('modalContent').querySelector('.modal-actions').append(btn)
@@ -1585,8 +1595,22 @@ function closeModal(){rebind=null;$('modal').hidden=true;if(match&&pausedFromMod
 $('close').onclick=closeModal;
 function pause(){if(mode==='online')return;if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=()=>{if(lesson>=0||match.challenge)start(true);else start()}}
 $('pause').onclick=pause;
-$('chargePanel').onclick=()=>{if(tape.playing||starting)return;modal('<h2>Charge Attack Sheet</h2><div id="chargeSheetBody"></div><div class="modal-actions"><button id="chargeDone" class="primary">Đóng / tiếp tục</button></div>');chargeSheet($('chargeSheetBody'),{locked:mode==='online',onApply:data=>{if(match&&mode!=='online')match.setChargeConfig(data)}});$('chargeDone').onclick=closeModal};
-$('help').onclick=()=>modal('<h2>Ba nút · Tích lực</h2><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. J nhấn nhẹ để bỏ nhỏ dù đứng cuối sân; giữ vừa để cầu rơi giữa sân, giữ đầy để phông sâu. J đầy lực sau 1,5 giây; K (đập) đầy lực sau 1,8 giây theo cấu hình mặc định. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Bỏ nhỏ</b>: lực thấp (tối đa 25%) sẽ bỏ nhỏ dù đứng xa lưới; gồng lực để phông sâu. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Riêng Kael tự tung chiêu khi Smash hợp lệ ở 100 nộ; không cần bấm phím Ultimate. Nội tại kích hoạt tự động.</p><p>Shift lướt tối đa '+DASH_BALANCE.maxCharges+' lượt, hồi mỗi '+DASH_BALANCE.cooldown.toLocaleString('vi-VN')+' giây. Chọn sân ×1.35, ×1.45 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
+function openGdHub(initial=0){
+ if(tape.playing||starting)return
+ const locked=mode==='online'&&screen!=='menu'
+ modal('<div id="gdHubBody"></div>')
+ mountGdHub($('gdHubBody'),{
+  initial,locked,
+  charge:root=>chargeSheet(root,{locked,onApply:data=>match?.setChargeConfig(data)}),
+  sfx:sfxManager,voice:voiceManager,
+ })
+}
+$('gdHub').onclick=()=>openGdHub()
+$('help').onclick=()=>{
+ if(tape.playing||starting)return
+ modal('<h2>Ba nút · Tích lực</h2><button id="beginTutorial" class="primary">Học cùng Lyra</button><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. J nhấn nhẹ để bỏ nhỏ dù đứng cuối sân; giữ vừa để cầu rơi giữa sân, giữ đầy để phông sâu. J đầy lực sau 0,75 giây; K (đập) đầy lực sau 0,9 giây theo cấu hình mặc định. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Bỏ nhỏ</b>: lực thấp (tối đa 25%) sẽ bỏ nhỏ dù đứng xa lưới; gồng lực để phông sâu. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Riêng Kael tự tung chiêu khi Smash hợp lệ ở 100 nộ; không cần bấm phím Ultimate. Nội tại kích hoạt tự động.</p><p>Shift lướt tối đa '+DASH_BALANCE.maxCharges+' lượt, hồi mỗi '+DASH_BALANCE.cooldown.toLocaleString('vi-VN')+' giây. Chọn sân ×1.35, ×1.45 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
+ $('beginTutorial').onclick=beginTutorial
+}
 $('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input type="range" id="bgm" min="0" max="1" step=".01" value="'+settings.music+'"></label><label>Hiệu ứng âm thanh <input id="volume" type="range" min="0" max="1" step=".05" value="'+settings.volume+'"></label><label>Âm lượng khán đài <input id="stands" type="range" min="0" max="1" step=".05" value="'+settings.stands+'"></label><div class="listen"><button id="attackTest">Nghe cú đập</button> <button id="winTest">Nghe Cheer</button> <button id="openSfxSheet">Bảng test & chọn SFX</button></div><label>Hiệu ứng kỹ năng <input type="checkbox" id="effects" '+(settings.effects?'checked':'')+'></label><label>Chất lượng đồ họa <select id="quality"><option value="high">Cao</option><option value="low">Thấp</option></select></label><h3>Đổi phím</h3><p>Chọn ô và nhấn phím mới. Phím trùng sẽ được hoán đổi.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td>'+[0,1].map(p=>'<td><button class="rebind" data-p="'+p+'" data-k="'+i+'">'+keyLabel(settings.bindings[p][i])+'</button></td>').join('')+'</tr>').join('')+'</table>');for(const [k,label] of Object.entries({softFlash:'Giảm chớp sáng (Soft/Dark Flash)',crowd:'Tiếng khán giả',cinema:'Ảnh cắt Ultimate (tạm dừng cầu)',replays:'Phát lại pha thắng ván'})){
  const row=document.createElement('label'),toggle=document.createElement('input')
  row.textContent=label;toggle.type='checkbox';toggle.checked=settings[k];row.append(toggle)
@@ -1594,7 +1618,7 @@ $('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input
  toggle.onchange=()=>{settings[k]=toggle.checked;savePrefs();if(k==='crowd'&&!toggle.checked)silence()}
 }
 $('stands').oninput=e=>{settings.stands=+e.target.value;silence();savePrefs()}
-$('attackTest').onclick=()=>{initAudio();playHitSfx(audio,{type:'smash',q:'perfect',charge:1},settings.volume)};$('winTest').onclick=()=>{initAudio();react(2,settings,true)};$('openSfxSheet').onclick=sfxManager
+$('attackTest').onclick=()=>{initAudio();playHitSfx(audio,{type:'smash',q:'perfect',charge:1},settings.volume)};$('winTest').onclick=()=>{initAudio();react(2,settings,true)};$('openSfxSheet').onclick=()=>openGdHub(2)
 $('bgm').oninput=e=>{settings.music=+e.target.value;musicStarted=true;playMusic();musicLabel();savePrefs()};$('quality').value=settings.quality;$('volume').oninput=e=>{settings.volume=+e.target.value;silence();savePrefs()};$('effects').onchange=e=>{settings.effects=e.target.checked;savePrefs()};$('quality').onchange=e=>{settings.quality=e.target.value;applyQuality();savePrefs()};document.querySelectorAll('.rebind').forEach(b=>b.onclick=()=>{rebind=b;b.textContent='Nhấn phím…'})};
 const aiFields=[
  ['reaction','Phản ứng (giây)',.01,1,'Thấp = nhanh'],['speed','Tốc độ di chuyển (×)',.01,1,'Cao = nhanh'],['error','Sai số phán đoán',.01,1,'Thấp = chính xác'],
@@ -1611,7 +1635,7 @@ function botTuning(){
  $('aiSave').onclick=()=>{settings.aiTuning[d]=aiProfile(d,Object.fromEntries(aiFields.map(([k])=>[k,+$('ai-'+k).value])));savePrefs();closeModal()};
 }
 $('botTuning').onclick=botTuning;
-function sfxManager(){
+function sfxManager(root){
  initAudio();
  const keys=Object.keys(SFX_SHEET);
  const rows=keys.map(k=>{
@@ -1630,8 +1654,7 @@ function sfxManager(){
    <div><button type="button" class="sfx-swap">Thay file</button><input type="file" class="sfx-file" accept="audio/*" hidden></div>
   </div>`;
  }).join('');
- modal(`<h2>Bảng Quản Lý & Test SFX</h2><p>Nghe thử từng âm thanh, khóa chọn <b>Variant A / B / C</b> hoặc <b>Thay file</b> (.wav/.mp3/.ogg) từ máy để test trực tiếp trong trận. File gốc nằm tại <code>dist/sfx-sheet.mjs</code>.</p><div class="sfx-grid">${rows}</div><div class="modal-actions"><button id="sfxCopy" type="button">Copy cấu hình JSON</button><button id="sfxReset" type="button">Khôi phục mặc định</button><button id="sfxDone" type="button" class="primary">Xong</button></div>`);
- const root=$('modalContent');
+ root.innerHTML=`<h3>Bảng Quản Lý & Test SFX</h3><p>Nghe thử từng âm thanh, khóa chọn <b>Variant A / B / C</b> hoặc <b>Thay file</b> (.wav/.mp3/.ogg) từ máy để test trực tiếp trong trận. File gốc nằm tại <code>dist/sfx-sheet.mjs</code>.</p><div class="sfx-grid">${rows}</div><div class="modal-actions"><button id="sfxCopy" type="button">Copy cấu hình JSON</button><button id="sfxReset" type="button">Khôi phục mặc định</button><button id="sfxDone" type="button" class="primary">Xong</button></div>`;
  root.querySelectorAll('.sfx-row').forEach(row=>{
   const k=row.dataset.key,sel=row.querySelector('.sfx-mode'),vol=row.querySelector('.sfx-vol'),fileIn=row.querySelector('.sfx-file'),sub=row.querySelector('small');
   let streakDemo=0;
@@ -1667,12 +1690,11 @@ function sfxManager(){
   try{await navigator.clipboard.writeText(text);$('sfxCopy').textContent='Đã copy JSON ✓';setTimeout(()=>{if($('sfxCopy'))$('sfxCopy').textContent='Copy cấu hình JSON'},1600)}
   catch{prompt('Copy cấu hình SFX:',text)}
  };
- $('sfxReset').onclick=()=>{resetSfxOverrides();sfxManager()};
+ $('sfxReset').onclick=()=>{resetSfxOverrides();sfxManager(root)};
  $('sfxDone').onclick=closeModal;
 }
-$('sfxPanel').onclick=sfxManager;
 let voiceTab=0;
-function voiceManager(){
+function voiceManager(root){
  initAudio();
  const rules=getVoiceRules();
  const hk=VOICE_HEROES[voiceTab];
@@ -1694,7 +1716,7 @@ function voiceManager(){
    <div><button type="button" class="sfx-swap">Thay file</button><input type="file" class="sfx-file" accept="audio/*" hidden></div>
   </div>`;
  }).join('');
- modal(`<h2>Bảng Quản Lý & Test Voiceline</h2>
+ root.innerHTML=`<h3>Bảng Quản Lý & Test Voiceline</h3>
   <p>Chỉnh quy tắc tránh đè thoại, nghe thử từng tướng, chọn bản chính/Alt hoặc <b>Thay file</b> trực tiếp. File gốc: <code>dist/voice-sheet.mjs</code>.</p>
   <div class="voice-rules">
    <label>Bật Voiceline <input type="checkbox" id="vrEnabled" ${rules.enabled?'checked':''}></label>
@@ -1706,15 +1728,14 @@ function voiceManager(){
   </div>
   <div class="voice-tabs">${tabs}</div>
   <div class="sfx-grid">${rows}</div>
-  <div class="modal-actions"><button id="vCopy" type="button">Copy cấu hình JSON</button><button id="vReset" type="button">Khôi phục mặc định</button><button id="vDone" type="button" class="primary">Xong</button></div>`);
- const root=$('modalContent');
+  <div class="modal-actions"><button id="vCopy" type="button">Copy cấu hình JSON</button><button id="vReset" type="button">Khôi phục mặc định</button><button id="vDone" type="button" class="primary">Xong</button></div>`;
  $('vrEnabled').onchange=e=>setVoiceRule({enabled:e.target.checked});
  $('vrLose').onchange=e=>setVoiceRule({playLoseOnCpuWin:e.target.checked});
  $('vrDuck').onchange=e=>setVoiceRule({bgmDucking:clamp(+e.target.value,.15,1)});
  $('vrSmashCd').onchange=e=>setVoiceRule({smashCooldown:Math.max(0,+e.target.value)});
  $('vrScoreCd').onchange=e=>setVoiceRule({scoreCooldown:Math.max(0,+e.target.value)});
  $('vrScoreCh').onchange=e=>setVoiceRule({scoreChance:clamp(+e.target.value,0,1)});
- root.querySelectorAll('.voice-tabs button').forEach(b=>b.onclick=()=>{voiceTab=+b.dataset.tab;voiceManager()});
+ root.querySelectorAll('.voice-tabs button').forEach(b=>b.onclick=()=>{voiceTab=+b.dataset.tab;voiceManager(root)});
  root.querySelectorAll('.voice-row').forEach(row=>{
   const ek=row.dataset.ev,on=row.querySelector('.v-on'),sel=row.querySelector('.sfx-mode'),vol=row.querySelector('.sfx-vol'),fileIn=row.querySelector('.sfx-file'),sub=row.querySelector('small');
   on.onchange=()=>setVoiceEntry(hk,ek,{enabled:on.checked});
@@ -1743,10 +1764,9 @@ function voiceManager(){
   try{await navigator.clipboard.writeText(text);$('vCopy').textContent='Đã copy JSON ✓';setTimeout(()=>{if($('vCopy'))$('vCopy').textContent='Copy cấu hình JSON'},1600)}
   catch{prompt('Copy cấu hình Voiceline:',text)}
  };
- $('vReset').onclick=()=>{resetVoiceOverrides();voiceManager()};
+ $('vReset').onclick=()=>{resetVoiceOverrides();voiceManager(root)};
  $('vDone').onclick=closeModal;
 }
-$('voicePanel').onclick=voiceManager;
 let rebind=null;function savePrefs(){try{localStorage.setItem('shuttlePrefs',JSON.stringify({...settings,courtWidth:previousLocalCourt?.width??settings.courtWidth}))}catch{}}
 function applyQuality(){renderer.setPixelRatio(renderer.isSoftware?.8:settings.quality==='low'?1:Math.min(devicePixelRatio,1.8));renderer.shadowMap.enabled=settings.quality==='high';resize()}
 applyQuality();
@@ -1950,7 +1970,7 @@ if(new URLSearchParams(location.search).has('celebration-review')||new URLSearch
  const qa={
   async setup(winner,opponent,seed=6){
    resetShow();mode='duo';settings.characterArt='mesh';settings.replays=false;settings.cinema=false;settings.effects=true;settings.quality='low';applyQuality()
-   venue=2;loadVenue();screen='game';$('mainMenu').hidden=$('lobby').hidden=true;$('hud').hidden=false;$('artReviewBtn').hidden=true
+   venue=2;loadVenue();screen='game';$('mainMenu').hidden=$('lobby').hidden=true;$('hud').hidden=false;updateHeader()
    const picks=[winner,opponent],next=picks.map((id,i)=>heroModel(id,i))
    await Promise.all(next.map(m=>m.userData.glbReady))
    for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(next[i]);models[i].visible=true}
@@ -1990,7 +2010,7 @@ else requestAnimationFrame(frame);
 async function diveReview(){
  // Repeatable training screen uses the actual offline rescue engine; no saved settings writes.
  mode='duo';screen='game';venue=2;loadVenue()
- $('mainMenu').hidden=$('lobby').hidden=true;$('hud').hidden=false;$('artReviewBtn').hidden=true
+ $('mainMenu').hidden=$('lobby').hidden=true;$('hud').hidden=false;updateHeader()
  let reviewHero=4
  const next=[4,1].map((id,i)=>heroModel(id,i))
  const panel=document.createElement('section')
@@ -2065,7 +2085,7 @@ async function diveReview(){
 async function chargeReview(){
  const params=new URLSearchParams(location.search),id=Number(params.get('hero')||0),hero=Number.isInteger(id)&&id>=0&&id<5?id:0;
  settings.characterArt='mesh';settings.effects=true;mode='duo';screen='game';venue=2;loadVenue()
- $('mainMenu').hidden=$('lobby').hidden=true;$('hud').hidden=false;$('artReviewBtn').hidden=true
+ $('mainMenu').hidden=$('lobby').hidden=true;$('hud').hidden=false;updateHeader()
  const picks=[hero,(hero+1)%5],next=picks.map((id,i)=>heroModel(id,i))
  await Promise.all(next.map(m=>m.userData.glbReady))
  for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(next[i]);models[i].visible=true}

@@ -14,7 +14,7 @@ for(const scale of [.4,.75,1,1.4])for(let i=0;i<24;i++){
 const a=basicAthlete(),b=basicAthlete();assert.notEqual(a.root,b.root);assert.equal(a.root.children.length,b.root.children.length);assert(a.rim)
 drawBasic(a,{dx:1,swing:.17},1,.016);assert(a.arms[0].rotation.x<-.5)
 const html=await readFile('dist/index.html','utf8'),js=await readFile('dist/game.mjs','utf8'),css=await readFile('dist/ui410.css','utf8')
-for(const mode of ['online','bot','duo','training']){assert(html.includes('mode-'+mode+'.webp'));assert((await readFile('dist/art/mode-'+mode+'.webp')).length>10000)}
+for(const mode of ['online','bot','duo','training-v2','tutorial-v2']){assert(html.includes('mode-'+mode+'.webp'));assert((await readFile('dist/art/mode-'+mode+'.webp')).length>10000)}
 assert(js.includes("$('matchSetup').hidden=room"))
 assert(js.includes('const useGlb=!!glb'));assert(!js.includes('champion(id,heroes[id])'))
 assert(css.includes('from 15deg'));assert(css.includes('vsFlyIn .42s .65s'));assert(js.includes('depthTest:!strong'))

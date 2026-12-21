@@ -1,5 +1,6 @@
 import {chargeMaxFor} from './charge-config.mjs';
 import {Match, aiProfile, flightPosition, clamp, CHARGE_MAX} from './engine.mjs';
+import {SMASH_STAMINA_BALANCE} from './gd-config.mjs';
 import {labProfile} from './lab-balance.mjs';
 export class LabMatch extends Match {
  constructor(ids=[0,1], mode='ai', profiles=['normal','hard'], event=()=>{}, options={}){
@@ -89,7 +90,7 @@ export class LabMatch extends Match {
   const dist=Math.hypot(dx,dz),dir=dist>.13?[dx,dz]:[0,0];
   if(b.t>.2&&dist>2.2&&p.charges&&p.dash<=0&&this.rng()<c.dash*dt*8)this.dash(i,dir);
   if(!read.missedTiming&&(this.quality(p)!=='miss'||this.diveEligible(p)||this.lungeEligible(p))&&b.t>c.hit&&p.recovery<=0){
-   const canSmash=b.y>=1.25&&p.stamina>=15;
+   const canSmash=b.y>=1.25&&p.stamina>=SMASH_STAMINA_BALANCE.minStaminaToSmash;
    const cross=this.rng()<c.cross;
    p.aim=[cross?(Math.abs(o.x)<.4?(this.rng()<.5?-1:1):o.x>=0?-1:1):0,0];
    let kind='clear';

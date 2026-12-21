@@ -5,14 +5,15 @@ const clamp=x=>Math.max(0,Math.min(1,x))
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
 const pulse=(x,at,width)=>Math.max(0,1-Math.abs(x-at)/width)
 const beat=(x,at,width)=>ease(pulse(x,at,width))
-const POINT=1.25, FINISH=FLOW_BALANCE.celebrationDuration
+const POINT=1.25
 const wins=[['clap','cheer'],['cheer','clap'],['dance_05','jump','cheer'],['cheer','clap'],['dance_05','sing_03','cheer']]
 const losses=[['defeat_02','cry'],['complain_02','defeat_03'],['defeat_03','complain_01'],['defeat_02','cry'],['complain_02','defeat_03']]
 export const EMOTION_NAMES=['Băng hoa','Hỏa quyền','Vũ điệu gió','Địa chấn','Lôi tinh']
 export function emotionState(match,flow,replay,slot){
  if(!match||replay||match.mode==='training')return null
  if(['celebration','result'].includes(flow.stage)){
-  return {kind:flow.winner===slot?'win':'loss',tier:'set',age:Math.min(FINISH,Math.max(0,flow.time)),duration:FINISH}
+  const duration=FLOW_BALANCE.celebrationDuration
+  return {kind:flow.winner===slot?'win':'loss',tier:'set',age:Math.min(duration,Math.max(0,flow.time)),duration}
  }
  if(flow.stage==='live'&&match.phase==='point'){
   return {kind:match.server===slot?'win':'loss',tier:'point',age:Math.max(0,Math.min(POINT,POINT-(Number.isFinite(match.wait)?match.wait:POINT))),duration:POINT}
