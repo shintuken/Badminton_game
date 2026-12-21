@@ -5,3 +5,5 @@
 - Local: npm start (unified Product by default), SHUTTLE_RELEASE=staging npm start (local staging-style Mobile). Test: npm test; npm run test:mobile; npm run test:tutorial; node test-v411.mjs; node test-release.mjs. PC and Mobile real-device visuals still require QA.
 - Deploy on Render as one new Node Web Service, main only, Singapore, Free, build node --check server.mjs && node test-release.mjs, start node server.mjs, health /, Auto Deploy enabled (connected Git provider required; public URL linkage can require manual deploy). Existing staging services remain separate. Never rename the Product service or version the root URL.
 - Future: release merge must update both device entry modules separately; do not overwrite PC with Mobile. Keep shared engine protocol compatible. Update this or another Markdown handoff on every commit.
+
+- 21/12/2026 Product UI hotfix: Feedback button gold gradient and dark text on both PC and Mobile, via shared productHtml in server.mjs. No staging, gameplay, URL or form behavior changes. test-release.mjs checks gold styling for all device routes; Render build runs release test. Real-device visual QA pending.

@@ -10,7 +10,7 @@ try{
   const html=await res.text()
   assert.equal(res.status,200);assert.match(html,new RegExp('data-platform="'+platform+'"'))
   assert.match(html,new RegExp('<base href="/'+platform+'/">'))
-  assert.match(html,/id="feedback"/);assert.match(html,/id="difficulty"/)
+  assert.match(html,/id="feedback"[^>]*background:linear-gradient\(180deg,#ffe77a,#ffc52e\)/);assert.match(html,/id="difficulty"/)
   assert.doesNotMatch(html,/id="(?:gdHub|botTuning)"/)
   assert.match(html,/PRODUCT/)
   const game=await (await fetch(base+'/'+platform+'/game.mjs')).text()

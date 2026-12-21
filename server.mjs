@@ -32,7 +32,7 @@ function productHtml(platform,autoDetect){
  const source=readFileSync(resolve(root,platform==='pc'?'pc/index.html':'index.html'),'utf8')
  return source.replace('<html lang="vi">','<html lang="vi" data-release="product" data-platform="'+platform+'">')
   .replace('<head>','<head><base href="/'+platform+'/">'+(autoDetect&&platform==='pc'?'<script>if(navigator.maxTouchPoints>1&&/Macintosh/i.test(navigator.userAgent)&&!new URLSearchParams(location.search).has("mobile"))location.replace("/mobile/"+location.search+location.hash)</script>':''))
-  .replace(/<button id="gdHub">.*?<\/button>/,'<button id="feedback" title="Gửi góp ý (tab mới)">Feedback</button>')
+  .replace(/<button id="gdHub">.*?<\/button>/,'<button id="feedback" title="Gửi góp ý (tab mới)" style="background:linear-gradient(180deg,#ffe77a,#ffc52e)!important;color:#302000!important;border-color:#9b6500!important;text-shadow:none!important;font-weight:800;box-shadow:0 2px 0 #795000,0 0 8px #ffc52e55!important">Feedback</button>')
   .replace(/<button id="botTuning"[^>]*>.*?<\/button>/,'')
   .replace(/ · (STAGING|MOBILE TEST)/,' · PRODUCT')
 }
