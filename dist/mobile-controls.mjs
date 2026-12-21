@@ -9,7 +9,7 @@ export const MOBILE_ACTION_ICONS=Object.freeze({
  dash:icon(line('<path d="M10 18 L24 32 L10 46 M26 18 L40 32 L26 46 M42 18 L56 32 L42 46" stroke-width="2.4"/>')),
  ult:icon('<g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M32 9 L39 25 L55 32 L39 39 L32 55 L25 39 L9 32 L25 25 Z" stroke-width="2.4"/><path d="M11 11 L17 17 M47 47 L53 53 M11 53 L17 47 M47 17 L53 11" stroke-width="3" fill="none"/></g>')
 });
-const coachIcon=(action,label)=>'<span class="coach-touch-icon">'+(action==='stick'?icon(line('<circle cx="32" cy="32" r="25" stroke-width="2"/><circle cx="32" cy="32" r="10" fill="currentColor"/>')):MOBILE_ACTION_ICONS[action])+'<span>'+label+'</span></span>';
+const coachIcon=(action,label)=>'<span class="coach-touch-icon" data-coach-action="'+action+'"><span class="coach-touch-glyph">'+(action==='stick'?icon(line('<circle cx="32" cy="32" r="25" stroke-width="2"/><circle cx="32" cy="32" r="10" fill="currentColor"/>')):MOBILE_ACTION_ICONS[action])+'</span><span>'+label+'</span></span>';
 export function mobileTutorialMarkup(message){
  const tokens={move:['stick','Joystick'],j:['clear','Đánh'],k:['smash','Đập'],shift:['dash','Lướt'],l:['ult','Ultimate']};
  return message.replace(/\{(move|j|k|shift|l)\}/g,(_,key)=>coachIcon(...tokens[key]));

@@ -1,0 +1,27 @@
+// Mobile presentation only. TutorialMatch, PC dialogue, input and scoring stay unchanged.
+import {mobileTutorialMarkup} from './mobile-controls.mjs?v=5.1.1'
+const nextStates=new Set(['dialog','pass','fail'])
+const readyPrompts={
+ 1:'Dùng {move} đến vòng vàng.',
+ 2:'Chạm {j} để giao cầu.',
+ 3:'Chạm nhanh {j} để bỏ nhỏ vào vòng vàng.',
+ 4:'Giữ {j} rồi thả để phông cuối sân.',
+ 5:'Giữ {k} rồi thả để đập vào vòng vàng.',
+ 6:'Bấm {shift} để cứu cầu.',
+ 7:'Nộ đã đầy! Bấm {l} để tung tuyệt kỹ.'
+}
+export function mobileCoachMessage(lesson,state,dashed,fallback){
+ if(state==='dialog')return lesson===8?'Thắng 3 pha cầu để tốt nghiệp nhé!':'Chào bạn! Mình là Lyra. Cùng tập cầu lông nhé!'
+ if(state==='position')return lesson===7?'Đánh cầu sẽ tích nộ. Mình nạp đầy cho bạn nhé!':'Đang đưa bạn vào vị trí.'
+ if(state==='feed')return lesson===7?'Đang nạp nộ và đưa cầu sang.':'Quan sát cầu đang tới nhé!'
+ if(state==='dash')return 'Đang lướt tới cầu…'
+ if(state==='ready')return lesson===6&&dashed?'Chạm {j} để cứu cầu.':readyPrompts[lesson]??fallback
+ if(state==='flight')return 'Quan sát điểm cầu rơi!'
+ return fallback
+}
+export function renderMobileCoach(coach,{lesson,state,mood,dashed,title,message}){
+ const next=nextStates.has(state)
+ coach.classList.add('mobile-coach')
+ coach.dataset.coachPhase=next?'dialog':'play'
+ coach.innerHTML='<div class="mobile-coach-portrait"><img src="art/tutorial/'+mood+'.webp" alt="Lyra"></div><div class="mobile-coach-content"><div class="mobile-coach-heading"><strong>LYRA</strong><span>'+title+(lesson>0&&lesson<8?' · '+lesson+'/7':'')+'</span></div><p>'+mobileTutorialMarkup(mobileCoachMessage(lesson,state,dashed,message))+'</p>'+(next?'<button type="button" id="coachNext">'+(state==='fail'?'Thử lại':lesson===8?'Bắt đầu thử thách':'Tiếp tục')+'</button>':'')+'</div>'
+}

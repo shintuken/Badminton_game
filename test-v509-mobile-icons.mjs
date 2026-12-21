@@ -19,6 +19,6 @@ const css=readFileSync('dist/mobile.css','utf8');
 assert.match(css,/\.sl-mobile-match #mobileControls \.mobile-action-icon/);
 assert.match(css,/pointer-events:none;display:block/);
 const html=readFileSync('dist/index.html','utf8');
-assert.match(html,/mobile\.css\?v=(?:5\.0\.9|5\.1\.0)/);
-assert.match(html,/game\.mjs\?v=(?:5\.0\.9|5\.1\.0)/);
+assert.match(html,/mobile\.css\?v=(?:5\.0\.9|5\.1\.0|5\.1\.1)/);
+assert.match(html,/game\.mjs\?v=(?:5\.0\.9|5\.1\.0|5\.1\.1)/);
 console.log('PASS V5.0.9: four icon mappings, down-right smash, accessible labels, persistent icons, progress and cache bust');

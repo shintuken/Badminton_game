@@ -1,5 +1,6 @@
 import {HUD_CONFIG,mountHudLayout,mobileChargeBounds,createMenuPause} from './mobile-hud-config.mjs?v=5.0.8'
-import {mountMobileControls,mobileTutorialMarkup,mobileTutorialAction,mobileHelpMarkup} from './mobile-controls.mjs?v=5.1.0'
+import {mountMobileControls,mobileTutorialAction,mobileHelpMarkup} from './mobile-controls.mjs?v=5.1.1'
+import {renderMobileCoach} from './mobile-tutorial.mjs?v=5.1.1'
 import {shouldSendDirection} from './mobile-optimize.mjs'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
@@ -1540,7 +1541,7 @@ function prepareLesson(n){
  renderCoach()
 }
 function renderCoach(){
- const state=match.state, p=match.p[0], key=mobileControls.enabled?['↑','←','↓','→','ĐÁNH','ĐẬP','ULTI']:settings.bindings[0].map(keyLabel)
+ const state=match.state, p=match.p[0], key=settings.bindings[0].map(keyLabel)
  const mood=state==='pass'?'success':state==='fail'?'fail':lesson===8?'celebrate':lesson===0?'welcome':p.chargeInput?'focus':'explain'
  const tag=lesson+'/'+state+'/'+mood+'/'+match.dashed;if(coachState===tag)return;coachState=tag
  let message=LESSONS[lesson][1]
@@ -1551,9 +1552,13 @@ function renderCoach(){
  if(state==='flight')message='Cùng xem cầu rơi ở đâu nhé!'
  if(state==='pass')message=['','Đúng vị trí rồi!','Giao cầu qua lưới rồi!','Khéo lắm, cầu rơi sát lưới!','Hay quá, cầu rơi sâu cuối sân!','Cú đập chuẩn xác!','Cứu cầu thành công!','Tuyệt kỹ đổi hướng thành công!'][lesson]
  if(state==='fail')message=lesson===3?'Cầu đi sâu quá! Hãy chạm {j} nhanh hơn nhé.':lesson===4?'Cầu chưa tới cuối sân. Giữ {j} lâu hơn một chút nhé!':'Chưa đúng vòng vàng. Thử lại nhé!'
- message=mobileControls.enabled?mobileTutorialMarkup(message):tutorialKeys(message,key)
  const next=['dialog','pass','fail'].includes(state)
- $('coach').innerHTML='<img class="coach-face" src="art/tutorial/'+mood+'.webp" alt="Lyra"><div class="coach-copy"><div class="coach-name">LYRA <span>· HUẤN LUYỆN VIÊN</span></div><div class="coach-title">'+LESSONS[lesson][0]+(lesson>0&&lesson<8?' · '+lesson+'/7':'')+'</div><p>'+message+'</p>'+(next?'<button id="coachNext">'+(state==='fail'?'Thử lại':lesson===8?'Bắt đầu thử thách':'Tiếp tục')+(mobileControls.enabled?'':' · '+tutorialKey('Space'))+'</button>':'')+'</div>'
+ if(mobileControls.enabled){renderMobileCoach($('coach'),{lesson,state,mood,dashed:match.dashed,title:LESSONS[lesson][0],message})}
+ else {
+ $('coach').classList.remove('mobile-coach');delete $('coach').dataset.coachPhase
+ message=tutorialKeys(message,key)
+ $('coach').innerHTML='<img class="coach-face" src="art/tutorial/'+mood+'.webp" alt="Lyra"><div class="coach-copy"><div class="coach-name">LYRA <span>· HUẤN LUYỆN VIÊN</span></div><div class="coach-title">'+LESSONS[lesson][0]+(lesson>0&&lesson<8?' · '+lesson+'/7':'')+'</div><p>'+message+'</p>'+(next?'<button id="coachNext">'+(state==='fail'?'Thử lại':lesson===8?'Bắt đầu thử thách':'Tiếp tục')+' · '+tutorialKey('Space')+'</button>':'')+'</div>'
+ }
  if(next)$('coachNext').onclick=nextLesson
  if(tutorialRing&&TARGETS[lesson])tutorialRing.material.color.setHex(state==='pass'?0x63ffd1:state==='fail'?0xff857e:0xffdf4b)
 }
