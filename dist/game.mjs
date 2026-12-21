@@ -1,4 +1,5 @@
-import {mountMobileControls} from './mobile-controls.mjs?v=5.0.5'
+import {mobileProfile,mobileSeatVisible,MobileFrameMonitor} from './mobile-performance.mjs?v=5.0.6'
+import {mountMobileControls} from './mobile-controls.mjs?v=5.0.6'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
@@ -36,8 +37,12 @@ import * as T from './three.module.min.js';
 import {SoftwareRenderer} from './software.mjs';
 import {Match,heroes,clamp} from './engine.mjs';
 const $=id=>document.getElementById(id),hex=n=>'#'+n.toString(16).padStart(6,'0'),V=(x,y,z)=>new T.Vector3(x,y,z);
-let renderer;try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});}catch(e){renderer=new SoftwareRenderer();$('world').setAttribute('title','Chế độ tương thích đồ họa 3D • WebGL không khả dụng')}
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.24;$('world').append(renderer.domElement);
+const mobileDevice=new URLSearchParams(location.search).get('mobile')==='1'||matchMedia('(pointer:coarse)').matches
+const mobileMonitor=new MobileFrameMonitor();let mobileDegraded=false,ambientTime=0,crowdTime=0
+const perfRequested=new URLSearchParams(location.search).has('perf')
+let perfNode=null
+let renderer;try{renderer=new T.WebGLRenderer({antialias:!mobileDevice,alpha:false,preserveDrawingBuffer:!mobileDevice,powerPreference:'high-performance'});}catch(e){renderer=new SoftwareRenderer();$('world').setAttribute('title','Chế độ tương thích đồ họa 3D • WebGL không khả dụng')}
+renderer.setPixelRatio(Math.min(devicePixelRatio,mobileDevice?1:1.8));renderer.shadowMap.enabled=!mobileDevice;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.24;$('world').append(renderer.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0x18263d);scene.fog=new T.FogExp2(0x1f2b43,.022);
 const camera=new T.PerspectiveCamera(42,innerWidth/innerHeight,.1,140);const defaultCam=V(.7,13.5,19.3),camBase=defaultCam.clone(),camTarget=V();camera.position.copy(defaultCam);camera.lookAt(0,.1,-.6);
 const light=new T.HemisphereLight(0xb8d4ff,0x48506e,2.2);scene.add(light);const sun=new T.DirectionalLight(0xffdfb4,3.4);sun.position.set(-8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:16,bottom:-16,near:.1,far:42});sun.shadow.normalBias=.035;scene.add(sun);const rim=new T.DirectionalLight(0x6a9dff,1.8);rim.position.set(6,7,-10);scene.add(rim);
@@ -83,10 +88,12 @@ function layoutAudience(courtHalfX){
   root.position.set(x,y,z)
  }
 }
-async function populateStand([skin,partner],variant){
+async function populateStand([skin,partner],variant,budget){
  const url='models/poro/poro'+skin+'_idle.glb'
+ const eligible=Array.from({length:PORO_SEATS.length},(_,i)=>i).filter(i=>i%poroPairs.length===variant&&mobileSeatVisible(i,budget)&&!audience.some(f=>f.seatIndex===i))
+ if(!eligible.length)return
  const [jumpClip]=await loadGLBClips('models/poro/poro'+partner+'_jump.glb')
- for(let index=variant;index<PORO_SEATS.length;index+=poroPairs.length){
+ for(const index of eligible){
   const seat=PORO_SEATS[index]
   const {root,clips}=await loadGLB(url,{height:skin===1?.64:.54,shareMaterials:true})
   // Two file pairs have reversed labels. Embedded clip names identify the motion.
@@ -100,20 +107,28 @@ async function populateStand([skin,partner],variant){
   root.rotation.y=baseYaw
   root.scale.setScalar(1)
   audienceGroup.add(root)
-  audience.push({root,mixer,idle,jump,left:0,baseYaw,...seat})
+  audience.push({root,mixer,idle,jump,left:0,baseYaw,seatIndex:index,...seat});root.visible=!mobileDevice||mobileSeatVisible(index,currentMobileProfile().crowd)
   layoutAudience(courtHalfExtent(settings.courtWidth))
  }
 }
-let audienceReady
-function ensureAudience(){return audienceReady??=(async()=>{for(let i=0;i<poroPairs.length;i++)await populateStand(poroPairs[i],i).catch(err=>console.warn('Poro',poroPairs[i],err));layoutAudience(courtHalfExtent(settings.courtWidth))})()}
+let audienceReady,loadedAudienceBudget=-1
+function ensureAudience(){
+ const budget=mobileDevice?currentMobileProfile().crowd:28
+ for(const fan of audience)fan.root.visible=!mobileDevice||mobileSeatVisible(fan.seatIndex,budget)
+ if(budget<=loadedAudienceBudget)return audienceReady
+ if(audienceReady)return audienceReady.then(()=>ensureAudience())
+ audienceReady=(async()=>{for(let i=0;i<poroPairs.length;i++)await populateStand(poroPairs[i],i,budget).catch(err=>console.warn('Poro',poroPairs[i],err));layoutAudience(courtHalfExtent(settings.courtWidth));loadedAudienceBudget=Math.max(loadedAudienceBudget,budget)})().finally(()=>{audienceReady=null})
+ return audienceReady
+}
 function celebrate(crowdShare){
  for(const fan of audience){
-  if(Math.random()>=crowdShare)continue
+  if(!fan.root.visible||Math.random()>=crowdShare)continue
   fan.left=1.8+Math.random()
   fan.jump.reset().play().crossFadeFrom(fan.idle,.14,false)
  }
 }
 function animateAudience(dt){
+ if(mobileDevice){crowdTime+=dt;const period=1/currentMobileProfile().ambientHz;if(crowdTime<period)return;dt=crowdTime;crowdTime=0}
  const trackBall=shuttle.visible&&match&&(match.phase==='rally'||match.phase==='serve'||tape.playing)
  const focusWinner=!trackBall&&match&&flow.winner!=null&&(flow.stage==='celebration'||flow.stage==='result')?match.p[flow.winner]:null
  const hasTarget=trackBall||!!focusWinner
@@ -121,6 +136,7 @@ function animateAudience(dt){
  const tz=trackBall?shuttle.position.z:focusWinner?focusWinner.z:0
  const turnRate=dt?1-Math.exp(-dt*7):1
  for(const fan of audience){
+  if(!fan.root.visible)continue
   if(fan.left>0&&(fan.left-=dt)<=0)fan.idle.play().crossFadeFrom(fan.jump,.24,false)
   let targetYaw=fan.baseYaw
   if(hasTarget){
@@ -331,7 +347,7 @@ let latestState=null, snapshotAt=0, onlineStart=null, previousLocalCourt=null
 let roomRevision=0, pendingBonus=0, finishLoading=null
 const relayedEvents=new Set(['hit','ultimate','dash','point','set','over','crater','frost','tempo','chargeMax','rageRefund','counter','serve','active','early','lowrage','autoReady'])
 const defaultBindings=[['KeyW','KeyA','KeyS','KeyD',...ATTACK_KEYS],['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Digit8','Digit9','Digit0']]
-let settings={softFlash:false,volume:.45,effects:true,quality:'high',bindings:defaultBindings.map(keys=>[...keys])};try{let stored=JSON.parse(localStorage.getItem('shuttlePrefs'));if(stored)settings={...settings,...stored}}catch{}
+let settings={softFlash:false,volume:.45,effects:true,quality:'high',mobileQuality:'auto',bindings:defaultBindings.map(keys=>[...keys])};try{let stored=JSON.parse(localStorage.getItem('shuttlePrefs'));if(stored)settings={...settings,...stored}}catch{}
 if(!settings.rig29){settings.characterArt='mesh';settings.rig29=true;savePrefs()};if(!settings.rig30){settings.characterArt='mesh';settings.rig30=true;savePrefs()};if(!settings.rig31){settings.characterArt='chibi';settings.rig31=true;savePrefs()};if(!settings.rig32){settings.characterArt='mesh';settings.rig32=true;savePrefs()};let reviewFront=false;settings.music??=.32
 settings.courtWidth=COURT_WIDTHS.includes(settings.courtWidth)?settings.courtWidth:1.45;
 settings.aiTuning=settings.aiTuning&&typeof settings.aiTuning==='object'?settings.aiTuning:{};
@@ -957,7 +973,7 @@ function showPreview(host,id,win=false){
  try{
   if(!previewRenderer){
    previewRenderer=new T.WebGLRenderer({antialias:true,alpha:true})
-   previewRenderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+   previewRenderer.setPixelRatio(Math.min(devicePixelRatio,mobileDevice?1:1.5))
    previewRenderer.outputColorSpace=T.SRGBColorSpace
    previewRenderer.toneMapping=T.ACESFilmicToneMapping;previewRenderer.toneMappingExposure=1.24
    previewScene=new T.Scene();previewScene.add(new T.HemisphereLight(0xe0f0ff,0x596379,2.7))
@@ -1635,7 +1651,7 @@ $('help').onclick=()=>{
  modal('<h2>Ba nút · Tích lực</h2><button id="beginTutorial" class="primary">Học cùng Lyra</button><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. J nhấn nhẹ để bỏ nhỏ dù đứng cuối sân; giữ vừa để cầu rơi giữa sân, giữ đầy để phông sâu. J đầy lực sau 0,75 giây; K (đập) đầy lực sau 0,9 giây theo cấu hình mặc định. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Bỏ nhỏ</b>: lực thấp (tối đa 25%) sẽ bỏ nhỏ dù đứng xa lưới; gồng lực để phông sâu. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Riêng Kael tự tung chiêu khi Smash hợp lệ ở 100 nộ; không cần bấm phím Ultimate. Nội tại kích hoạt tự động.</p><p>Shift lướt tối đa '+DASH_BALANCE.maxCharges+' lượt, hồi mỗi '+DASH_BALANCE.cooldown.toLocaleString('vi-VN')+' giây. Chọn sân ×1.35, ×1.45 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
  $('beginTutorial').onclick=beginTutorial
 }
-$('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input type="range" id="bgm" min="0" max="1" step=".01" value="'+settings.music+'"></label><label>Hiệu ứng âm thanh <input id="volume" type="range" min="0" max="1" step=".05" value="'+settings.volume+'"></label><label>Âm lượng khán đài <input id="stands" type="range" min="0" max="1" step=".05" value="'+settings.stands+'"></label><div class="listen"><button id="attackTest">Nghe cú đập</button> <button id="winTest">Nghe Cheer</button> <button id="openSfxSheet">Bảng test & chọn SFX</button></div><label>Hiệu ứng kỹ năng <input type="checkbox" id="effects" '+(settings.effects?'checked':'')+'></label><label>Chất lượng đồ họa <select id="quality"><option value="high">Cao</option><option value="low">Thấp</option></select></label><h3>Đổi phím</h3><p>Chọn ô và nhấn phím mới. Phím trùng sẽ được hoán đổi.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td>'+[0,1].map(p=>'<td><button class="rebind" data-p="'+p+'" data-k="'+i+'">'+keyLabel(settings.bindings[p][i])+'</button></td>').join('')+'</tr>').join('')+'</table>');for(const [k,label] of Object.entries({softFlash:'Giảm chớp sáng (Soft/Dark Flash)',crowd:'Tiếng khán giả',cinema:'Ảnh cắt Ultimate (tạm dừng cầu)',replays:'Phát lại pha thắng ván'})){
+$('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input type="range" id="bgm" min="0" max="1" step=".01" value="'+settings.music+'"></label><label>Hiệu ứng âm thanh <input id="volume" type="range" min="0" max="1" step=".05" value="'+settings.volume+'"></label><label>Âm lượng khán đài <input id="stands" type="range" min="0" max="1" step=".05" value="'+settings.stands+'"></label><div class="listen"><button id="attackTest">Nghe cú đập</button> <button id="winTest">Nghe Cheer</button> <button id="openSfxSheet">Bảng test & chọn SFX</button></div><label>Hiệu ứng kỹ năng <input type="checkbox" id="effects" '+(settings.effects?'checked':'')+'></label><label>Chất lượng đồ họa <select id="quality">'+(mobileDevice?'<option value="auto">Tự động (khuyên dùng)</option><option value="high">Cao</option><option value="low">Ưu tiên FPS</option>':'<option value="high">Cao</option><option value="low">Thấp</option>')+'</select></label><h3>Đổi phím</h3><p>Chọn ô và nhấn phím mới. Phím trùng sẽ được hoán đổi.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td>'+[0,1].map(p=>'<td><button class="rebind" data-p="'+p+'" data-k="'+i+'">'+keyLabel(settings.bindings[p][i])+'</button></td>').join('')+'</tr>').join('')+'</table>');for(const [k,label] of Object.entries({softFlash:'Giảm chớp sáng (Soft/Dark Flash)',crowd:'Tiếng khán giả',cinema:'Ảnh cắt Ultimate (tạm dừng cầu)',replays:'Phát lại pha thắng ván'})){
  const row=document.createElement('label'),toggle=document.createElement('input')
  row.textContent=label;toggle.type='checkbox';toggle.checked=settings[k];row.append(toggle)
  $('modalContent').querySelector('h3').before(row)
@@ -1643,7 +1659,7 @@ $('settings').onclick=()=>{modal('<h2>Cài đặt</h2><label>Nhạc nền <input
 }
 $('stands').oninput=e=>{settings.stands=+e.target.value;silence();savePrefs()}
 $('attackTest').onclick=()=>{initAudio();playHitSfx(audio,{type:'smash',q:'perfect',charge:1},settings.volume)};$('winTest').onclick=()=>{initAudio();react(2,settings,true)};$('openSfxSheet').onclick=()=>openGdHub(2)
-$('bgm').oninput=e=>{settings.music=+e.target.value;musicStarted=true;playMusic();musicLabel();savePrefs()};$('quality').value=settings.quality;$('volume').oninput=e=>{settings.volume=+e.target.value;silence();savePrefs()};$('effects').onchange=e=>{settings.effects=e.target.checked;savePrefs()};$('quality').onchange=e=>{settings.quality=e.target.value;applyQuality();savePrefs()};document.querySelectorAll('.rebind').forEach(b=>b.onclick=()=>{rebind=b;b.textContent='Nhấn phím…'})};
+$('bgm').oninput=e=>{settings.music=+e.target.value;musicStarted=true;playMusic();musicLabel();savePrefs()};$('quality').value=mobileDevice?settings.mobileQuality:settings.quality;$('volume').oninput=e=>{settings.volume=+e.target.value;silence();savePrefs()};$('effects').onchange=e=>{settings.effects=e.target.checked;savePrefs()};$('quality').onchange=e=>{if(mobileDevice){settings.mobileQuality=e.target.value;mobileDegraded=false;mobileMonitor.reset()}else settings.quality=e.target.value;applyQuality();savePrefs()};document.querySelectorAll('.rebind').forEach(b=>b.onclick=()=>{rebind=b;b.textContent='Nhấn phím…'})};
 const aiFields=[
  ['reaction','Phản ứng (giây)',.01,1,'Thấp = nhanh'],['speed','Tốc độ di chuyển (×)',.01,1,'Cao = nhanh'],['error','Sai số phán đoán',.01,1,'Thấp = chính xác'],
  ['late','Tỷ lệ chậm nhịp (%)',.01,100,'Cao = dễ bị qua mặt'],['hit','Mốc bắt đầu đỡ (% đường bay)',.01,100,'Thấp = đỡ sớm'],
@@ -1792,7 +1808,17 @@ function voiceManager(root){
  $('vDone').onclick=closeModal;
 }
 let rebind=null;function savePrefs(){try{localStorage.setItem('shuttlePrefs',JSON.stringify({...settings,courtWidth:previousLocalCourt?.width??settings.courtWidth}))}catch{}}
-function applyQuality(){renderer.setPixelRatio(renderer.isSoftware?.8:settings.quality==='low'?1:Math.min(devicePixelRatio,1.8));renderer.shadowMap.enabled=settings.quality==='high';resize()}
+function currentMobileProfile(){return mobileProfile(settings.mobileQuality||'auto',mobileDegraded,renderer.isSoftware)}
+function applyQuality(){
+ if(mobileDevice){
+  const profile=currentMobileProfile()
+  renderer.setPixelRatio(Math.min(devicePixelRatio,profile.pixelRatio))
+  renderer.shadowMap.enabled=profile.shadows
+  if(sun.shadow.mapSize.x!==profile.shadowSize){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(profile.shadowSize,profile.shadowSize)}
+  if(match)void ensureAudience()
+ }else{renderer.setPixelRatio(renderer.isSoftware?.8:settings.quality==='low'?1:Math.min(devicePixelRatio,1.8));renderer.shadowMap.enabled=settings.quality==='high'}
+ resize()
+}
 applyQuality();
 function result(i){
  if(!match||match.phase!=='over')return
@@ -1862,7 +1888,17 @@ function updateChargeHUD(){
   el.style.top=((1-chargeProjection.y)*innerHeight/2+size*.66)+'px';
  }
 }
-function frame(now,manualDt=null){if(manualDt==null)requestAnimationFrame(frame);let dt=manualDt??Math.min(.05,(now-last)/1000);last=now;drawPreview(now);if(mobileControls.enabled)syncMobile();
+function frame(now,manualDt=null){if(manualDt==null)requestAnimationFrame(frame);const elapsed=now-last;let dt=manualDt??Math.min(.05,elapsed/1000);last=now;drawPreview(now);if(mobileControls.enabled)syncMobile();
+if(mobileDevice&&manualDt==null&&match&&!match.paused&&!document.hidden&&!starting&&flow.stage==='live'&&!cut&&!tape.playing){
+ const slow=mobileMonitor.sample(elapsed)
+ if(slow&&settings.mobileQuality==='auto'&&!mobileDegraded){mobileDegraded=true;applyQuality()}
+ if(perfRequested){
+  if(!perfNode){perfNode=document.createElement('output');perfNode.id='mobilePerf';perfNode.style.cssText='position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:7;background:#101b29d9;color:#fff;padding:4px 8px;font:11px monospace;pointer-events:none';$('app').append(perfNode)}
+  const info=renderer.info?.render,pr=currentMobileProfile()
+  perfNode.textContent= Math.round(mobileMonitor.fps)+' FPS · '+pr.key+' · '+(renderer.isSoftware?'Canvas fallback':Math.round(renderer.getPixelRatio()*100)+'% · '+(info?.calls??0)+' calls')
+ }
+}else if(perfNode)perfNode.textContent=''
+
 if(reconnectUntil){
  $('reconnectTime').textContent=Math.max(0,Math.ceil((reconnectUntil-now)/1000))+' giây'
  return
@@ -1925,7 +1961,7 @@ const v=$('vista')
 if(v&&!v.hidden)v.style.transform=''
 }else playLayer.position.set(0,0,0)
 $('message').textContent=!cut&&!tape.playing&&now<noticeUntil?notices:''
-if(!match.paused)stadium.update(now/1000,dt)
+if(!match.paused){if(mobileDevice){ambientTime+=dt;if(ambientTime>=1/currentMobileProfile().ambientHz){stadium.update(now/1000,ambientTime);ambientTime=0}}else stadium.update(now/1000,dt)}
 if(!tape.playing)drawCraters();renderer.render(scene,camera);updateChargeHUD();if(!tape.playing)renderFlash()
 }
 // Cinematic-only elemental geometry. Never affects shuttle physics.
