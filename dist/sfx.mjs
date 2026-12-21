@@ -136,9 +136,9 @@ export function playHitSfx(ctx, data, volume) {
  if (data?.type === 'drop') return playSfx(ctx, 'drop', volume)
  if (data?.type === 'net') return playSfx(ctx, 'net', volume)
  if(data?.type==='clear'&&!data.counter&&!data.ultimate)return playSfx(ctx,'hit_light',volume,{rateScale:1.16,gainScale:.82+.10*(data.charge||0)})
- if(data?.type==='drive'&&!data.counter&&!data.ultimate)return playSfx(ctx,'hit_light',volume,{rateScale:1.04,gainScale:1.03})
+ if(data?.type==='drive'&&!data.counter&&!data.ultimate)return playSfx(ctx,'hit_drive',volume,{gainScale:1.03})
  const strong = ['smash', 'ultimate'].includes(data?.type) || !!data?.counter || !!data?.ultimate
- return playSfx(ctx, strong ? 'hit_heavy' : 'hit_light', volume, {
+ return playSfx(ctx, strong ? (data?.q === 'perfect' ? 'hit_perfect_smash' : 'hit_heavy') : 'hit_light', volume, {
   gainScale: strong && data?.q === 'perfect' ? 1.12 : 1,
  })
 }
