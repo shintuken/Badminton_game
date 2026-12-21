@@ -2,6 +2,7 @@
 // Supports static meshes AND rigged SkinnedMesh (JOINTS_0, WEIGHTS_0, inverseBindMatrices),
 // embedded PBR textures, and TFT-style Fresnel rim-light.
 import * as T from './three.module.min.js'
+import {modelResources} from './resource-loading.mjs'
 
 const TYPE_SIZE={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}
 const COMP_ARR={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array}
@@ -107,9 +108,7 @@ function animationClips(gltf,bin){
 }
 
 async function parseGLB(url){
- const res=await fetch(url)
- if(!res.ok)throw new Error('GLB HTTP '+res.status)
- const ab=await res.arrayBuffer(),dv=new DataView(ab)
+ const ab=await modelResources.read(url),dv=new DataView(ab)
  if(dv.getUint32(0,true)!==0x46546C67)throw new Error('Not a GLB file')
  let off=12,gltf=null,bin=null
  while(off<ab.byteLength){

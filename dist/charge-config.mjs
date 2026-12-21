@@ -1,5 +1,5 @@
 // Shared configurable charge tuning. Online always uses these defaults.
-export const CHARGE_DEFAULTS=Object.freeze({maxSeconds:1.5,smashMaxSeconds:1.8,moveSlow:.35,smashSpeedBonus:.35,clearSpeedBonus:.10});
+export const CHARGE_DEFAULTS=Object.freeze({maxSeconds:.75,smashMaxSeconds:.9,moveSlow:.35,smashSpeedBonus:.35,clearSpeedBonus:.10});
 export const CHARGE_FIELDS=Object.freeze({
  maxSeconds:['J · Phông / Bỏ nhỏ (giây)',.25,3,.05],
  smashMaxSeconds:['K · Smash (giây)',.25,3,.05],

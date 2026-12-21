@@ -2,32 +2,33 @@
 export function scoreboardState(match,mode,guest=false){
  const order=guest&&mode==='online'?[1,0]:[0,1]
  const tag=i=>i===1&&(mode==='ai'||mode==='training')?'BOT':'P'+(i+1)
- const players=order.map(i=>({id:i,tag:tag(i),name:match.p[i].h.name,score:match.p[i].score}))
+ const challenge=!!match.challenge, guided=!!match.lesson
+ const players=order.map(i=>({id:i,tag:guided&&i===1?'HLV':tag(i),name:match.p[i].h.name,score:mode==='training'&&!challenge?(guided?0:match.p[i].stats?.points||0):match.p[i].score}))
  const history=mode==='training'?[]:(match.history||[]).slice(0,3).map((scores,n)=>{
   const winner=scores[0]>scores[1]?0:1
   return {set:n+1,tag:tag(winner),slot:order.indexOf(winner),name:match.p[winner].h.name,score:scores[winner]+'–'+scores[1-winner]}
  })
- return {players,history,set:Math.min(3,Math.max(1,match.set||1)),training:mode==='training',rally:match.rally||0}
+ return {players,history,set:Math.min(3,Math.max(1,match.set||1)),training:mode==='training',challenge,guided}
 }
 export class Scoreboard{
  constructor(root){this.root=root;this.previous=null}
  reset(){this.previous=null;for(const el of this.root.querySelectorAll('.score-point'))el.getAnimations?.().forEach(a=>a.cancel())}
  render(state,motion=true){
-  const {players,history,set,training,rally}=state
+  const {players,history,set,training,challenge,guided}=state
   const key=JSON.stringify(state)
   if(key===this.key&&this.previous)return
   this.key=key
   const prev=this.previous
-  this.root.querySelector('#setLabel').textContent=training?'LUYỆN TẬP':'VÁN '+set+' / 3'
+  this.root.querySelector('#setLabel').textContent=challenge?'THẮNG 3 ĐIỂM':guided?'HƯỚNG DẪN':training?'LUYỆN TẬP':'VÁN '+set+' / 3'
   this.root.classList.toggle('practice',training)
   for(let slot=0;slot<2;slot++){
    const player=players[slot],num=this.root.querySelector('#score'+slot),label=this.root.querySelector('#scoreName'+slot)
    label.textContent=player.tag+' · '+player.name
-   const value=training?(slot===0?rally:'—'):player.score
+   const value=player.score
    if(num.textContent!==String(value)){
     num.getAnimations?.().forEach(a=>a.cancel())
     num.textContent=value
-    if(motion&&prev&&!training&&!prev.training&&prev.set===set&&prev.players[slot].id===player.id&&player.score>prev.players[slot].score)
+    if(motion&&prev&&!guided&&prev.training===training&&prev.challenge===challenge&&prev.guided===guided&&prev.set===set&&prev.players[slot].id===player.id&&player.score>prev.players[slot].score)
      num.animate?.([{transform:'scale(1)'},{transform:'scale(1.14)',color:'#ffe48a'},{transform:'scale(1)'}],{duration:300,easing:'cubic-bezier(.2,.8,.3,1)'})
    }
   }

@@ -1,3 +1,5 @@
+import {modelResources,prefetchPlan} from './resource-loading.mjs'
+import {TutorialMatch,GraduationMatch,LESSONS,TARGETS,tutorialKey,tutorialKeys} from './tutorial.mjs?v=4.11.2'
 import {groundDive} from './dive-ground.mjs'
 import {RescueMatch} from './rescue-engine.mjs'
 import {DIVE_CASES,makeDiveReview,diveReviewInput,selectDiveClip,diveClipProgress,DIVE_DIRECTIONS,directionalDive} from './dive-review.mjs'
@@ -10,7 +12,7 @@ import {mjpegAVI} from './review-video.mjs'
 import {defenseProfile,aimDefenseRacket} from './defense-feel.mjs'
 import {motionState,updateMotion,gaitProgress,centerLocomotionClip,applyPlant} from './movement-feel.mjs'
 import {makeShuttle,orientShuttle,contactStyle,trueShuttlePlain,shuttleVisualScale,keepShuttleAboveCourt} from './shuttle-feel.mjs'
-import {Scoreboard,scoreboardState} from './scoreboard.mjs'
+import {Scoreboard,scoreboardState} from './scoreboard.mjs?v=4.11.2'
 import {DashFeel} from './dash-feel.mjs'
 import {SmashFeel,racketPoints} from './smash-feel.mjs'
 import {OnlineClient} from './net.mjs'
@@ -18,7 +20,7 @@ import {MatchFlow,ROUND_TIME,START_TIME,FINISH} from './flow.mjs'
 import {SKILL_BALANCE as S,FLOW_BALANCE,DASH_BALANCE,VFX_BALANCE,CONTACT_FEEL,MOVEMENT_FEEL as MF} from './skill-balance.mjs'
 import {shotFeel,strokeImpact,smashProfile,smashMotion} from './shot-feel.mjs'
 import {basicAthlete,drawBasic} from './basic-athlete.mjs'
-import {loadGLB,loadGLBClips,attachRacket,trimClip,cloneCompanionClip,loadRigCompanion,retargetDiveClip} from './glb.mjs'
+import {loadGLB,loadGLBClips,attachRacket,trimClip,cloneCompanionClip,loadRigCompanion,retargetDiveClip} from './glb.mjs?v=4.11.3'
 import {react,silence} from './stands.mjs'
 import {SFX_SHEET,primeSfx,playSfx,playHitSfx,playScoreSfx,getSfxConfig,setSfxOverride,resetSfxOverrides,swapSfxFile,clearCustomSfx,exportSfxOverrides} from './sfx.mjs'
 import {VOICE_HEROES,VOICE_LABELS,primeVoices,playVoice,stopVoice,resetVoiceCooldowns,getVoiceRules,setVoiceRule,getVoiceEntry,setVoiceEntry,resetVoiceOverrides,swapVoiceFile,clearCustomVoice,exportVoiceOverrides} from './voice.mjs'
@@ -99,8 +101,8 @@ async function populateStand([skin,partner],variant){
   layoutAudience(courtHalfExtent(settings.courtWidth))
  }
 }
-const audienceReady=Promise.all(poroPairs.map((pair,i)=>populateStand(pair,i).catch(err=>console.warn('Poro',pair,err))))
-audienceReady.then(()=>layoutAudience(courtHalfExtent(settings.courtWidth)))
+let audienceReady
+function ensureAudience(){return audienceReady??=(async()=>{for(let i=0;i<poroPairs.length;i++)await populateStand(poroPairs[i],i).catch(err=>console.warn('Poro',poroPairs[i],err));layoutAudience(courtHalfExtent(settings.courtWidth))})()}
 function celebrate(crowdShare){
  for(const fan of audience){
   if(Math.random()>=crowdShare)continue
@@ -141,9 +143,9 @@ const GLB_HEROES={
  3:{url:'models/titan.glb',height:1.76,rimColor:0xffc36b,yaw:0,racketColor:0xffc36b,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  4:{url:'models/volt.glb?v=rig2',height:1.68,rimColor:0xd088ff,yaw:0,racketColor:0xd088ff,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE}}
 const modelPool=[new Map(),new Map(),new Map()]
-function heroModel(id,slot=0){
+function heroModel(id,slot=0,load=true){
  const cached=modelPool[slot].get(id)
- if(cached){
+ if(load&&cached){
   cached.userData.rig.track={speed:0,step:0,wind:0};cached.userData.emotion.root.visible=false
   return cached
  }
@@ -152,7 +154,7 @@ function heroModel(id,slot=0){
  const glow=ring(g,0,.155,0,.61,heroes[id].color)
  g.add(rig.root,art.shadow)
  g.userData={rig,art,glow,id,glb:null,glbReady:null,emotion:new EmotionVFX(g,id)}
- if(GLB_HEROES[id]&&typeof fetch==='function'&&typeof URL!=='undefined'&&URL.createObjectURL){
+ if(load&&GLB_HEROES[id]&&typeof fetch==='function'&&typeof URL!=='undefined'&&URL.createObjectURL){
   const cfg=GLB_HEROES[id]
   g.userData.glbReady=loadGLB(cfg.url,cfg).then(async glb=>{
    if(cfg.racketColor)glb.racket=attachRacket(glb,{color:cfg.racketColor,rimColor:cfg.rimColor,reverseGrip:cfg.reverseGrip})
@@ -189,12 +191,12 @@ function heroModel(id,slot=0){
    }
    glb.root.visible=false;g.add(glb.root);g.userData.glb=glb;return glb}).catch(err=>{if(!cfg.optional)console.warn('GLB load failed:',err);return null})
  }
- modelPool[slot].set(id,g);return g
+ if(load)modelPool[slot].set(id,g);return g
 }
 const scoreboard=new Scoreboard($('scoreboard'))
 const dashFeel=new DashFeel(playLayer)
 const smashFeel=new SmashFeel(playLayer)
-const models=[heroModel(0),heroModel(1,1)];models.forEach((m,i)=>{playLayer.add(m);m.position.set(0,0,i?-4:4);m.rotation.y=i?0:Math.PI});
+const models=[heroModel(0,0,false),heroModel(1,1,false)];models.forEach((m,i)=>{playLayer.add(m);m.position.set(0,0,i?-4:4);m.rotation.y=i?0:Math.PI});
 const serviceZone=new T.Group()
 playLayer.add(serviceZone)
 for(const d of [-1,1]){
@@ -608,11 +610,6 @@ function showFrame(dt,now){
 
 function event(type,i,data){const p=match.p[i],pos=V(p.x,1.5,p.z),co=p.h.color;if(type==='crater'){shock(V(data.x,.15,data.z),0xff7733,.55);particles(V(data.x,.3,data.z),0xff8242,28,3);notice('HỐ LỬA · '+match.holes.filter(h=>h.owner===i).length+'/'+S.kael.craterLimit,1.05);return}if(type==='frost'){shock(V(p.x,.15,p.z),0x92edff,.7);particles(pos,0x93dfff,18,1.5);notice('BĂNG GIÁ · CHẬM '+Math.round((1-S.lyra.ultimateSpeed)*100)+'%',1.1);return}if(type==='rageRefund'){notice('KAEL · HOÀN '+S.kael.refundRage+' NỘ',1);sound(640,.18,'sine',940);return}if(type==='counter'){shock(pos,0xffdc84,.5);notice('TITAN · PHẢN CÔNG',.8);return}if(type==='autoReady'){notice('SMASH ĐỂ TỰ TUNG TUYỆT KỸ',1);return}if(type==='tempo'){shock(V(match.ball.x,.15,match.ball.z),0x72ffcb,.4);sound(510,.18,'sine',210);notice('ĐỔI HƯỚNG',.65);return}if(type==='chargeMax'){if(!playSfx(audio,'charge_max',settings.volume))sound(700,.12,'sine',1120);return}broadcast(type,i,data,p);
 if(type==='hit'){trailCount=0;if(mode!=='training')tape.record(match);if(cut){models.forEach((_,j)=>updateHero(j,0,match.time));renderBall();updateHUD()}strike(p,data);if(data.type==='smash'&&!data.ultimate)playVoice(audio,p.id,'smash',settings.volume,{gainScale:.85+.25*(smashProfile(data.type,data.charge,data.q==='perfect')?.audio??1)})
-if(!i&&lesson>0){
- if(lesson===1&&++lessonHits>=3)lesson=2
- else if(lesson===2&&data.type==='smash'){lesson=3;p.rage=100}
- else if(lesson===3&&data.ultimate){lesson=4;match.lesson=false}
-}
 if(data.kaelUltimate){sound(90,.29,'triangle',45);sound(420,.10,'sawtooth',95)}if(!data.ultimate&&!data.counter)notice((data.q==='perfect'?'PERFECT · ':'')+(data.charge>=.95?'MAX POWER · ':data.charge>=.45?'CHARGED · ':'')+shotNames[data.type],.65)}
 if(type==='ultimate'){notice(p.h.ult.toUpperCase(),1.35);particles(pos,co,48,5);shock(pos,co);for(let n=0;n<4;n++){let a=n*Math.PI/2;shock(V(p.x+Math.cos(a)*.55,0,p.z+Math.sin(a)*.55),co,.25+n*.12)}zoom=.5;const ultKey='ult_'+['lyra','kael','zephyr','titan','volt'][p.id];if(!playSfx(audio,ultKey,settings.volume))sound(130,.5,'sawtooth',880);playVoice(audio,p.id,'ult',settings.volume)}
 if(type==='dive'||type==='lunge'){notice(type==='dive'?'DIVING SAVE!':'LUNGE SAVE!',1.1);shock(V(p.x,.14,p.z),0x7dffe1,.38);return}
@@ -622,7 +619,7 @@ if(type==='early')notice('P'+(i+1)+(Math.hypot(match.ball.tx-p.x,match.ball.tz-p
 if(type==='armed'||type==='cancel'){notice(type==='armed'?'Tuyệt kỹ sẵn sàng · Đánh cầu để tung chiêu':'Đã hủy chuẩn bị',.8);sound(530,.18,'sine',950)}
 if(type==='hit'&&data.q==='perfect')sound(980,.15,'sine',1420,['drop','net'].includes(data.type)?.32:1)
 if(type==='lowrage')notice('CHƯA ĐỦ 100 NỘ',.7);
-if(type==='point'){floorContact(match.ball);playSfx(audio,'shuttle_floor',settings.volume);if(mode!=='training'){scoreStreak=scoreStreak.who===i?{who:i,count:scoreStreak.count+1}:{who:i,count:1};if(!playScoreSfx(audio,scoreStreak.count,settings.volume))sound(660,.18,'sine',880);if(p.score<TARGET-1)playVoice(audio,p.id,'score',settings.volume,{streak:scoreStreak.count})}else sound(660,.18,'sine',880);notice(mode==='training'?'Lượt tiếp theo':p.h.name+' +1',1.2)}
+if(type==='point'){floorContact(match.ball);playSfx(audio,'shuttle_floor',settings.volume);if(mode!=='training'){scoreStreak=scoreStreak.who===i?{who:i,count:scoreStreak.count+1}:{who:i,count:1};if(!playScoreSfx(audio,scoreStreak.count,settings.volume))sound(660,.18,'sine',880);if(p.score<TARGET-1)playVoice(audio,p.id,'score',settings.volume,{streak:scoreStreak.count})}else sound(660,.18,'sine',880);notice(mode==='training'&&!match.challenge?'Lượt tiếp theo':p.h.name+' +1',1.2)}
 if(type==='serve'){trailCount=0;notice('',0)}
 
 }
@@ -1018,14 +1015,28 @@ function updateLobbyPage(){
  $('pickLayout').hidden=lobbyPage!=='pick'||room
  $('pickSides').hidden=lobbyPage!=='pick'||room||mode==='training'
  $('matchSetup').hidden=room
- $('trainingGuide').hidden=mode!=='training'
+ $('trainingGuide').hidden=true
+ $('matchSetup').querySelector('.gold').textContent=mode==='training'?'Tập tự do · Không giới hạn':'BO3 · 8 điểm/set'
  $('pickFooter').hidden=true
  $('randomOpponent').hidden=mode!=='ai'||lobbyPage!=='pick'
  $('confirmPick').textContent=mode==='training'?'VÀO SÂN TẬP':(mode==='duo'||mode==='ai')&&selected===0?'CHỌN ĐỐI THỦ':'XÁC NHẬN'
  $('turn').textContent=room?'Chơi Online · Tạo / Vào phòng':'Chọn tướng cho '+(selected===1&&mode==='ai'?'CPU':'P'+(selected+1))
  $('lobby').dataset.page=room?'room':lobbyPage; $('lobby').dataset.mode=mode
 }
-function openMode(next){
+function scheduleWarm(){
+ if(document.getElementById('initialLoading')||document.hidden||screen==='game'||starting){modelResources.pause();return}
+ const picks=mode==='training'&&!$('trainingMenu').hidden?[2,0]:[ids[selected],ids[1-selected]]
+ modelResources.plan(prefetchPlan(picks,{tutorial:mode==='training'}))
+}
+function showTraining(){
+ if(mode==='online')leaveOnline();mode='training';screen='menu';$('lobby').hidden=true;$('mainMenu').hidden=true;$('trainingMenu').hidden=false;scheduleWarm()
+}
+$('trainingBack').onclick=showMain
+$('tutorialCard').onclick=()=>{mode='training';start(true)}
+$('practiceCard').onclick=()=>openMode('training',true)
+function openMode(next,freePractice=false){
+ if(next==='training'&&!freePractice){showTraining();return}
+ $('trainingMenu').hidden=true
  if(mode==='online'&&next!=='online')leaveOnline()
  mode=next;selected=0;lobbyPage='pick';screen='lobby'
  $('mainMenu').hidden=true;$('lobby').hidden=false
@@ -1033,10 +1044,10 @@ function openMode(next){
 }
 function showMain(){
  if(mode==='online')leaveOnline()
- $('lobby').hidden=true;$('mainMenu').hidden=false;screen='menu'
+ $('trainingMenu').hidden=true;$('lobby').hidden=true;$('mainMenu').hidden=false;screen='menu';scheduleWarm()
 }
 $('mainMenu').querySelectorAll('[data-enter]').forEach(b=>b.onclick=()=>{initAudio();playSfx(audio,'ui_click',settings.volume);openMode(b.dataset.enter)})
-$('menuBack').onclick=()=>{if(lobbyPage==='setup'){lobbyPage='pick';selectUI()}else if(mode==='online'&&online.code){modal('<h2>Rời phòng?</h2><div class="modal-actions"><button id="confirmLeaveRoom">Rời phòng</button><button id="stayRoom">Ở lại</button></div>');$('confirmLeaveRoom').onclick=()=>{closeModal();showMain()};$('stayRoom').onclick=closeModal}else showMain()}
+$('menuBack').onclick=()=>{if(lobbyPage==='setup'){lobbyPage='pick';selectUI()}else if(mode==='online'&&online.code){modal('<h2>Rời phòng?</h2><div class="modal-actions"><button id="confirmLeaveRoom">Rời phòng</button><button id="stayRoom">Ở lại</button></div>');$('confirmLeaveRoom').onclick=()=>{closeModal();showMain()};$('stayRoom').onclick=closeModal}else if(mode==='training')showTraining();else showMain()}
 $('confirmPick').onclick=()=>{if(mode==='training'){start();return}if(selected===0){selected=1;selectUI();return}lobbyPage='setup';selectUI()}
 $('rotateReset').onclick=()=>{previewYaw=.18}
 $('randomOpponent').onclick=()=>{ids[1]=Math.floor(Math.random()*heroes.length);selectUI()}
@@ -1055,7 +1066,7 @@ function selectUI(){
  $('aiOptions').hidden=mode!=='ai';$('start').textContent=mode==='training'?'VÀO SÂN TẬP':'VÀO TRẬN'
  renderOnlineLobby()
  $('modes').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode))
- updateLobbyPage();renderHeroDetail()
+ updateLobbyPage();renderHeroDetail();scheduleWarm()
 }
 const stadium=buildArena3D({software:renderer.isSoftware})
 scene.add(stadium.group)
@@ -1075,6 +1086,7 @@ if(renderer.isSoftware){
  net.traverse(o=>o.userData.scenery=false)
 }
 function loadVenue(){
+ modelResources.pause();void ensureAudience()
  const width=settings.courtWidth;arena.scale.x=1.45*width
  stadium.layout(venue,width,isGuest())
  layoutAudience(courtHalfExtent(width))
@@ -1434,10 +1446,11 @@ async function start(tutor=false){
  starting=true
  initAudio();stopVoice(true)
  const revision=roomRevision,session=onlineStart
- const picks=session?.picks||[...ids]
+ const picks=tutor===true?[2,0]:session?.picks||[...ids]
  primeVoices(audio,picks)
  const next=picks.map((id,i)=>heroModel(id,i))
  const pending=next.map(m=>m.userData.glbReady).filter(Boolean)
+ modelResources.pause()
  if(tutor!==true)await loadingScreen(picks,pending)
  starting=false
  if(session&&revision!==roomRevision)return
@@ -1450,7 +1463,7 @@ async function start(tutor=false){
  initAudio();closeModal()
  screen='game';$('artReviewBtn').hidden=true
  const difficulty=$('difficulty').value
- const MatchType=mode==='online'||session||tutor===true?Match:RescueMatch
+ const MatchType=tutor===true?TutorialMatch:mode==='online'||session?Match:RescueMatch
  match=new MatchType(picks,session?'duo':mode,difficulty,session?hostEvent:event,{
   width:settings.courtWidth,
   charge:session?undefined:getChargeConfig(),
@@ -1462,8 +1475,8 @@ async function start(tutor=false){
  if(mode==='training'){match.server=1;match.p[0].rage=100}
  for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(models[i])}
  keys.clear();holds={}
- $('mainMenu').hidden=true;$('lobby').hidden=true;$('hud').hidden=false;$('pause').hidden=mode==='online';$('home').hidden=false
- if(lesson<0){flow.intro(match);roundIntro()}else updateHUD()
+ $('trainingMenu').hidden=true;$('mainMenu').hidden=true;$('lobby').hidden=true;$('hud').hidden=false;$('pause').hidden=mode==='online';$('home').hidden=false
+ if(lesson<0){flow.intro(match);roundIntro()}else {prepareLesson(0);updateHUD()}
  if(isGuest()&&latestState)applyState(latestState,true)
 }
 $('start').onclick=()=>{
@@ -1472,24 +1485,54 @@ $('start').onclick=()=>{
 }
 $('trainingGuide').onclick=()=>start(true)
 $('tutorial').onclick=()=>{if(mode==='online')leaveOnline();mode='training';start(true)}
-function guide(dt){
- const p=match.p[0],b=match.ball,k=settings.bindings[0].map(keyLabel)
- let stop=false
- if(lesson===0){
-  match.aiDelay=1
-  if(Math.hypot(p.x,p.z-4)>.8){lesson=1;match.resetPoint()}
- }
- if(lesson>0&&lesson<4&&match.phase==='rally'&&b.from===1&&b.t>=.83){
-  stop=true
-  p.stamina=100
-  match.move(p,...dirs()[0],dt);match.tickInput(0,dt)
- }
- const tips=['Di chuyển bằng '+k.slice(0,4).join(' '),'Nhấn '+k[4]+' để đỡ cầu · '+lessonHits+'/3','Nhấn '+k[5]+' khi cầu cao để đập','Nhấn '+k[p.id===1?5:6]+' khi cầu trong tầm để tung tuyệt kỹ','Hoàn thành! Tiếp tục tập tự do hoặc về sảnh']
- $('coach').textContent=(lesson<4?'Bước '+(lesson+1)+'/4 · ':'')+(stop&&match.quality(p)==='miss'?'Di chuyển vào vòng vàng':tips[lesson])
- return stop
+let tutorialRing=null,coachState=''
+function prepareLesson(n){
+ lesson=n;coachState='';clearControls();match.prepare(n)
+ if(!tutorialRing)tutorialRing=ring(playLayer,0,.18,0,1,0xffe267)
+ const t=TARGETS[n];tutorialRing.visible=!!t
+ if(t){tutorialRing.position.set(t.x,.18,t.z);tutorialRing.scale.setScalar(t.r);tutorialRing.material.color.setHex(0xffdf4b)}
+ renderCoach()
 }
+function renderCoach(){
+ const state=match.state, p=match.p[0], key=settings.bindings[0].map(keyLabel)
+ const mood=state==='pass'?'success':state==='fail'?'fail':lesson===8?'celebrate':lesson===0?'welcome':p.chargeInput?'focus':'explain'
+ const tag=lesson+'/'+state+'/'+mood+'/'+match.dashed;if(coachState===tag)return;coachState=tag
+ let message=LESSONS[lesson][1]
+ if(state==='position')message=lesson===7?'Mình sẽ tự nạp đầy nộ và đưa bạn vào vị trí nhé. Khi thi đấu, đánh cầu sẽ tích nộ.':'Để mình đưa bạn tới vị trí phù hợp nhé!'
+ if(state==='feed')message=lesson===7?'Đang nạp nộ và đưa cầu sang. Chờ mình nhé!':'Quan sát cầu mình đang đưa sang nhé.'
+ if(state==='dash')message='Tốt lắm! Đang lướt tới cầu…'
+ if(state==='ready'&&lesson===6&&match.dashed)message='Đã tới vị trí! Bấm {j} để cứu cầu.'
+ if(state==='flight')message='Cùng xem cầu rơi ở đâu nhé!'
+ if(state==='pass')message=['','Đúng vị trí rồi!','Giao cầu qua lưới rồi!','Khéo lắm, cầu rơi sát lưới!','Hay quá, cầu rơi sâu cuối sân!','Cú đập chuẩn xác!','Cứu cầu thành công!','Tuyệt kỹ đổi hướng thành công!'][lesson]
+ if(state==='fail')message=lesson===3?'Cầu đi sâu quá! Hãy chạm {j} nhanh hơn nhé.':lesson===4?'Cầu chưa tới cuối sân. Giữ {j} lâu hơn một chút nhé!':'Chưa đúng vòng vàng. Thử lại nhé!'
+ message=tutorialKeys(message,key)
+ const next=['dialog','pass','fail'].includes(state)
+ $('coach').innerHTML='<img class="coach-face" src="art/tutorial/'+mood+'.webp" alt="Lyra"><div class="coach-copy"><div class="coach-name">LYRA <span>· HUẤN LUYỆN VIÊN</span></div><div class="coach-title">'+LESSONS[lesson][0]+(lesson>0&&lesson<8?' · '+lesson+'/7':'')+'</div><p>'+message+'</p>'+(next?'<button id="coachNext">'+(state==='fail'?'Thử lại':lesson===8?'Bắt đầu thử thách':'Tiếp tục')+' · '+tutorialKey('Space')+'</button>':'')+'</div>'
+ if(next)$('coachNext').onclick=nextLesson
+ if(tutorialRing&&TARGETS[lesson])tutorialRing.material.color.setHex(state==='pass'?0x63ffd1:state==='fail'?0xff857e:0xffdf4b)
+}
+function nextLesson(){
+ if(!match||lesson<0||!['dialog','pass','fail'].includes(match.state))return
+ if(lesson===8){beginGraduation();return}
+ prepareLesson(match.state==='fail'?lesson:lesson+1)
+}
+function beginGraduation(){
+ if(tutorialRing)tutorialRing.visible=false
+ clearControls();resetShow();lesson=-1;$('coach').hidden=true;freeze=0;accumulator=0
+ match=new GraduationMatch([2,0],event,{width:settings.courtWidth,charge:getChargeConfig()})
+ notice('THỬ THÁCH CUỐI · THẮNG 3 PHA CẦU',2.3);updateHUD()
+}
+function finishTraining(){
+ const done=match;if(!done?.completed||done.finishShown)return
+ done.finishShown=true;clearControls();updateHUD();celebrate(.8)
+ playSfx(audio,'victory',settings.volume,{noJitter:true})
+ modal('<div class="graduation-result"><img src="art/tutorial/celebrate.webp" alt="Lyra chúc mừng"><h2>CHÚC MỪNG!</h2><p>Bạn đã hoàn thành khóa huấn luyện!</p><strong>3 / 3 điểm thắng</strong><p class="graduation-note">Tự động về màn hình chính sau 5 giây.</p><button class="primary" id="graduationHome">VỀ MÀN HÌNH CHÍNH</button></div>')
+ $('graduationHome').onclick=()=>home()
+ setTimeout(()=>{if(match===done)home()},5000)
+}
+function guide(dt){match.advance(dt,dirs()[0]);renderCoach();return true}
 
-function home(toPick=false){if(mode==='online')leaveOnline();resetShow();$('tutorial').hidden=false;lesson=-1;$('coach').hidden=true;screen='lobby';$('artReviewBtn').hidden=false;match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;$('pause').hidden=true;$('home').hidden=true;selected=0;lobbyPage='pick';selectUI();if(toPick===true)openMode(mode);else showMain()}
+function home(toPick=false){if(mode==='online')leaveOnline();resetShow();$('tutorial').hidden=false;lesson=-1;if(tutorialRing)tutorialRing.visible=false;$('coach').hidden=true;screen='lobby';$('artReviewBtn').hidden=false;match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;$('pause').hidden=true;$('home').hidden=true;selected=0;lobbyPage='pick';selectUI();if(toPick===true)openMode(mode);else showMain()}
 $('home').onclick=()=>{if(match&&match.phase!=='over')modal('<h2>Rời trận?</h2><p>Trận hiện tại sẽ kết thúc.</p><div class="modal-actions"><button id="leave">Về sảnh</button><button id="stay">Tiếp tục</button></div>');else return home();$('leave').onclick=home;$('stay').onclick=closeModal};
 function updateHUD(){
  if(!match)return
@@ -1500,7 +1543,7 @@ function updateHUD(){
  for(const [slot,i] of order.entries()){
   const a=p[i],f=$('fighter'+slot),h=a.h,cpu=i===1&&mode!=='duo'&&mode!=='online'
   const k=settings.bindings[mode==='online'?0:i],local=localControls(i)
-  const tag=cpu?'CPU':'P'+(i+1)
+  const tag=lesson>=0&&i===1?'HLV':cpu?'CPU':'P'+(i+1)
   if(f.dataset.id!==String(a.id)){
    f.dataset.id=a.id;f.style.cssText=cssHero(h)
    const portrait=portraits[a.id]
@@ -1540,7 +1583,7 @@ function modal(content){if(tape.playing)return;if(mode!=='online'&&match&&screen
  $('modal').hidden=false}
 function closeModal(){rebind=null;$('modal').hidden=true;if(match&&pausedFromModal)match.paused=false;pausedFromModal=false}
 $('close').onclick=closeModal;
-function pause(){if(mode==='online')return;if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=start}
+function pause(){if(mode==='online')return;if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=()=>{if(lesson>=0||match.challenge)start(true);else start()}}
 $('pause').onclick=pause;
 $('chargePanel').onclick=()=>{if(tape.playing||starting)return;modal('<h2>Charge Attack Sheet</h2><div id="chargeSheetBody"></div><div class="modal-actions"><button id="chargeDone" class="primary">Đóng / tiếp tục</button></div>');chargeSheet($('chargeSheetBody'),{locked:mode==='online',onApply:data=>{if(match&&mode!=='online')match.setChargeConfig(data)}});$('chargeDone').onclick=closeModal};
 $('help').onclick=()=>modal('<h2>Ba nút · Tích lực</h2><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. J nhấn nhẹ để bỏ nhỏ dù đứng cuối sân; giữ vừa để cầu rơi giữa sân, giữ đầy để phông sâu. J đầy lực sau 1,5 giây; K (đập) đầy lực sau 1,8 giây theo cấu hình mặc định. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Bỏ nhỏ</b>: lực thấp (tối đa 25%) sẽ bỏ nhỏ dù đứng xa lưới; gồng lực để phông sâu. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Riêng Kael tự tung chiêu khi Smash hợp lệ ở 100 nộ; không cần bấm phím Ultimate. Nội tại kích hoạt tự động.</p><p>Shift lướt tối đa '+DASH_BALANCE.maxCharges+' lượt, hồi mỗi '+DASH_BALANCE.cooldown.toLocaleString('vi-VN')+' giây. Chọn sân ×1.35, ×1.45 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
@@ -1721,18 +1764,20 @@ if(tape.playing){e.preventDefault();if(!e.repeat&&(e.code==='Escape'||e.code==='
 if(e.code==='Escape'){e.preventDefault();if(!$('modal').hidden)closeModal();else if(screen==='lobby')$('menuBack').click();else pause();return}if(!match||match.paused||reconnectUntil||!$('modal').hidden)return;
 if(flow.stage==='celebration'&&e.code==='Space'){e.preventDefault();if(!e.repeat){if(mode==='online')online.skipFlow();if(!isGuest())present(0,true)};return}
 if(flow.stage!=='live')return;
+if(lesson>=0&&e.code==='Space'){e.preventDefault();if(!e.repeat&&!cut)nextLesson();return}
 if(e.code.startsWith('Shift')){
  const i=mode==='duo'&&e.code==='ShiftRight'?1:0
  if(!e.repeat&&!cut){if(isGuest())sendGuestInput('dash');else match.dash(i,dirs()[i])}
  return
 }
-for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;let k=settings.bindings[i].indexOf(e.code);if(k<0)continue;e.preventDefault();keys.add(e.code);if(e.repeat||cut)return;if(k>=4){if(lesson>=0&&lesson<4&&k!==[null,4,5,match.p[0].id===1?5:6][lesson])return;let d=dirs()[i];if(isGuest())sendGuestInput('press',k);else{if(d.some(Boolean))match.p[i].aim=d;match.press(i,k)}}}
+for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;let k=settings.bindings[i].indexOf(e.code);if(k<0)continue;e.preventDefault();keys.add(e.code);if(e.repeat||cut)return;if(k>=4){let d=dirs()[i];if(isGuest())sendGuestInput('press',k);else{if(d.some(Boolean))match.p[i].aim=d;match.press(i,k)}}}
 });
 addEventListener('keyup',e=>{keys.delete(e.code);if(!match||match.paused||cut||tape.playing||flow.stage!=='live')return;for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;const k=settings.bindings[i].indexOf(e.code);if(k===4||k===5){if(isGuest())sendGuestInput('release',k);else match.release(i,k)}}});
 addEventListener('blur',()=>{clearControls();if(tape.playing)endReplay();if(match&&!match.paused&&match.phase!=='over')pause()});
 function directionFor(k){return [+keys.has(k[3])- +keys.has(k[1]),+keys.has(k[2])- +keys.has(k[0])]}
 function dirs(){return settings.bindings.map(directionFor)}
-selectUI();if(!inviteCode&&!new URLSearchParams(location.search).has('art-review')&&!new URLSearchParams(location.search).has('defense-review')&&!new URLSearchParams(location.search).has('dive-review'))showMain();else $('mainMenu').hidden=true;let last=performance.now(),hudTick=0;
+if(!inviteCode&&!new URLSearchParams(location.search).has('art-review')&&!new URLSearchParams(location.search).has('defense-review')&&!new URLSearchParams(location.search).has('dive-review'))showMain();else {$('mainMenu').hidden=true;selectUI();}let last=performance.now(),hudTick=0;
+document.addEventListener('sl-initial-ready',scheduleWarm);document.addEventListener('visibilitychange',scheduleWarm);
 const chargeNodes=[0,1].map(i=>$('charge'+i)),chargeProjection=V(0,0,0),chargeTop=V(0,0,0);
 function updateChargeHUD(){
  camera.updateMatrixWorld();
@@ -1772,8 +1817,9 @@ if(!showing){
   while(accumulator>=STEP&&!cut&&freeze<=0&&flow.stage==='live'){
    accumulator-=STEP
    if(mode==='online')applyGuestActions()
-   if(mode==='training')match.p[0].rage=Math.min(100,match.p[0].rage+STEP*12)
+   if(mode==='training'&&lesson<0&&!match.challenge)match.p[0].rage=Math.min(100,match.p[0].rage+STEP*12)
    if(lesson<0||!guide(STEP))match.update(STEP,match.review?diveReviewInput(match,STEP,input):input)
+   if(match.challenge&&match.completed){finishTraining();break}
    if(mode==='online'&&!match.p[1].chargeInput)pendingBonus=0
    if(!cut&&mode!=='training'&&mode!=='online'&&match.phase==='rally')tape.record(match)
   }
@@ -2151,7 +2197,7 @@ async function artReview(){
  }
  const list=$('reviewRows')
  const reviewModels=heroes.map((_,id)=>heroModel(id))
- await Promise.all([...reviewModels.map(m=>m.userData.glbReady),audienceReady])
+ await Promise.all([...reviewModels.map(m=>m.userData.glbReady),ensureAudience()])
  venue=0;loadVenue();mode='duo';serviceZone.visible=false
  settings.characterArt='mesh';
  const labels=['Splash Art','3D (góc trước)','Ultimate (khung tiếp xúc)','Sân đấu (camera mặc định)']

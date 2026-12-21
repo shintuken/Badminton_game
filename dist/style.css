@@ -192,3 +192,12 @@ button:disabled,select:disabled{opacity:.55;cursor:default}
 .attack-arc.max{--charge-color:#fff2a0!important;filter:drop-shadow(0 0 5px #ffed9cb0);animation:chargeGlowPulse .25s ease-in-out infinite alternate}
 @keyframes chargeGlowPulse{from{opacity:.78}to{opacity:1}}
 .attack-arc.soft,.attack-arc.max.soft{animation:none}@media(prefers-reduced-motion:reduce){.attack-arc.max{animation:none}}
+/* Tutorial overlay: the play field stays visible above the character dialogue. */
+#coach:not([hidden]){display:flex;align-items:center;gap:18px;bottom:12%;left:50%;width:min(780px,90vw);min-height:110px;padding:12px 18px 12px 142px;text-align:left;border:1px solid #75dfff;border-left:5px solid #76e3ff;background:linear-gradient(105deg,#143755f7,#091324f7);border-radius:10px;z-index:6;box-shadow:0 8px 28px #0008;color:white}
+.coach-face{position:absolute;bottom:0;left:0;width:130px;aspect-ratio:1;object-fit:cover;border-radius:8px 8px 0 0}
+.coach-copy{flex:1}.coach-name{font-size:1.2rem;color:#7de9ff;font-weight:900}.coach-name span{color:#adbed4;font-size:.72rem}.coach-title{font-size:.95rem;color:#ffdf79;margin-top:4px}.coach-copy p{font-size:1rem;line-height:1.42;margin:5px 0}.coach-copy button{padding:5px 16px;color:#142036;background:#ffe477;border-color:#ffe477;font-weight:800;border-radius:5px}
+@media(max-width:600px){#coach:not([hidden]){padding-left:90px;bottom:16%;gap:6px}.coach-face{width:80px}.coach-copy p{font-size:.85rem}}
+/* Raised keyboard-style coaching icons, with dynamic labels from the player's bindings. */
+#coach .coach-key{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:28px;vertical-align:middle;margin:0 2px 3px;padding:2px 6px 5px;font:900 16px/1 Inter,Segoe UI,sans-serif;letter-spacing:.01em;color:#17283d;background:linear-gradient(#fff 0%,#e5edf8 80%);border:2px solid #142945;border-radius:5px;box-shadow:0 3px 0 #7e8fa9,0 5px 0 #10203a,inset 0 -3px 0 #b3c3d8;text-shadow:0 1px #fff;white-space:nowrap}
+#coach .coach-key-wide{min-width:56px;font-size:13px}
+#coach p{line-height:1.9}#coach #coachNext{line-height:1.55}
