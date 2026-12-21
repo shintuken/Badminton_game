@@ -9,6 +9,15 @@ export const MOBILE_ACTION_ICONS=Object.freeze({
  dash:icon(line('<path d="M10 18 L24 32 L10 46 M26 18 L40 32 L26 46 M42 18 L56 32 L42 46" stroke-width="2.4"/>')),
  ult:icon('<g fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M32 9 L39 25 L55 32 L39 39 L32 55 L25 39 L9 32 L25 25 Z" stroke-width="2.4"/><path d="M11 11 L17 17 M47 47 L53 53 M11 53 L17 47 M47 17 L53 11" stroke-width="3" fill="none"/></g>')
 });
+const coachIcon=(action,label)=>'<span class="coach-touch-icon">'+(action==='stick'?icon(line('<circle cx="32" cy="32" r="25" stroke-width="2"/><circle cx="32" cy="32" r="10" fill="currentColor"/>')):MOBILE_ACTION_ICONS[action])+'<span>'+label+'</span></span>';
+export function mobileTutorialMarkup(message){
+ const tokens={move:['stick','Joystick'],j:['clear','Đánh'],k:['smash','Đập'],shift:['dash','Lướt'],l:['ult','Ultimate']};
+ return message.replace(/\{(move|j|k|shift|l)\}/g,(_,key)=>coachIcon(...tokens[key]));
+}
+export function mobileTutorialAction(lesson,state,dashed=false){
+ return state==='ready'?({1:'stick',2:'clear',3:'clear',4:'clear',5:'smash',6:dashed?'clear':'dash',7:'ult'}[lesson]??null):null;
+}
+export function mobileHelpMarkup(){return '<h2>Điều khiển cảm ứng</h2><button id="beginTutorial" class="primary">Hướng Dẫn Vào Đời</button><p>'+mobileTutorialMarkup('Dùng {move} để di chuyển và hướng cầu. Chạm {j} để bỏ nhỏ; giữ để phông sâu. Giữ {k} để tích lực đập cầu. Bấm {shift} để cứu cầu, hủy tích lực. Khi đủ nộ, bấm {l} để tung tuyệt kỹ. Riêng Kael tự kích hoạt khi đập hợp lệ.')+'</p><p>BO3 · 8 điểm/set</p>'}
 const actionButton=(action,label)=>'<button type="button" data-touch="'+action+'" class="mobile-'+action+'" aria-label="'+label+'">'+MOBILE_ACTION_ICONS[action]+'</button>';
 export function skillProgress({rage=0,charges=0,dashMax=1,recharge=0,dashCooldown=2.5}={}){
  const clamp=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
@@ -69,20 +78,20 @@ export function mountMobileControls({move,press,release,cancel,advance}){
  document.getElementById('app').append(rotate)
  const stick=root.querySelector('.mobile-stick'),knob=stick.firstElementChild,next=root.querySelector('.mobile-next')
  const active=new Map()
- let stickId=null,shown=false,live=false,engaged=false
+ let stickId=null,shown=false,live=false,engaged=false,stickRect=null,lastDir=null,lastHighlight=null
  const capture=(el,id)=>{try{el.setPointerCapture(id)}catch{ /* window fallback below */ }}
  const releaseCapture=(el,id)=>{try{if(el.hasPointerCapture?.(id))el.releasePointerCapture(id)}catch{}}
  const applyStick=e=>{
-  const r=stick.getBoundingClientRect(),radius=r.width*.36
+  const r=stickRect??(stickRect=stick.getBoundingClientRect()),radius=r.width*.36
   if(!radius||!Number.isFinite(radius))return
   const dx=e.clientX-r.left-r.width/2,dz=e.clientY-r.top-r.height/2,n=Math.hypot(dx,dz),scale=n>radius?radius/n:1
   knob.style.transform='translate('+dx*scale+'px,'+dz*scale+'px)'
-  const dir=stableJoystick(dx,dz,radius,engaged);engaged=dir.some(Boolean);move(dir)
+  const dir=stableJoystick(dx,dz,radius,engaged);engaged=dir.some(Boolean);if(!lastDir||dir[0]!==lastDir[0]||dir[1]!==lastDir[1]){lastDir=dir;move(dir)}
   stick.classList.toggle('engaged',engaged)
  }
  function reset(){
   const had=stickId!==null||active.size>0
-  const oldStick=stickId,oldActions=[...active];stickId=null;active.clear();engaged=false;knob.style.transform='';move([0,0]);stick.classList.remove('engaged')
+  const oldStick=stickId,oldActions=[...active];stickId=null;stickRect=null;lastDir=null;active.clear();engaged=false;knob.style.transform='';move([0,0]);stick.classList.remove('engaged')
   if(oldStick!==null)releaseCapture(stick,oldStick)
   for(const [id,action] of oldActions){const b=buttonByAction.get(action);if(b)releaseCapture(b,id)}
   root.querySelectorAll('.held').forEach(el=>el.classList.remove('held'))
@@ -92,9 +101,11 @@ export function mountMobileControls({move,press,release,cancel,advance}){
  const canUse=()=>shown&&live
  const lastPower=new Map()
  const buttonByAction=new Map([...root.querySelectorAll('[data-touch]')].map(b=>[b.dataset.touch,b]))
- stick.addEventListener('pointerdown',e=>{if(!canUse()||stickId!==null)return;e.preventDefault();stickId=e.pointerId;capture(stick,e.pointerId);applyStick(e)})
+ const actions=root.querySelector('.mobile-actions'),ult=root.querySelector('.mobile-ult'),dash=root.querySelector('.mobile-dash')
+ const set=(el,key,value)=>{if(el[key]!==value)el[key]=value}
+ stick.addEventListener('pointerdown',e=>{if(!canUse()||stickId!==null)return;e.preventDefault();stickId=e.pointerId;stickRect=null;capture(stick,e.pointerId);applyStick(e)})
  stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId&&canUse())applyStick(e)})
- function endStick(e){if(e.pointerId!==stickId)return;stickId=null;engaged=false;knob.style.transform='';stick.classList.remove('engaged');move([0,0]);releaseCapture(stick,e.pointerId)}
+ function endStick(e){if(e.pointerId!==stickId)return;stickId=null;stickRect=null;lastDir=null;engaged=false;knob.style.transform='';stick.classList.remove('engaged');move([0,0]);releaseCapture(stick,e.pointerId)}
  stick.addEventListener('pointerup',endStick)
  stick.addEventListener('pointercancel',endStick)
  stick.addEventListener('lostpointercapture',endStick)
@@ -122,25 +133,24 @@ export function mountMobileControls({move,press,release,cancel,advance}){
  window.addEventListener('pointercancel',e=>{endStick(e);endAction(e,true)})
  next.addEventListener('click',advance)
  root.addEventListener('contextmenu',e=>e.preventDefault())
+ window.addEventListener('resize',()=>{stickRect=null})
+ window.visualViewport?.addEventListener('resize',()=>{stickRect=null})
  window.addEventListener('blur',abort)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)abort()})
- return {enabled,reset,held:action=>[...active.values()].includes(action),sync({matchVisible,matchActive=matchVisible,canPlay,canAdvance,rage=0,charges=0,dashMax=1,recharge=0,dashCooldown=2.5,auto=false,chargeKey=null,chargePower=null}){
+ return {enabled,reset,held:action=>[...active.values()].includes(action),sync({matchVisible,matchActive=matchVisible,canPlay,canAdvance,rage=0,charges=0,dashMax=1,recharge=0,dashCooldown=2.5,auto=false,chargeKey=null,chargePower=null,highlight=null}){
   setZoomLock(!!matchActive)
   const portrait=enabled&&innerHeight>innerWidth
   const show=enabled&&matchVisible&&!portrait
   if((shown&&!show)||(live&&!canPlay))abort()
   shown=show;live=show&&canPlay
-  root.hidden=!show||(!live&&!canAdvance)
-  rotate.hidden=!portrait
-  next.hidden=!canAdvance
-  stick.hidden=!live
-  root.querySelector('.mobile-actions').hidden=!live
-  const ult=root.querySelector('.mobile-ult'),dash=root.querySelector('.mobile-dash')
-  ult.disabled=auto||rage<100;ult.classList.toggle('ready',rage>=100&&!auto)
+  set(root,'hidden',!show||(!live&&!canAdvance));set(rotate,'hidden',!portrait);set(next,'hidden',!canAdvance);set(stick,'hidden',!live);set(actions,'hidden',!live)
+  const focus=live?highlight:null;
+  if(focus!==lastHighlight){for(const [name,b] of [['stick',stick],...buttonByAction])b.classList.toggle('tutorial-focus',name===focus);lastHighlight=focus}
+  set(ult,'disabled',auto||rage<100);ult.classList.toggle('ready',rage>=100&&!auto)
   const progress=skillProgress({rage,charges,dashMax,recharge,dashCooldown});
-  ult.dataset.hudStatus=(auto?'AUTO · ':'')+Math.floor(progress.ult*100)+'%';
-  dash.dataset.hudStatus=charges>=dashMax?(dashMax>1?charges+'/'+dashMax:''):(Math.ceil(Math.max(0,recharge)*10)/10).toFixed(1)+'s';
-  dash.disabled=charges<=0;dash.classList.toggle('ready',charges>0);
+  set(ult.dataset,'hudStatus',(auto?'AUTO · ':'')+Math.floor(progress.ult*100)+'%');
+  set(dash.dataset,'hudStatus',charges>=dashMax?(dashMax>1?charges+'/'+dashMax:''):(Math.ceil(Math.max(0,recharge)*10)/10).toFixed(1)+'s');
+  set(dash,'disabled',charges<=0);dash.classList.toggle('ready',charges>0);
   for(const [b,value] of [[ult,progress.ult],[dash,progress.dash]]){
    const degrees=Math.round(value*360);
    if(b.dataset.skillProgress!==String(degrees)){b.dataset.skillProgress=String(degrees);b.style.setProperty?.('--skill-progress',degrees+'deg');}

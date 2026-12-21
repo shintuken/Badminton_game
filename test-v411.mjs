@@ -97,8 +97,8 @@ assert.deepEqual(buttons.filter(([, ,attributes])=>!attributes.includes('hidden'
 assert.deepEqual(buttons.map(([,id])=>id).filter(id=>id!=='help'), ['music','gdHub','settings','pause','home'])
 
 assert.match(html, /ui411-comic\.css[^>]*>/)
-assert.match(html, /game\.mjs\?v=5\.0\.8/)
-assert.match(html, /V5\.0\.8 \u00b7 MOBILE TEST/)
+assert.match(html, /game\.mjs\?v=5\.1\.0/)
+assert.match(html, /V5\.1\.0 \u00b7 MOBILE TEST/)
 assert.match(html, /id="matchMenuToggle"[^>]*aria-expanded="false"[^>]*aria-controls="matchMenuPanel"/)
 assert.match(html, /id="initialLoading"/)
 assert.match(html, /initial-loading\.mjs\?v=4\.11\.3/)

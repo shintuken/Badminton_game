@@ -401,7 +401,7 @@ html.sl-mobile-match,html.sl-mobile-match body{overscroll-behavior:none}
  .sl-mobile-match #hud,.sl-mobile-match #app>header{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 }
 
-/* V5.0.9 — white action icons; only the Mobile match HUD. */
+/* V5.1.0 — white action icons; only the Mobile match HUD. */
 @media (orientation:landscape){
  .sl-mobile-match #mobileControls .mobile-actions button{color:#fff}
  .sl-mobile-match #mobileControls .mobile-action-icon{
@@ -418,3 +418,11 @@ html.sl-mobile-match,html.sl-mobile-match body{overscroll-behavior:none}
  .sl-mobile-match #mobileControls .mobile-actions .mobile-ult.ready{color:#fff;box-shadow:0 0 10px #ffdb7588}
  .sl-mobile-match #mobileControls .mobile-actions button:disabled .mobile-action-icon{opacity:.7}
 }
+
+/* Touch-native tutorial only: keep approved control geometry and match HUD. */
+.sl-mobile .coach-touch-icon{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;vertical-align:middle;border:1px solid #83d9ea;border-radius:5px;color:#e5faff;font-weight:700;white-space:nowrap}
+.sl-mobile .coach-touch-icon svg{width:23px;height:23px;display:inline-block;vertical-align:middle}
+.sl-mobile #coach #coachNext{min-height:40px;min-width:84px}
+.sl-mobile-match #mobileControls .tutorial-focus{outline:3px solid #ffe574;outline-offset:4px;animation:slTutorialFocus 1s ease-in-out infinite alternate}
+@keyframes slTutorialFocus{from{outline-color:#ffe574}to{outline-color:#fff3bf;outline-offset:7px}}
+@media(prefers-reduced-motion:reduce){.sl-mobile-match #mobileControls .tutorial-focus{animation:none}}

@@ -1,5 +1,6 @@
 import {HUD_CONFIG,mountHudLayout,mobileChargeBounds,createMenuPause} from './mobile-hud-config.mjs?v=5.0.8'
-import {mountMobileControls} from './mobile-controls.mjs?v=5.0.9'
+import {mountMobileControls,mobileTutorialMarkup,mobileTutorialAction,mobileHelpMarkup} from './mobile-controls.mjs?v=5.1.0'
+import {shouldSendDirection} from './mobile-optimize.mjs'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
@@ -32,11 +33,12 @@ import {TARGET,CHARGE_MAX,COURT_WIDTHS,AI_PROFILES,AI_LIMITS,aiProfile,flightPos
 import {CUT_DURATION,cutPresentation,poseState,viewSide,cinemaStateValid} from './presentation.mjs';
 import {Replay} from './replay.mjs';
 import {soundtrack} from './music.mjs';
-import {buildArena3D, courtHalfExtent, PORO_SEATS} from './arena3d.mjs';
+import {buildArena3D, courtHalfExtent, PORO_SEATS} from './arena3d.mjs?v=5.1.0';
 import * as T from './three.module.min.js';
 import {SoftwareRenderer} from './software.mjs';
 import {Match,heroes,clamp} from './engine.mjs';
 const $=id=>document.getElementById(id),hex=n=>'#'+n.toString(16).padStart(6,'0'),V=(x,y,z)=>new T.Vector3(x,y,z);
+const mobileDevice=new URLSearchParams(location.search).get('mobile')==='1'||matchMedia('(pointer:coarse)').matches;
 let renderer;try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});}catch(e){renderer=new SoftwareRenderer();$('world').setAttribute('title','Chế độ tương thích đồ họa 3D • WebGL không khả dụng')}
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.24;$('world').append(renderer.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0x18263d);scene.fog=new T.FogExp2(0x1f2b43,.022);
@@ -326,7 +328,7 @@ const localSlot=()=>isGuest()?1:0
 const localControls=i=>i===localSlot()||mode==='duo'
 const cameraLookZ=()=>isGuest()?.6:-.6
 const STEP=1/60
-let accumulator=0, snapshotTick=0, remoteDir=[0,0], remoteInputs=[], lastSentDir='', peerConnected=false
+let accumulator=0, snapshotTick=0, remoteDir=[0,0], remoteInputs=[], lastSentDir='', lastDirectionAt=0, peerConnected=false
 let hostReady=false, guestReady=false, reconnectUntil=0, roomRequest=false
 let latestState=null, snapshotAt=0, onlineStart=null, previousLocalCourt=null
 let roomRevision=0, pendingBonus=0, finishLoading=null
@@ -1110,7 +1112,7 @@ function selectUI(){
  $('modes').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode))
  updateLobbyPage();renderHeroDetail();scheduleWarm()
 }
-const stadium=buildArena3D({software:renderer.isSoftware})
+const stadium=buildArena3D({software:renderer.isSoftware,mobileBatch:mobileDevice})
 scene.add(stadium.group)
 const palette=[
  [0x49849c,0x4d899e,0x4a849b,0x517b99,0x294d67,0xa6d8eb],
@@ -1370,8 +1372,9 @@ function guestDirection(){
 }
 function sendGuestInput(action,key){
  const [dx,dz]=guestDirection(),stamp=dx+','+dz
- if(!action&&lastSentDir===stamp)return
- if(online.sendInput({dx,dz,action,key,rtt:online.rtt}))lastSentDir=stamp
+ const now=performance.now()
+ if(mobileDevice?!shouldSendDirection(lastSentDir,stamp,now-lastDirectionAt,action):!action&&lastSentDir===stamp)return
+ if(online.sendInput({dx,dz,action,key,rtt:online.rtt})){lastSentDir=stamp;lastDirectionAt=now}
 }
 
 function applyGuestActions(){
@@ -1441,7 +1444,7 @@ function renderGuest(dt,now){
  const [target,ownTarget]=latestState.p
  const smoothing=1-Math.exp(-dt*14)
  host.x+=(target.x-host.x)*smoothing;host.z+=(target.z-host.z)*smoothing
- if((now-snapshotAt)/1000>=latestState.freeze)match.move(self,...guestDirection(),dt)
+ if((now-snapshotAt)/1000>=latestState.freeze&&(!mobileDevice||((now-snapshotAt)/1000<=.15&&touchAllowed())))match.move(self,...guestDirection(),dt)
  const distance=Math.hypot(ownTarget.x-self.x,ownTarget.z-self.z)
  const moving=self.moving||self.dash>0
  const correction=distance>1.8?1:1-Math.exp(-dt*(moving?7:18))
@@ -1548,7 +1551,7 @@ function renderCoach(){
  if(state==='flight')message='Cùng xem cầu rơi ở đâu nhé!'
  if(state==='pass')message=['','Đúng vị trí rồi!','Giao cầu qua lưới rồi!','Khéo lắm, cầu rơi sát lưới!','Hay quá, cầu rơi sâu cuối sân!','Cú đập chuẩn xác!','Cứu cầu thành công!','Tuyệt kỹ đổi hướng thành công!'][lesson]
  if(state==='fail')message=lesson===3?'Cầu đi sâu quá! Hãy chạm {j} nhanh hơn nhé.':lesson===4?'Cầu chưa tới cuối sân. Giữ {j} lâu hơn một chút nhé!':'Chưa đúng vòng vàng. Thử lại nhé!'
- if(mobileControls.enabled)message=message.replaceAll('{move}','Joystick').replaceAll('{shift}','LƯỚT');message=tutorialKeys(message,key)
+ message=mobileControls.enabled?mobileTutorialMarkup(message):tutorialKeys(message,key)
  const next=['dialog','pass','fail'].includes(state)
  $('coach').innerHTML='<img class="coach-face" src="art/tutorial/'+mood+'.webp" alt="Lyra"><div class="coach-copy"><div class="coach-name">LYRA <span>· HUẤN LUYỆN VIÊN</span></div><div class="coach-title">'+LESSONS[lesson][0]+(lesson>0&&lesson<8?' · '+lesson+'/7':'')+'</div><p>'+message+'</p>'+(next?'<button id="coachNext">'+(state==='fail'?'Thử lại':lesson===8?'Bắt đầu thử thách':'Tiếp tục')+(mobileControls.enabled?'':' · '+tutorialKey('Space'))+'</button>':'')+'</div>'
  if(next)$('coachNext').onclick=nextLesson
@@ -1583,7 +1586,7 @@ function updateHUD(){
  $('pingBadge').textContent='Ping '+(online.rtt==null?'—':Math.round(online.rtt))+' ms'
  const p=match.p,training=mode==='training',serve=match.phase==='serve'
  const order=isGuest()?[1,0]:[0,1]
- for(const [slot,i] of order.entries()){
+ if(!mobileDevice)for(const [slot,i] of order.entries()){
   const a=p[i],f=$('fighter'+slot),h=a.h,cpu=i===1&&mode!=='duo'&&mode!=='online'
   const k=settings.bindings[mode==='online'?0:i],local=localControls(i)
   const tag=lesson>=0&&i===1?'HLV':cpu?'CPU':'P'+(i+1)
@@ -1645,6 +1648,7 @@ function openGdHub(initial=0){
 $('gdHub').onclick=()=>openGdHub()
 $('help').onclick=()=>{
  if(tape.playing||starting)return
+ if(mobileControls.enabled){modal(mobileHelpMarkup());$('beginTutorial').onclick=beginTutorial;return}
  modal('<h2>Ba nút · Tích lực</h2><button id="beginTutorial" class="primary">Học cùng Lyra</button><p>Nhấn nhanh để đánh bình thường, giữ trước khi cầu đến để gồng. Khi cầu vào tầm, vợt tự đánh một lần. J nhấn nhẹ để bỏ nhỏ dù đứng cuối sân; giữ vừa để cầu rơi giữa sân, giữ đầy để phông sâu. J đầy lực sau 0,75 giây; K (đập) đầy lực sau 0,9 giây theo cấu hình mặc định. Shift hủy gồng.</p><table><tr><th>Hành động</th><th>P1</th><th>P2</th></tr>'+labels.map((l,i)=>'<tr><td>'+l+'</td><td>'+keyLabel(settings.bindings[0][i])+'</td><td>'+keyLabel(settings.bindings[1][i])+'</td></tr>').join('')+'</table><p><b>Phông / Bỏ nhỏ</b>: lực thấp (tối đa 25%) sẽ bỏ nhỏ dù đứng xa lưới; gồng lực để phông sâu. <b>Tấn công</b>: Smash cầu cao, tạt nếu thấp. <b>Ultimate</b>: đánh trực tiếp khi đủ 100 nộ; không trừ nộ nếu hụt. Riêng Kael tự tung chiêu khi Smash hợp lệ ở 100 nộ; không cần bấm phím Ultimate. Nội tại kích hoạt tự động.</p><p>Shift lướt tối đa '+DASH_BALANCE.maxCharges+' lượt, hồi mỗi '+DASH_BALANCE.cooldown.toLocaleString('vi-VN')+' giây. Chọn sân ×1.35, ×1.45 hoặc ×1.5 ở sảnh. BO3, mỗi set 8 điểm.</p>')
  $('beginTutorial').onclick=beginTutorial
 }
@@ -1837,7 +1841,7 @@ function dirs(){const d=settings.bindings.map(directionFor);if(touchDirection.so
 const touchAllowed=()=> $('matchMenuToggle').getAttribute('aria-expanded')!=='true'&&!!match&&screen==='game'&&mode!=='duo'&&!starting&&!match.paused&&!cut&&!tape.playing&&!reconnectUntil&&$('modal').hidden&&flow.stage==='live'&&['serve','rally'].includes(match.phase)
 const touchKey={clear:4,smash:5,ult:6}
 const mobileControls=mountMobileControls({
- move:dir=>{touchDirection=dir},
+ move:dir=>{touchDirection=dir;if(mobileDevice&&match&&isGuest()&&touchAllowed())sendGuestInput()},
  press:action=>{
   if(!touchAllowed())return
   if(action==='dash'){if(isGuest())sendGuestInput('dash');else match.dash(0,dirs()[0]);return}
@@ -1853,17 +1857,19 @@ const mobileHud=mobileControls.enabled?mountHudLayout(document,window):null;
 function syncMobile(){
  const p=match?.p[localSlot()]
  mobileControls.sync({matchActive:!!match&&screen==='game',matchVisible:!!match&&screen==='game'&&mode!=='duo'&&$('modal').hidden&&!reconnectUntil&&!tape.playing,
- canPlay:touchAllowed(),canAdvance:!!match&&flow.stage==='celebration'&&!match.paused&&!cut&&$('matchMenuToggle').getAttribute('aria-expanded')!=='true',rage:p?.rage,charges:p?.charges,dashMax:DASH_BALANCE.maxCharges,recharge:p?.recharge,dashCooldown:DASH_BALANCE.cooldown,auto:p?.id===1,chargeKey:p?.chargeInput?.key,chargePower:attackCharge(p,match?.phase)})
+ canPlay:touchAllowed(),canAdvance:!!match&&flow.stage==='celebration'&&!match.paused&&!cut&&$('matchMenuToggle').getAttribute('aria-expanded')!=='true',rage:p?.rage,charges:p?.charges,dashMax:DASH_BALANCE.maxCharges,recharge:p?.recharge,dashCooldown:DASH_BALANCE.cooldown,auto:p?.id===1,chargeKey:p?.chargeInput?.key,chargePower:attackCharge(p,match?.phase),highlight:mobileTutorialAction(lesson,match?.state,match?.dashed)})
 }
 if(!inviteCode&&!new URLSearchParams(location.search).has('art-review')&&!new URLSearchParams(location.search).has('defense-review')&&!new URLSearchParams(location.search).has('dive-review'))showMain();else {$('mainMenu').hidden=true;selectUI();}let last=performance.now(),hudTick=0;
 document.addEventListener('sl-initial-ready',scheduleWarm);document.addEventListener('visibilitychange',scheduleWarm);
 const chargeNodes=[0,1].map(i=>$('charge'+i)),chargeProjection=V(0,0,0),chargeTop=V(0,0,0);
 function updateChargeHUD(){
- camera.updateMatrixWorld();
+ let cameraReady=false;
+ if(!mobileDevice){camera.updateMatrixWorld();cameraReady=true;}
  for(let i=0;i<2;i++){
   const el=chargeNodes[i],p=match?.p[i],power=attackCharge(p,match?.phase);
   const show=power!==null&&screen==='game'&&match.phase==='rally'&&!match.paused&&!cut&&!tape.playing;
   el.hidden=!show;if(!show)continue;
+  if(!cameraReady){camera.updateMatrixWorld();cameraReady=true;}
   el.classList.toggle('max',power===1);el.classList.toggle('soft',!!settings.softFlash);
   el.style.setProperty('--progress',(power*ATTACK_ARC_DEGREES)+'deg');
   el.style.setProperty('--charge-color',hex(p.h.color));
@@ -1924,7 +1930,7 @@ if(!match.paused&&!cut){
 }
 if(mode==='online'&&!isGuest()){
  snapshotTick+=dt
- if(snapshotTick>=.033){snapshotTick%=.033;online.sendSnapshot(captureState())}
+ if(snapshotTick>=.033){snapshotTick%=.033;if(!mobileDevice||(online.socket?.readyState===WebSocket.OPEN&&online.socket.bufferedAmount<32768))online.sendSnapshot(captureState())}
 }
 hudTick+=dt
 if(hudTick>.06){updateHUD();hudTick=0}

@@ -1,4 +1,5 @@
 import * as T from './three.module.min.js'
+import {batchStaticMeshes} from './mobile-optimize.mjs'
 
 const sides = [-1, 1]
 const blockCenters = [4.6, -4.6]
@@ -79,7 +80,7 @@ function surfaceTextures() {
  return {stone, trim, fabric}
 }
 
-export function buildArena3D({software = false} = {}) {
+export function buildArena3D({software = false, mobileBatch = false} = {}) {
  const group = new T.Group()
  group.name = 'Modular stadium'
  const textures = surfaceTextures()
@@ -350,7 +351,9 @@ export function buildArena3D({software = false} = {}) {
    return stand
   })
   const rearGate=new T.Group();rearGate.name="Far court gate";node.add(rearGate);gate(rearGate,id,m)
-  return {node,stands,animations,m,rearGate}
+  const excluded=new Set([...animations.banners.flatMap(b=>[b.banner,b.emblem]),...animations.cores.map(c=>c.core),...animations.shimmer.map(s=>s.streak)])
+  const batch=mobileBatch&&!software?batchStaticMeshes(node,excluded):null
+  return {node,stands,animations,m,rearGate,batch}
  })
 
  let active
@@ -386,5 +389,5 @@ export function buildArena3D({software = false} = {}) {
  }
  if (software) group.userData.scenery=true
  layout(0,1.45)
- return {group,layout,update,getSeatPosition}
+ return {group,layout,update,getSeatPosition,batchStats:venues.map(v=>v.batch)}
 }
