@@ -91,14 +91,15 @@ try {
 }
 
 const html=readFileSync(new URL('./dist/index.html',import.meta.url),'utf8')
-const nav=html.match(/<header>.*?<div class="nav">(.*?)<\/div><\/header>/s)[1]
+const nav=html.match(/<header>.*?<div class="nav" id="matchMenuPanel">(.*?)<\/div><\/header>/s)[1]
 const buttons=[...nav.matchAll(/<button id="([^"]+)"([^>]*)>/g)]
 assert.deepEqual(buttons.filter(([, ,attributes])=>!attributes.includes('hidden')).map(([,id])=>id), ['music','help','gdHub','settings'])
 assert.deepEqual(buttons.map(([,id])=>id).filter(id=>id!=='help'), ['music','gdHub','settings','pause','home'])
 
 assert.match(html, /ui411-comic\.css[^>]*>/)
-assert.match(html, /game\.mjs\?v=5\.0\.4/)
-assert.match(html, /V5\.0\.4 \u00b7 MOBILE TEST/)
+assert.match(html, /game\.mjs\?v=5\.0\.5/)
+assert.match(html, /V5\.0\.5 \u00b7 MOBILE TEST/)
+assert.match(html, /id="matchMenuToggle"[^>]*aria-expanded="false"[^>]*aria-controls="matchMenuPanel"/)
 assert.match(html, /id="initialLoading"/)
 assert.match(html, /initial-loading\.mjs\?v=4\.11\.3/)
 assert.match(html, /id="trainingMenu"/)

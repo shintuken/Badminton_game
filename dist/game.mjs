@@ -1,4 +1,4 @@
-import {mountMobileControls} from './mobile-controls.mjs?v=5.0.4'
+import {mountMobileControls} from './mobile-controls.mjs?v=5.0.5'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
@@ -1036,7 +1036,23 @@ function scheduleWarm(){
  const picks=mode==='training'&&!$('trainingMenu').hidden?[2,0]:[ids[selected],ids[1-selected]]
  modelResources.plan(prefetchPlan(picks,{tutorial:mode==='training'}))
 }
+function setMatchMenu(open){
+ $('matchMenuToggle').setAttribute('aria-expanded',String(open))
+ $('matchMenuPanel').classList.toggle('match-menu-open',open)
+}
+const matchMenuToggle=$('matchMenuToggle')
+matchMenuToggle.onclick=()=>setMatchMenu(matchMenuToggle.getAttribute('aria-expanded')!=='true')
+$('matchMenuPanel').addEventListener('click',e=>{if(e.target.closest('button'))setMatchMenu(false)})
+document.addEventListener('pointerdown',e=>{
+ if(!matchMenuToggle.contains(e.target)&&!$('matchMenuPanel').contains(e.target))setMatchMenu(false)
+},{capture:true})
+document.addEventListener('keydown',e=>{
+ if(e.code==='Escape'&&matchMenuToggle.getAttribute('aria-expanded')==='true'){
+  e.preventDefault();e.stopPropagation();setMatchMenu(false);matchMenuToggle.focus()
+ }
+},{capture:true})
 function updateHeader(){
+ setMatchMenu(false)
  const inMatch=screen==='game'
  $('help').hidden=inMatch
  $('pause').hidden=$('home').hidden=!inMatch
@@ -1587,11 +1603,13 @@ function updateHUD(){
   f.querySelector('.rage-label b').textContent=Math.floor(rage)+'%'
   const dash=f.querySelector('.dash-pill')
   dash.textContent=a.charges?'Lướt ✓':'Lướt '+(Math.ceil(a.recharge*10)/10).toFixed(1)+'s'
+  dash.dataset.compact=a.charges?'✓':(Math.ceil(a.recharge*10)/10).toFixed(1)+'s'
+  dash.title=dash.textContent
   f.querySelector('.stamina-bar i').style.width=a.stamina+'%'
  }
  scoreboard.render(scoreboardState(match,mode,isGuest()),settings.effects&&!tape.playing&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)
 }
-function modal(content){if(tape.playing)return;if(mode!=='online'&&match&&screen==='game'){pausedFromModal ||= !match.paused;match.paused=true}clearControls();$('modalContent').innerHTML=content
+function modal(content){if(tape.playing)return;setMatchMenu(false);if(mode!=='online'&&match&&screen==='game'){pausedFromModal ||= !match.paused;match.paused=true}clearControls();$('modalContent').innerHTML=content
  if(flow.stage==='result'&&tape.clip.length>1&&content.includes('class="modal-actions"')&&!content.includes('id="leave"')){
  const btn=document.createElement('button');btn.textContent='Xem lại pha gần nhất';btn.onclick=beginReplay
  $('modalContent').querySelector('.modal-actions').append(btn)

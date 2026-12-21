@@ -218,32 +218,102 @@
  .sl-mobile #mobileControls .mobile-stick{width:clamp(94px,32vh,112px)}
 }
 
-/* V5.0.4: floating match toolbar, no full-width header over the court. */
-@media (orientation:landscape) {
+/* V5.0.5 — single match HUD, no duplicated labels and one compact menu. */
+#matchMenuToggle{display:none}
+@media (orientation:landscape){
  .sl-mobile #app:has(#hud:not([hidden]))>header{
-  inset:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) auto auto;
+  inset:max(8px,calc(env(safe-area-inset-top) + 4px)) max(13px,calc(env(safe-area-inset-right) + 5px)) auto auto;
   width:auto;height:auto;padding:0;background:none;border:0;box-shadow:none;z-index:4;pointer-events:none
  }
  .sl-mobile #app:has(#hud:not([hidden]))>header .brand,
  .sl-mobile #app:has(#hud:not([hidden]))>header #help,
  .sl-mobile #app:has(#hud:not([hidden]))>header #gdHub{display:none!important}
- .sl-mobile #app:has(#hud:not([hidden]))>header .nav{display:flex;gap:4px;pointer-events:none}
- .sl-mobile #app:has(#hud:not([hidden]))>header .nav button{
-  width:32px;height:32px;min-height:0;padding:0;border:1px solid #92b7d0aa;border-radius:6px;
-  background:#11243bd9;box-shadow:0 2px 3px #0006;color:#eef7ff;font-size:0;
-  line-height:1;display:grid;place-items:center;position:relative;pointer-events:auto;touch-action:manipulation
+ .sl-mobile #app:has(#hud:not([hidden])) #matchMenuToggle{
+  display:grid;place-items:center;width:36px;height:36px;min-height:0;padding:0;
+  border-radius:6px;background:#294056;border:1px solid #7b9bb5;color:#eef7ff;font:700 20px/1 Arial;
+  box-shadow:none;pointer-events:auto;touch-action:manipulation
  }
- .sl-mobile #app:has(#hud:not([hidden]))>header .nav button[hidden]{display:none!important}
- .sl-mobile #app:has(#hud:not([hidden]))>header .nav button::before{font:700 18px/1 Arial,sans-serif}
- .sl-mobile #app:has(#hud:not([hidden]))>header #music::before{content:'♫'}
- .sl-mobile #app:has(#hud:not([hidden]))>header #music[aria-pressed=false]{color:#91a5b8}
- .sl-mobile #app:has(#hud:not([hidden]))>header #music[aria-pressed=false]::after{content:'';position:absolute;width:20px;height:2px;background:currentColor;transform:rotate(-43deg)}
- .sl-mobile #app:has(#hud:not([hidden]))>header #settings::before{content:'⚙'}
- .sl-mobile #app:has(#hud:not([hidden]))>header #pause::before{content:'Ⅱ'}
- .sl-mobile #app:has(#hud:not([hidden]))>header #pause:disabled{opacity:.42}
- .sl-mobile #app:has(#hud:not([hidden]))>header #home{background:#682d3cdd}
- .sl-mobile #app:has(#hud:not([hidden]))>header #home::before{content:'⌂'}
- .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top{top:max(4px,env(safe-area-inset-top))}
- .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top .fighter.right{top:36px}
- .sl-mobile #app:has(#hud:not([hidden])) #pingBadge{top:max(62px,calc(env(safe-area-inset-top) + 58px))}
+ .sl-mobile #app:has(#hud:not([hidden])) #matchMenuToggle[aria-expanded=true]{background:#45627f}
+ .sl-mobile #app:has(#hud:not([hidden])) #matchMenuPanel{
+  display:none;position:absolute;right:0;top:42px;min-width:164px;max-width:45vw;
+  padding:6px;flex-direction:column;gap:4px;background:#101c2cf5;
+  border:1px solid #65839c;border-radius:8px;box-shadow:0 6px 16px #0009;pointer-events:auto
+ }
+ .sl-mobile #app:has(#hud:not([hidden])) #matchMenuPanel.match-menu-open{display:flex}
+ .sl-mobile #app:has(#hud:not([hidden])) #matchMenuPanel button{
+  display:block;min-height:36px;width:100%;padding:6px 10px;text-align:left;font:700 13px/1.2 Arial,sans-serif;
+  background:#21374c;color:#f3f8fc;border:1px solid #3d5972;border-radius:4px;box-shadow:none;touch-action:manipulation
+ }
+ .sl-mobile #app:has(#hud:not([hidden])) #matchMenuPanel button[hidden]{display:none!important}
+ .sl-mobile #app:has(#hud:not([hidden])) #matchMenuPanel button:disabled{opacity:.45}
+ .sl-mobile #app:has(#hud:not([hidden])) #matchMenuPanel #home{background:#562c3a;color:#ffd6d9;margin-top:2px}
+ .sl-mobile #app:has(#hud:not([hidden])) #matchMenuPanel #settings::before{content:'⚙  '}
+ .sl-mobile #app:has(#hud:not([hidden])) #matchMenuPanel #home::before{content:'⌂  '}
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top{
+  inset:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) auto max(8px,env(safe-area-inset-left));
+  height:54px;box-sizing:border-box;display:grid;align-items:center;grid-template-columns:minmax(0,1fr) clamp(155px,26vw,220px) minmax(0,1fr);
+  gap:9px;padding:4px 48px 4px 6px;background:#101b29eb;border:1px solid #60798d;border-radius:8px;
+  box-shadow:0 3px 8px #06122060;pointer-events:none
+ }
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top .fighter,
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top .fighter.right{
+  position:static;inset:auto;width:100%;height:auto;min-width:0;max-width:none;box-sizing:border-box;
+  grid-template-columns:36px minmax(0,1fr);align-items:center;gap:6px;padding:0;justify-self:stretch;
+  background:none;border:0;border-radius:0;box-shadow:none
+ }
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top .fighter.right{grid-template-columns:minmax(0,1fr) 36px}
+ .sl-mobile #app #hud .score-top .fighter .rage-portrait{display:block;width:36px;height:36px;border-radius:50%;border:1px solid #8ad7ff}
+ .sl-mobile #app #hud .score-top .fighter.right .rage-portrait{border-color:#ffb28b}
+ .sl-mobile #app #hud .score-top .fighter .rage-portrait .portrait-base{filter:none}
+ .sl-mobile #app #hud .score-top .fighter .rage-portrait .portrait-fill{display:none}
+ .sl-mobile #app #hud .score-top .fighter .fighter-details{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 4px;align-items:center}
+ .sl-mobile #app #hud .score-top .fighter .who{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 4px;align-items:center}
+ .sl-mobile #app #hud .score-top .fighter.right .who{grid-template-columns:minmax(0,1fr) auto}
+ .sl-mobile #app #hud .score-top .fighter .who strong{font:800 12px/1.1 Arial,sans-serif;color:#f4f8ff}
+ .sl-mobile #app #hud .score-top .fighter .who small{font:700 9px/1 Arial,sans-serif;color:#9ab3c8;text-align:left}
+ .sl-mobile #app #hud .score-top .fighter.right .who small{text-align:right;grid-column:1;grid-row:1}
+ .sl-mobile #app #hud .score-top .fighter.right .who strong{grid-column:2;grid-row:1}
+ .sl-mobile #app #hud .score-top .fighter .fighter-status{grid-column:1/-1;display:flex;gap:4px;width:100%;margin:0}
+ .sl-mobile #app #hud .score-top .fighter .dash-pill{font-size:0;background:none;padding:0;display:flex;align-items:center;gap:1px;color:#a5e9d3}
+ .sl-mobile #app #hud .score-top .fighter .dash-pill::before{content:'↯';font:700 12px/1 Arial}
+ .sl-mobile #app #hud .score-top .fighter .dash-pill::after{content:attr(data-compact);font:700 9px/1 Arial}
+ .sl-mobile #app #hud .score-top .fighter .bar{height:5px;border-radius:3px;background:#35465a;max-width:none;min-width:0;margin:0;overflow:hidden}
+ .sl-mobile #app #hud .score-top .fighter .stamina-bar{flex:1}
+ .sl-mobile #app #hud .score-top .fighter .rage-label{grid-column:2;grid-row:2;margin:0;padding:0;line-height:1;font:700 9px/1 Arial;color:#8be1ff}
+ .sl-mobile #app #hud .score-top .fighter.right .rage-label{grid-column:1;color:#ffb681}
+ .sl-mobile #app #hud .score-top .fighter .rage-label span{display:none}
+ .sl-mobile #app #hud .score-top .fighter .rage-bar{grid-column:1;grid-row:2;height:6px}
+ .sl-mobile #app #hud .score-top .fighter .rage-bar i{background:#55c9f8}
+ .sl-mobile #app #hud .score-top .fighter.right .fighter-details{grid-template-columns:auto minmax(0,1fr)}
+ .sl-mobile #app #hud .score-top .fighter.right .rage-bar{grid-column:2}
+ .sl-mobile #app #hud .score-top .fighter.right .rage-bar i{background:#ff9d59;float:right}
+ .sl-mobile #app #hud .score-top .fighter.charged .rage-bar{box-shadow:0 0 8px #ffe68d}
+ .sl-mobile #app #hud .score-top .fighter.charged .rage-bar i{background:#ffe68d}
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top .scoreboard44{
+  position:static;inset:auto;transform:none;width:100%;height:auto;min-width:0;border:0;box-shadow:none;background:none;border-radius:0;align-self:center
+ }
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .scoreboard44 .score-main,
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .scoreboard44 #setHistory{grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr)}
+ .sl-mobile #app #hud .scoreboard44 .score-side{display:grid;grid-template-rows:1fr;background:none;padding:0;border:0}
+ .sl-mobile #app #hud .scoreboard44 .score-side strong{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .sl-mobile #app #hud .scoreboard44 .score-point{font-size:27px;line-height:1}
+ .sl-mobile #app #hud .scoreboard44 .score-middle{background:none;padding:0;grid-template-rows:auto auto;gap:2px}
+ .sl-mobile #app #hud .scoreboard44 #setLabel{font-size:10px}
+ .sl-mobile #app #hud .scoreboard44 .score-divider{font-size:15px}
+ .sl-mobile #app #hud .scoreboard44 #setHistory{padding:3px 0 0;background:none;border:0}
+ .sl-mobile #app #hud .scoreboard44 .set-pip{width:8px;height:8px;border-width:2px}
+ .sl-mobile #app #hud .scoreboard44 .set-pips{gap:4px}
+ .sl-mobile #app:has(#hud:not([hidden])) #pingBadge{top:max(61px,calc(env(safe-area-inset-top) + 56px))}
+ .sl-mobile #app:has(#playback:not([hidden]))>header{visibility:hidden}
+}
+@media (orientation:landscape) and (max-width:720px){
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top{gap:5px;padding-left:4px}
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top .fighter{gap:4px;grid-template-columns:30px minmax(0,1fr)}
+ .sl-mobile #app:has(#hud:not([hidden])) #hud .score-top .fighter.right{grid-template-columns:minmax(0,1fr) 30px}
+ .sl-mobile #app #hud .score-top .fighter .rage-portrait{width:30px;height:30px}
+ .sl-mobile #app #hud .score-top .fighter .who strong{font-size:11px}
+}
+@media (orientation:landscape){
+ .sl-mobile #app:has(#hud:not([hidden]))>header:has(#matchMenuPanel.match-menu-open){z-index:9}
+ .sl-mobile #app:has(#cinema:not([hidden]))>header{visibility:hidden}
 }
