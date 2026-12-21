@@ -39,3 +39,16 @@
  .sl-mobile #coach #coachNext{font-size:11px;padding:4px 8px}
  .sl-mobile .lobby,.sl-mobile .training-menu,.sl-mobile .main-menu{top:40px;overflow:auto}
 }
+/* Staging smoke QA: move status cards clear of the touch zones. */
+@media (orientation:landscape) and (max-height:600px){
+ .sl-mobile #app #hud .score-top .fighter,.sl-mobile #app #hud .score-top .fighter.right{top:4px;bottom:auto;width:min(23vw,170px);max-width:none;grid-template-columns:minmax(0,1fr);padding:4px 6px;gap:2px;pointer-events:none}
+ .sl-mobile #app #hud .score-top .fighter{left:0;right:auto}
+ .sl-mobile #app #hud .score-top .fighter.right{right:0;left:auto}
+ .sl-mobile #app #hud .score-top .scoreboard44{width:min(44vw,340px);top:4px}
+ .sl-mobile #app #hud .scoreboard44 .score-main,.sl-mobile #app #hud .scoreboard44 #setHistory{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr)}
+ .sl-mobile #app #hud .scoreboard44 .score-side{padding:3px}
+ .sl-mobile #app #hud .scoreboard44 .score-point{font-size:clamp(22px,7vh,32px)}
+ .sl-mobile #app #hud .scoreboard44 #setLabel{font-size:11px}
+ .sl-mobile #app #hud .scoreboard44 #setHistory{padding:4px 0}
+ .sl-mobile #app #hud .scoreboard44 .set-pip{width:12px;height:12px;border-width:3px}
+}
