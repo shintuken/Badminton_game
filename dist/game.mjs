@@ -1,6 +1,6 @@
 import {HUD_CONFIG,mountHudLayout,mobileChargeBounds,createMenuPause} from './mobile-hud-config.mjs?v=5.0.8'
-import {mountMobileControls,mobileTutorialAction,mobileHelpMarkup} from './mobile-controls.mjs?v=5.1.2'
-import {renderMobileCoach,mobileTutorialAdvance} from './mobile-tutorial.mjs?v=5.1.2'
+import {mountMobileControls,mobileTutorialAction,mobileHelpMarkup} from './mobile-controls.mjs?v=5.1.3'
+import {renderMobileCoach,mobileTutorialAdvance,mobileGraduationMarkup} from './mobile-tutorial.mjs?v=5.1.3'
 import {shouldSendDirection} from './mobile-optimize.mjs'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
@@ -1577,7 +1577,7 @@ function finishTraining(){
  const done=match;if(!done?.completed||done.finishShown)return
  done.finishShown=true;clearControls();updateHUD();celebrate(.8)
  playSfx(audio,'victory',settings.volume,{noJitter:true})
- modal('<div class="graduation-result"><img src="art/tutorial/celebrate.webp" alt="Lyra chúc mừng"><h2>CHÚC MỪNG!</h2><p>Bạn đã hoàn thành khóa huấn luyện!</p><strong>3 / 3 điểm thắng</strong><p class="graduation-note">Tự động về màn hình chính sau 5 giây.</p><button class="primary" id="graduationHome">VỀ MÀN HÌNH CHÍNH</button></div>')
+ modal(mobileControls.enabled?mobileGraduationMarkup():'<div class="graduation-result"><img src="art/tutorial/celebrate.webp" alt="Lyra chúc mừng"><h2>CHÚC MỪNG!</h2><p>Bạn đã hoàn thành khóa huấn luyện!</p><strong>3 / 3 điểm thắng</strong><p class="graduation-note">Tự động về màn hình chính sau 5 giây.</p><button class="primary" id="graduationHome">VỀ MÀN HÌNH CHÍNH</button></div>')
  $('graduationHome').onclick=()=>home()
  setTimeout(()=>{if(match===done)home()},5000)
 }

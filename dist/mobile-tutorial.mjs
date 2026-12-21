@@ -1,5 +1,5 @@
 // Mobile presentation only. TutorialMatch, PC dialogue, input and scoring stay unchanged.
-import {mobileTutorialMarkup} from './mobile-controls.mjs?v=5.1.2'
+import {mobileTutorialMarkup} from './mobile-controls.mjs?v=5.1.3'
 const nextStates=new Set(['dialog','pass','fail'])
 // Only guided lessons can claim the right-thumb continue control.
 export function mobileTutorialAdvance(lesson,state){
@@ -29,4 +29,9 @@ export function renderMobileCoach(coach,{lesson,state,mood,dashed,title,message}
  coach.classList.add('mobile-coach')
  coach.dataset.coachPhase=next?'dialog':'play'
  coach.innerHTML='<div class="mobile-coach-portrait"><img src="art/tutorial/'+mood+'.webp" alt="Lyra"></div><div class="mobile-coach-content"><div class="mobile-coach-heading"><strong>LYRA</strong><span>'+title+(lesson>0&&lesson<8?' · '+lesson+'/7':'')+'</span></div><p>'+mobileTutorialMarkup(mobileCoachMessage(lesson,state,dashed,message))+'</p>'+'</div>'
+}
+
+// Separate landscape result presentation: same completion event, CTA and timer as PC.
+export function mobileGraduationMarkup(){
+ return '<div class="graduation-result mobile-graduation-result"><img src="art/tutorial/celebrate.webp" alt="Lyra chúc mừng"><div class="mobile-graduation-copy"><h2>CHÚC MỪNG!</h2><p>Bạn đã hoàn thành khóa huấn luyện!</p><strong>3 / 3 điểm thắng</strong><p class="graduation-note">Tự động về màn hình chính sau 5 giây.</p><button type="button" class="primary" id="graduationHome">VỀ MÀN HÌNH CHÍNH</button></div></div>'
 }

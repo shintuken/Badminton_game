@@ -462,3 +462,50 @@ html.sl-mobile-match,html.sl-mobile-match body{overscroll-behavior:none}
  }
  .sl-mobile-match #mobileControls .mobile-next[data-tutorial-next="true"]:active{transform:translateY(2px);box-shadow:0 2px 0 #131e30}
 }
+
+/* V5.1.3 — Mobile-only tutorial graduation. The landscape viewport, not PC content height, defines the card. */
+.sl-mobile #modal:has(.mobile-graduation-result){
+ padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));
+ grid-template-rows:minmax(0,1fr);min-height:0
+}
+.sl-mobile #modal:has(.mobile-graduation-result) .modal-card{
+ width:min(640px,100%);max-height:100%;min-height:0;overflow:auto;
+ padding:clamp(8px,2vh,16px) 50px clamp(8px,2vh,16px) clamp(8px,2vw,18px);
+ border-radius:12px;overscroll-behavior:contain
+}
+.sl-mobile #modal:has(.mobile-graduation-result) .modal-card .close{
+ top:5px;right:5px;width:44px;height:44px;padding:0;display:grid;place-items:center
+}
+.sl-mobile #modal .mobile-graduation-result{
+ display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);align-items:center;
+ gap:clamp(8px,2vw,20px);padding:0;text-align:left;min-width:0
+}
+.sl-mobile #modal .mobile-graduation-result img{
+ display:block;width:100%;height:auto;max-width:190px;max-height:58vh;max-height:58dvh;
+ object-fit:contain;justify-self:center
+}
+.sl-mobile #modal .mobile-graduation-copy{
+ display:flex;flex-direction:column;align-items:flex-start;gap:clamp(3px,1.4vh,7px);min-width:0
+}
+.sl-mobile #modal .mobile-graduation-copy h2{
+ color:#ffe775;font-size:clamp(18px,7vh,30px);line-height:1.08;margin:0;overflow-wrap:anywhere
+}
+.sl-mobile #modal .mobile-graduation-copy p{
+ font-size:clamp(11px,3.8vh,14px);line-height:1.3;margin:0
+}
+.sl-mobile #modal .mobile-graduation-copy strong{
+ color:#65f3ce;font-size:clamp(18px,6vh,25px);line-height:1.12
+}
+.sl-mobile #modal .mobile-graduation-copy .graduation-note{
+ font-size:clamp(10px,3.3vh,12px);color:#b1c2d7
+}
+.sl-mobile #modal .mobile-graduation-copy #graduationHome{
+ min-width:0;max-width:100%;min-height:44px;padding:6px 12px;margin:3px 0 0;
+ font-size:clamp(11px,3.7vh,14px);line-height:1.16;letter-spacing:.02em;white-space:normal
+}
+@media(orientation:portrait){
+ .sl-mobile #modal:has(.mobile-graduation-result) .modal-card{width:min(92vw,360px);padding:14px 12px}
+ .sl-mobile #modal .mobile-graduation-result{grid-template-columns:1fr;text-align:center}
+ .sl-mobile #modal .mobile-graduation-result img{width:clamp(88px,28vw,150px);max-height:25dvh}
+ .sl-mobile #modal .mobile-graduation-copy{align-items:center;text-align:center}
+}
