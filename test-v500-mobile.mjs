@@ -70,3 +70,17 @@ buttons[0].fire('pointercancel',8);assert(ui.held('clear'))
 innerHeight=900;ui.sync({matchVisible:true,canPlay:true})
 assert(root.hidden);assert(!ui.held('clear'));assert.equal(calls.at(-1),'cancel')
 console.log('PASS V5.0.2 hysteresis, independent pointer cancellation, global release, charge ring and rotation')
+
+// iOS match-only viewport and gesture guard. Normal taps and two-finger button presses are not cancelled.
+const {mountMatchZoomGuard}=await import('./dist/mobile-controls.mjs')
+const doc=new Element(),view=new Element(),surf=new Element(),menu=new Element()
+let content='width=device-width, initial-scale=1, viewport-fit=cover'
+const initial=content;view.getAttribute=()=>content;view.setAttribute=(k,v)=>content=v;doc.querySelector=()=>view;doc.documentElement=new Element()
+surf.closest=()=>surf;menu.closest=()=>null
+function event(type, target=surf, touches=[], changedTouches=[{clientX:20,clientY:30}], timeStamp=100){let blocked=false;for(const fn of doc.handlers[type]||[])fn({target,touches,changedTouches,timeStamp,cancelable:true,preventDefault(){blocked=true}});return blocked}
+const lock=mountMatchZoomGuard(doc,true)
+assert(!event('gesturestart'));lock(true);assert(content.includes('maximum-scale=1'));assert(doc.documentElement.classes.has('sl-mobile-match'))
+assert(event('gesturestart'));assert(event('gesturechange'));assert(!event('touchstart',surf,[{},{}]));assert(!event('touchmove',surf,[{}]));assert(event('touchmove',surf,[{},{}]))
+assert(!event('touchend',surf,[],undefined,100));assert(event('touchend',surf,[],undefined,250));assert(!event('touchend',menu,[],undefined,300));assert(!event('touchend',menu,[],undefined,430));
+lock(false);assert.equal(content,initial);assert(!doc.documentElement.classes.has('sl-mobile-match'));assert(!event('gesturestart'));assert(!event('touchmove',surf,[{},{}]))
+console.log('PASS mobile match viewport lock, gesture/pinch prevention, double tap, menu clicks and restoration')

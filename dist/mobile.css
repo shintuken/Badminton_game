@@ -317,3 +317,7 @@
  .sl-mobile #app:has(#hud:not([hidden]))>header:has(#matchMenuPanel.match-menu-open){z-index:9}
  .sl-mobile #app:has(#cinema:not([hidden]))>header{visibility:hidden}
 }
+
+/* Mobile match: prevent browser zoom/overscroll without altering render resolution. */
+html.sl-mobile-match,html.sl-mobile-match body{overscroll-behavior:none}
+.sl-mobile-match #world,.sl-mobile-match #mobileControls,.sl-mobile-match #hud{touch-action:none;-webkit-touch-callout:none}

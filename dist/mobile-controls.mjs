@@ -7,8 +7,41 @@ export function joystickVector(dx,dz,radius,dead=.14){
 export function stableJoystick(dx,dz,radius,engaged=false){
  return joystickVector(dx,dz,radius,engaged ? .10 : .18)
 }
+// Scope browser zoom prevention to a live mobile match; leave lobby accessibility intact.
+// Pointer events still drive gameplay. Never cancel ordinary touchstart or single-finger moves.
+export function mountMatchZoomGuard(doc,enabled){
+ if(!enabled)return ()=>{}
+ const viewport=doc.querySelector?.('meta[name="viewport"]')
+ const initial=viewport?.getAttribute('content')
+ let locked=false,lastTap=null
+ const prevent=e=>{if(e.cancelable)e.preventDefault()}
+ const gesture=e=>{if(locked)prevent(e)}
+ const pinch=e=>{if(locked&&e.touches?.length>1){lastTap=null;prevent(e)}}
+ const tap=e=>{
+  if(!locked)return
+  const surface=e.target?.closest?.('#world, #mobileControls .mobile-stick, #mobileControls [data-touch]')
+  if(!surface||e.touches?.length||e.changedTouches?.length!==1){lastTap=null;return}
+  const t=e.changedTouches[0],time=e.timeStamp
+  if(lastTap&&lastTap.surface===surface&&time-lastTap.time>=0&&time-lastTap.time<=320&&Math.hypot(t.clientX-lastTap.x,t.clientY-lastTap.y)<=48){
+   prevent(e);lastTap=null
+  }else lastTap={surface,time,x:t.clientX,y:t.clientY}
+ }
+ const opts={capture:true,passive:false}
+ for(const type of ['gesturestart','gesturechange','gestureend'])doc.addEventListener(type,gesture,opts)
+ doc.addEventListener('touchmove',pinch,opts)
+ doc.addEventListener('touchend',tap,opts)
+ doc.addEventListener('touchcancel',()=>{lastTap=null},opts)
+ doc.addEventListener('dblclick',e=>{if(locked&&e.target?.closest?.('#world, #mobileControls'))prevent(e)},opts)
+ return active=>{
+  if(locked===active)return
+  locked=active;lastTap=null
+  doc.documentElement.classList.toggle('sl-mobile-match',locked)
+  if(viewport&&initial!==null&&initial!==undefined)viewport.setAttribute('content',locked?initial.replace(/,?\s*(?:maximum-scale|minimum-scale|user-scalable)\s*=\s*[^,]+/gi,'')+', minimum-scale=1, maximum-scale=1, user-scalable=no':initial)
+ }
+}
 export function mountMobileControls({move,press,release,cancel,advance}){
  const enabled=new URLSearchParams(location.search).get('mobile')==='1'||matchMedia('(pointer:coarse)').matches
+ const setZoomLock=mountMatchZoomGuard(document,enabled)
  const root=document.createElement('section')
  root.id='mobileControls';root.hidden=true;root.setAttribute('aria-label','Điều khiển cảm ứng')
  root.innerHTML='<div class="mobile-stick" aria-label="Joystick di chuyển"><span class="mobile-stick-knob"></span></div><div class="mobile-actions"><button type="button" data-touch="dash" class="mobile-dash">LƯỚT</button><button type="button" data-touch="ult" class="mobile-ult">ULTI</button><button type="button" data-touch="clear" class="mobile-clear">ĐÁNH<small>Giữ để phông</small></button><button type="button" data-touch="smash" class="mobile-smash">ĐẬP<small>Giữ tích lực</small></button></div><button type="button" class="mobile-next" hidden>TIẾP TỤC</button>'
@@ -74,7 +107,8 @@ export function mountMobileControls({move,press,release,cancel,advance}){
  root.addEventListener('contextmenu',e=>e.preventDefault())
  window.addEventListener('blur',abort)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)abort()})
- return {enabled,reset,held:action=>[...active.values()].includes(action),sync({matchVisible,canPlay,canAdvance,rage=0,charges=0,auto=false,chargeKey=null,chargePower=null}){
+ return {enabled,reset,held:action=>[...active.values()].includes(action),sync({matchVisible,matchActive=matchVisible,canPlay,canAdvance,rage=0,charges=0,auto=false,chargeKey=null,chargePower=null}){
+  setZoomLock(!!matchActive)
   const portrait=enabled&&innerHeight>innerWidth
   const show=enabled&&matchVisible&&!portrait
   if((shown&&!show)||(live&&!canPlay))abort()
