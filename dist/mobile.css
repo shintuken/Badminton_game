@@ -400,3 +400,21 @@ html.sl-mobile-match,html.sl-mobile-match body{overscroll-behavior:none}
  .sl-mobile-match #mobileControls .mobile-next{min-height:44px}
  .sl-mobile-match #hud,.sl-mobile-match #app>header{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 }
+
+/* V5.0.9 — white action icons; only the Mobile match HUD. */
+@media (orientation:landscape){
+ .sl-mobile-match #mobileControls .mobile-actions button{color:#fff}
+ .sl-mobile-match #mobileControls .mobile-action-icon{
+  position:absolute;width:68%;height:68%;left:50%;top:50%;
+  transform:translate(-50%,-50%);pointer-events:none;display:block;
+ }
+ .sl-mobile-match #mobileControls .mobile-actions :is(.mobile-dash,.mobile-ult)[data-hud-status]:not([data-hud-status=""]) .mobile-action-icon{
+  width:57%;height:57%;top:42%
+ }
+ .sl-mobile-match #mobileControls .mobile-actions button[data-hud-status]::before{
+  position:absolute;bottom:12%;left:50%;transform:translateX(-50%);
+  font-size:clamp(8px,2.1vh,12px);white-space:nowrap;line-height:1;
+ }
+ .sl-mobile-match #mobileControls .mobile-actions .mobile-ult.ready{color:#fff;box-shadow:0 0 10px #ffdb7588}
+ .sl-mobile-match #mobileControls .mobile-actions button:disabled .mobile-action-icon{opacity:.7}
+}

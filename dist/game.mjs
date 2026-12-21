@@ -1,5 +1,5 @@
 import {HUD_CONFIG,mountHudLayout,mobileChargeBounds,createMenuPause} from './mobile-hud-config.mjs?v=5.0.8'
-import {mountMobileControls} from './mobile-controls.mjs?v=5.0.8'
+import {mountMobileControls} from './mobile-controls.mjs?v=5.0.9'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
