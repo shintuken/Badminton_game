@@ -39,8 +39,8 @@ root.querySelectorAll=s=>s==='.held'?buttons.filter(b=>b.classes.has('held')):bu
 globalThis.location={search:'?mobile=1'};globalThis.matchMedia=()=>({matches:true});globalThis.innerWidth=800;globalThis.innerHeight=400
 globalThis.window=new Element();globalThis.document=new Element()
 let created=0;document.createElement=()=>created++===0?root:rotate;document.getElementById=()=>app;document.documentElement=html
-const moves=[],calls=[]
-const ui=mountMobileControls({move:d=>moves.push(d),press:a=>calls.push('press:'+a),release:a=>calls.push('release:'+a),cancel:()=>calls.push('cancel'),advance:()=>{}})
+const moves=[],calls=[];let advances=0
+const ui=mountMobileControls({move:d=>moves.push(d),press:a=>calls.push('press:'+a),release:a=>calls.push('release:'+a),cancel:()=>calls.push('cancel'),advance:()=>{advances++}})
 ui.sync({matchVisible:true,canPlay:true,rage:100,charges:1})
 stick.fire('pointerdown',1,20,90)
 buttons[2].fire('pointerdown',2)
@@ -84,3 +84,22 @@ assert(event('gesturestart'));assert(event('gesturechange'));assert(!event('touc
 assert(!event('touchend',surf,[],undefined,100));assert(event('touchend',surf,[],undefined,250));assert(!event('touchend',menu,[],undefined,300));assert(!event('touchend',menu,[],undefined,430));
 lock(false);assert.equal(content,initial);assert(!doc.documentElement.classes.has('sl-mobile-match'));assert(!event('gesturestart'));assert(!event('touchmove',surf,[{},{}]))
 console.log('PASS mobile match viewport lock, gesture/pinch prevention, double tap, menu clicks and restoration')
+
+// V5.1.2: bottom-right tutorial confirmation replaces action controls until the next drill.
+innerHeight=400
+ui.sync({matchVisible:true,canPlay:true,rage:100,charges:1})
+buttons[2].fire('pointerdown',91);assert(ui.held('clear'))
+ui.sync({matchVisible:true,canPlay:false,canAdvance:true,tutorialAdvanceLabel:'TIẾP TỤC'})
+assert(!root.hidden);assert(!next.hidden);assert(stick.hidden&&actions.hidden)
+assert.equal(next.dataset.tutorialNext,'true');assert.equal(next.textContent,'TIẾP TỤC')
+assert(!ui.held('clear'));assert.equal(calls.at(-1),'cancel')
+next.fire('click',99);next.fire('click',99);assert.equal(advances,1)
+ui.sync({matchVisible:true,canPlay:true,canAdvance:false,rage:100,charges:1})
+assert(next.hidden);assert(!stick.hidden&&!actions.hidden);next.fire('click',99);assert.equal(advances,1)
+ui.sync({matchVisible:true,canPlay:false,canAdvance:true,tutorialAdvanceLabel:'THỬ LẠI'})
+assert.equal(next.textContent,'THỬ LẠI')
+ui.sync({matchVisible:false,canPlay:false,canAdvance:false});next.fire('click',99);assert.equal(advances,1)
+ui.sync({matchVisible:true,canPlay:false,canAdvance:true})
+assert.equal(next.dataset.tutorialNext,'false');assert.equal(next.textContent,'TIẾP TỤC')
+next.fire('click',99);assert.equal(advances,2)
+console.log('PASS tutorial thumb continue, cancellation, double tap protection, retry, gameplay restore and normal round continue')

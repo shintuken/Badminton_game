@@ -451,3 +451,14 @@ html.sl-mobile-match,html.sl-mobile-match body{overscroll-behavior:none}
 .sl-mobile .coach-touch-icon[data-coach-action="smash"] .coach-touch-glyph{background:#78434b}
 .sl-mobile .coach-touch-icon[data-coach-action="ult"] .coach-touch-glyph{background:#705a34}
 .sl-mobile .coach-touch-icon .coach-touch-glyph svg{position:static;transform:none;display:block;width:24px;height:24px;color:#fff;flex:none}
+
+/* V5.1.2 — dialogue/retry control in the right thumb zone, not inside the NPC card. */
+@media(orientation:landscape){
+ .sl-mobile-match #mobileControls .mobile-next[data-tutorial-next="true"]{
+  left:auto;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 16px);
+  transform:none;min-width:clamp(104px,19vw,148px);min-height:52px;padding:10px 14px;
+  border-radius:12px;background:#ffe477;color:#142036;box-shadow:0 4px 0 #131e30,0 0 0 2px #b59749;
+  font-size:clamp(13px,3.8vh,17px);font-weight:900;touch-action:manipulation
+ }
+ .sl-mobile-match #mobileControls .mobile-next[data-tutorial-next="true"]:active{transform:translateY(2px);box-shadow:0 2px 0 #131e30}
+}

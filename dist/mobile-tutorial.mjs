@@ -1,6 +1,11 @@
 // Mobile presentation only. TutorialMatch, PC dialogue, input and scoring stay unchanged.
-import {mobileTutorialMarkup} from './mobile-controls.mjs?v=5.1.1'
+import {mobileTutorialMarkup} from './mobile-controls.mjs?v=5.1.2'
 const nextStates=new Set(['dialog','pass','fail'])
+// Only guided lessons can claim the right-thumb continue control.
+export function mobileTutorialAdvance(lesson,state){
+ if(!Number.isInteger(lesson)||lesson<0||lesson>8||!nextStates.has(state))return null
+ return state==='fail'?'THỬ LẠI':lesson===8?'BẮT ĐẦU':'TIẾP TỤC'
+}
 const readyPrompts={
  1:'Dùng {move} đến vòng vàng.',
  2:'Chạm {j} để giao cầu.',
@@ -20,8 +25,8 @@ export function mobileCoachMessage(lesson,state,dashed,fallback){
  return fallback
 }
 export function renderMobileCoach(coach,{lesson,state,mood,dashed,title,message}){
- const next=nextStates.has(state)
+ const next=!!mobileTutorialAdvance(lesson,state)
  coach.classList.add('mobile-coach')
  coach.dataset.coachPhase=next?'dialog':'play'
- coach.innerHTML='<div class="mobile-coach-portrait"><img src="art/tutorial/'+mood+'.webp" alt="Lyra"></div><div class="mobile-coach-content"><div class="mobile-coach-heading"><strong>LYRA</strong><span>'+title+(lesson>0&&lesson<8?' · '+lesson+'/7':'')+'</span></div><p>'+mobileTutorialMarkup(mobileCoachMessage(lesson,state,dashed,message))+'</p>'+(next?'<button type="button" id="coachNext">'+(state==='fail'?'Thử lại':lesson===8?'Bắt đầu thử thách':'Tiếp tục')+'</button>':'')+'</div>'
+ coach.innerHTML='<div class="mobile-coach-portrait"><img src="art/tutorial/'+mood+'.webp" alt="Lyra"></div><div class="mobile-coach-content"><div class="mobile-coach-heading"><strong>LYRA</strong><span>'+title+(lesson>0&&lesson<8?' · '+lesson+'/7':'')+'</span></div><p>'+mobileTutorialMarkup(mobileCoachMessage(lesson,state,dashed,message))+'</p>'+'</div>'
 }

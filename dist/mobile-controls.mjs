@@ -131,19 +131,20 @@ export function mountMobileControls({move,press,release,cancel,advance}){
  // Capture failures and releases outside controls must not leave stuck input.
  window.addEventListener('pointerup',e=>{endStick(e);endAction(e,false)})
  window.addEventListener('pointercancel',e=>{endStick(e);endAction(e,true)})
- next.addEventListener('click',advance)
+ next.addEventListener('click',()=>{if(!shown||next.hidden)return;const tutorial=next.dataset.tutorialNext==='true';if(tutorial)next.hidden=true;advance()})
  root.addEventListener('contextmenu',e=>e.preventDefault())
  window.addEventListener('resize',()=>{stickRect=null})
  window.visualViewport?.addEventListener('resize',()=>{stickRect=null})
  window.addEventListener('blur',abort)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)abort()})
- return {enabled,reset,held:action=>[...active.values()].includes(action),sync({matchVisible,matchActive=matchVisible,canPlay,canAdvance,rage=0,charges=0,dashMax=1,recharge=0,dashCooldown=2.5,auto=false,chargeKey=null,chargePower=null,highlight=null}){
+ return {enabled,reset,held:action=>[...active.values()].includes(action),sync({matchVisible,matchActive=matchVisible,canPlay,canAdvance,rage=0,charges=0,dashMax=1,recharge=0,dashCooldown=2.5,auto=false,chargeKey=null,chargePower=null,highlight=null,tutorialAdvanceLabel=null}){
   setZoomLock(!!matchActive)
   const portrait=enabled&&innerHeight>innerWidth
   const show=enabled&&matchVisible&&!portrait
-  if((shown&&!show)||(live&&!canPlay))abort()
-  shown=show;live=show&&canPlay
-  set(root,'hidden',!show||(!live&&!canAdvance));set(rotate,'hidden',!portrait);set(next,'hidden',!canAdvance);set(stick,'hidden',!live);set(actions,'hidden',!live)
+  if((shown&&!show)||(live&&(!canPlay||tutorialAdvanceLabel)))abort()
+  shown=show;live=show&&canPlay&&!tutorialAdvanceLabel
+  set(root,'hidden',!show||(!live&&!canAdvance));set(rotate,'hidden',!portrait);set(next,'hidden',!show||!canAdvance);set(stick,'hidden',!live);set(actions,'hidden',!live)
+  set(next.dataset,'tutorialNext',String(!!tutorialAdvanceLabel));set(next,'textContent',tutorialAdvanceLabel||'TIẾP TỤC')
   const focus=live?highlight:null;
   if(focus!==lastHighlight){for(const [name,b] of [['stick',stick],...buttonByAction])b.classList.toggle('tutorial-focus',name===focus);lastHighlight=focus}
   set(ult,'disabled',auto||rage<100);ult.classList.toggle('ready',rage>=100&&!auto)

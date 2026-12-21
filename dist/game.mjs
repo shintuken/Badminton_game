@@ -1,6 +1,6 @@
 import {HUD_CONFIG,mountHudLayout,mobileChargeBounds,createMenuPause} from './mobile-hud-config.mjs?v=5.0.8'
-import {mountMobileControls,mobileTutorialAction,mobileHelpMarkup} from './mobile-controls.mjs?v=5.1.1'
-import {renderMobileCoach} from './mobile-tutorial.mjs?v=5.1.1'
+import {mountMobileControls,mobileTutorialAction,mobileHelpMarkup} from './mobile-controls.mjs?v=5.1.2'
+import {renderMobileCoach,mobileTutorialAdvance} from './mobile-tutorial.mjs?v=5.1.2'
 import {shouldSendDirection} from './mobile-optimize.mjs'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
@@ -1559,7 +1559,7 @@ function renderCoach(){
  message=tutorialKeys(message,key)
  $('coach').innerHTML='<img class="coach-face" src="art/tutorial/'+mood+'.webp" alt="Lyra"><div class="coach-copy"><div class="coach-name">LYRA <span>· HUẤN LUYỆN VIÊN</span></div><div class="coach-title">'+LESSONS[lesson][0]+(lesson>0&&lesson<8?' · '+lesson+'/7':'')+'</div><p>'+message+'</p>'+(next?'<button id="coachNext">'+(state==='fail'?'Thử lại':lesson===8?'Bắt đầu thử thách':'Tiếp tục')+' · '+tutorialKey('Space')+'</button>':'')+'</div>'
  }
- if(next)$('coachNext').onclick=nextLesson
+ if(next&&!mobileControls.enabled)$('coachNext').onclick=nextLesson
  if(tutorialRing&&TARGETS[lesson])tutorialRing.material.color.setHex(state==='pass'?0x63ffd1:state==='fail'?0xff857e:0xffdf4b)
 }
 function nextLesson(){
@@ -1856,13 +1856,14 @@ const mobileControls=mountMobileControls({
  },
  release:action=>{if(!touchAllowed()||!['clear','smash'].includes(action))return;const k=touchKey[action];if(isGuest())sendGuestInput('release',k);else match.release(0,k)},
  cancel:()=>{if(!match)return;if(isGuest())sendGuestInput('cancel');else match.cancelInput(0)},
- advance:()=>{if(match&&flow.stage==='celebration'){if(mode==='online')online.skipFlow();if(!isGuest())present(0,true)}}
+ advance:()=>{if(mobileControls.enabled&&mobileTutorialAdvance(lesson,match?.state)){if(tutorialAdvanceAllowed())nextLesson();return}if(match&&flow.stage==='celebration'){if(mode==='online')online.skipFlow();if(!isGuest())present(0,true)}}
 })
 const mobileHud=mobileControls.enabled?mountHudLayout(document,window):null;
+function tutorialAdvanceAllowed(){return !!match&&screen==='game'&&lesson>=0&&!starting&&!match.paused&&!cut&&!tape.playing&&!reconnectUntil&&$('modal').hidden&&$('matchMenuToggle').getAttribute('aria-expanded')!=='true'&&flow.stage==='live'&&!!mobileTutorialAdvance(lesson,match.state)}
 function syncMobile(){
- const p=match?.p[localSlot()]
+ const p=match?.p[localSlot()],tutorialLabel=mobileTutorialAdvance(lesson,match?.state),tutorialNext=tutorialAdvanceAllowed()
  mobileControls.sync({matchActive:!!match&&screen==='game',matchVisible:!!match&&screen==='game'&&mode!=='duo'&&$('modal').hidden&&!reconnectUntil&&!tape.playing,
- canPlay:touchAllowed(),canAdvance:!!match&&flow.stage==='celebration'&&!match.paused&&!cut&&$('matchMenuToggle').getAttribute('aria-expanded')!=='true',rage:p?.rage,charges:p?.charges,dashMax:DASH_BALANCE.maxCharges,recharge:p?.recharge,dashCooldown:DASH_BALANCE.cooldown,auto:p?.id===1,chargeKey:p?.chargeInput?.key,chargePower:attackCharge(p,match?.phase),highlight:mobileTutorialAction(lesson,match?.state,match?.dashed)})
+ canPlay:touchAllowed()&&!tutorialLabel,canAdvance:tutorialNext||!!match&&flow.stage==='celebration'&&!match.paused&&!cut&&$('matchMenuToggle').getAttribute('aria-expanded')!=='true',tutorialAdvanceLabel:tutorialNext?tutorialLabel:null,rage:p?.rage,charges:p?.charges,dashMax:DASH_BALANCE.maxCharges,recharge:p?.recharge,dashCooldown:DASH_BALANCE.cooldown,auto:p?.id===1,chargeKey:p?.chargeInput?.key,chargePower:attackCharge(p,match?.phase),highlight:mobileTutorialAction(lesson,match?.state,match?.dashed)})
 }
 if(!inviteCode&&!new URLSearchParams(location.search).has('art-review')&&!new URLSearchParams(location.search).has('defense-review')&&!new URLSearchParams(location.search).has('dive-review'))showMain();else {$('mainMenu').hidden=true;selectUI();}let last=performance.now(),hudTick=0;
 document.addEventListener('sl-initial-ready',scheduleWarm);document.addEventListener('visibilitychange',scheduleWarm);
