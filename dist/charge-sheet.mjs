@@ -1,6 +1,6 @@
 import {CHARGE_DEFAULTS,CHARGE_FIELDS,chargeProfile} from './charge-config.mjs';
 const KEY='sl-charge-config-v1';
-export function getChargeConfig(){try{const cfg=JSON.parse(localStorage.getItem(KEY));if(cfg?.maxSeconds===1.5&&cfg?.smashMaxSeconds===1.8){cfg.maxSeconds=.75;cfg.smashMaxSeconds=.9;save(cfg)}return chargeProfile(cfg)}catch{return chargeProfile()}}
+export function getChargeConfig(){if(globalThis.document?.documentElement?.dataset.release==='product')return chargeProfile();try{const cfg=JSON.parse(localStorage.getItem(KEY));if(cfg?.maxSeconds===1.5&&cfg?.smashMaxSeconds===1.8){cfg.maxSeconds=.75;cfg.smashMaxSeconds=.9;save(cfg)}return chargeProfile(cfg)}catch{return chargeProfile()}}
 function save(data){try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch{return false}}
 export function chargeSheet(container,{onApply=()=>{},locked=false}={}){
  const config=locked?chargeProfile():getChargeConfig();

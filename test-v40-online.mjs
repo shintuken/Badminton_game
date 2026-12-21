@@ -4,7 +4,7 @@ import {createConnection} from 'node:net'
 import {OnlineClient} from './dist/net.mjs'
 import {createServer} from './server.mjs'
 
-const server = createServer()
+const server = createServer({product:true})
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const base = 'http://127.0.0.1:' + server.address().port
@@ -124,7 +124,7 @@ try {
  await checkOnlineClient()
  const page = await fetch(base)
  assert.equal(page.headers.get('cache-control'), 'no-store')
- assert.match(await page.text(), /V5\.1\.3 · MOBILE TEST/)
+ assert.match(await page.text(), /V4\.11\.4 · PRODUCT/)
  const script = await fetch(base + '/net.mjs', {method:'HEAD'})
  assert.equal(script.headers.get('content-type'), 'text/javascript')
  assert.equal(script.headers.get('cache-control'), 'no-store')

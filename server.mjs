@@ -1,6 +1,6 @@
 import {createServer as httpServer} from 'node:http'
 import {createHash, randomBytes, randomInt} from 'node:crypto'
-import {createReadStream, realpathSync, statSync} from 'node:fs'
+import {createReadStream, readFileSync, realpathSync, statSync} from 'node:fs'
 import {extname, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
@@ -19,15 +19,51 @@ const validHero = hero => Number.isInteger(hero) && hero >= 0 && hero < 5
 const validVenue = venue => Number.isInteger(venue) && venue >= 0 && venue < 4
 const validWidth = width => [1.35, 1.45, 1.5].includes(width)
 
-function staticRequest(req, res) {
+// Production uses one origin and one WebSocket room service; the PC bundle has
+// its own entry/game/arena modules. Shared files resolve under either URL prefix.
+export function devicePlatform(headers, params){
+ if(params.get('mobile')==='1')return 'mobile'
+ if(params.get('mobile')==='0')return 'pc'
+ return headers['sec-ch-ua-mobile']==='?1'||/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(headers['user-agent']||'')?'mobile':'pc'
+}
+const reviewKeys=['art-review','defense-review','dive-review','charge-review','celebration-review','qa-celebration']
+const testPages=new Set(['lab.html','mobile-preview.html'])
+function productHtml(platform,autoDetect){
+ const source=readFileSync(resolve(root,platform==='pc'?'pc/index.html':'index.html'),'utf8')
+ return source.replace('<html lang="vi">','<html lang="vi" data-release="product" data-platform="'+platform+'">')
+  .replace('<head>','<head><base href="/'+platform+'/">'+(autoDetect&&platform==='pc'?'<script>if(navigator.maxTouchPoints>1&&/Macintosh/i.test(navigator.userAgent)&&!new URLSearchParams(location.search).has("mobile"))location.replace("/mobile/"+location.search+location.hash)</script>':''))
+  .replace(/<button id="gdHub">.*?<\/button>/,'<button id="feedback" title="Gửi góp ý (tab mới)">Feedback</button>')
+  .replace(/<button id="botTuning"[^>]*>.*?<\/button>/,'')
+  .replace(/ · (STAGING|MOBILE TEST)/,' · PRODUCT')
+}
+function staticRequest(req, res, product=false) {
  if (req.method !== 'GET' && req.method !== 'HEAD') {
   res.writeHead(405, {Allow:'GET, HEAD'}).end()
   return
  }
  let file, size
  try {
-  const url = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
-  file = realpathSync(resolve(root, '.' + (url === '/' ? '/index.html' : url)))
+  const parsed=new URL(req.url,'http://localhost')
+  const url=decodeURIComponent(parsed.pathname)
+  if(product){
+   const route=url.match(/^\/(pc|mobile)(?:\/|$)/)
+   const platform=route?.[1]||devicePlatform(req.headers,parsed.searchParams)
+   const relative=route?url.slice(route[0].length):url.slice(1)
+   if(testPages.has(relative)){res.writeHead(404).end('Not found');return}
+   if(!relative||relative==='index.html'){
+    if(reviewKeys.some(key=>parsed.searchParams.has(key))){
+     reviewKeys.forEach(key=>parsed.searchParams.delete(key))
+     res.writeHead(302,{Location:parsed.pathname+parsed.search,'Cache-Control':'no-store'}).end();return
+    }
+    const body=productHtml(platform,!route)
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':Buffer.byteLength(body),'Cache-Control':'no-store',Vary:'User-Agent, Sec-CH-UA-Mobile'})
+    res.end(req.method==='HEAD'?undefined:body);return
+   }
+   // Only allow whitelisted PC overrides; all shared assets live once in dist.
+   if(relative.split('/').some(p=>p==='..'||p==='.'||p==='pc'||p==='mobile'))throw new Error('Bad path')
+   const override=platform==='pc'&&route&&['game.mjs','arena3d.mjs'].includes(relative)
+   file=realpathSync(resolve(root,override?'pc/'+relative:relative))
+  }else file=realpathSync(resolve(root, '.' + (url === '/' ? '/index.html' : url)))
   if (!file.startsWith(root + sep)) throw new Error('Outside dist')
   const info = statSync(file)
   if (!info.isFile()) throw new Error('Not a file')
@@ -127,9 +163,9 @@ function websocket(socket, onMessage, onClose) {
  return {receive, send: message => write(1, Buffer.from(JSON.stringify(message)))}
 }
 
-export function createServer() {
+export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging'}={}) {
  const rooms = new Map(), sockets = new Set()
- const server = httpServer(staticRequest)
+ const server = httpServer((req,res)=>staticRequest(req,res,product))
  const send = (member, message) => member?.client?.wire.send(message)
  const other = role => role === 'host' ? 'guest' : 'host'
  const state = room => ({

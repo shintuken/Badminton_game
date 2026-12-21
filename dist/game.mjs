@@ -38,8 +38,9 @@ import {buildArena3D, courtHalfExtent, PORO_SEATS} from './arena3d.mjs?v=5.1.0';
 import * as T from './three.module.min.js';
 import {SoftwareRenderer} from './software.mjs';
 import {Match,heroes,clamp} from './engine.mjs';
+const product=document.documentElement.dataset.release==='product';
 const $=id=>document.getElementById(id),hex=n=>'#'+n.toString(16).padStart(6,'0'),V=(x,y,z)=>new T.Vector3(x,y,z);
-const mobileDevice=new URLSearchParams(location.search).get('mobile')==='1'||matchMedia('(pointer:coarse)').matches;
+const mobileDevice=document.documentElement.dataset.platform==='mobile'||new URLSearchParams(location.search).get('mobile')==='1'||matchMedia('(pointer:coarse)').matches;
 let renderer;try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});}catch(e){renderer=new SoftwareRenderer();$('world').setAttribute('title','Chế độ tương thích đồ họa 3D • WebGL không khả dụng')}
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.24;$('world').append(renderer.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0x18263d);scene.fog=new T.FogExp2(0x1f2b43,.022);
@@ -1197,7 +1198,7 @@ function rememberCourt(){
 
 function leaveOnline(){
  online.leave()
- useOnlineGdDefaults(false)
+ useOnlineGdDefaults(product)
  roomRevision++
  roomRequest=peerConnected=hostReady=guestReady=false
  onlineStart=latestState=null
@@ -1513,8 +1514,8 @@ async function start(tutor=false){
  const MatchType=tutor===true?TutorialMatch:mode==='online'||session?Match:RescueMatch
  match=new MatchType(picks,session?'duo':mode,difficulty,session?hostEvent:event,{
   width:settings.courtWidth,
-  charge:session?undefined:getChargeConfig(),
-  ai:settings.aiTuning[difficulty],
+  charge:session||product?undefined:getChargeConfig(),
+  ai:product?undefined:settings.aiTuning[difficulty],
   rng:session?seededRandom(session.seed):undefined,
   hitBufferBonus:session?(i=>i===1?pendingBonus:0):undefined,
  })
@@ -1641,7 +1642,7 @@ $('close').onclick=closeModal;
 function pause(){if(mode==='online')return;if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=()=>{if(lesson>=0||match.challenge)start(true);else start()}}
 $('pause').onclick=()=>{if(document.documentElement.classList.contains('sl-mobile')&&$('matchMenuToggle').getAttribute('aria-expanded')==='true'){setMatchMenu(false);return;}pause();};
 function openGdHub(initial=0){
- if(tape.playing||starting)return
+ if(product||tape.playing||starting)return
  const locked=mode==='online'&&screen!=='menu'
  modal('<div id="gdHubBody"></div>')
  mountGdHub($('gdHubBody'),{
@@ -1650,7 +1651,8 @@ function openGdHub(initial=0){
   sfx:sfxManager,voice:voiceManager,
  })
 }
-$('gdHub').onclick=()=>openGdHub()
+if($('gdHub'))$('gdHub').onclick=()=>openGdHub()
+if($('feedback'))$('feedback').onclick=()=>window.open('https://forms.gle/xAQgrX1AkqW9BP12A','_blank','noopener,noreferrer')
 $('help').onclick=()=>{
  if(tape.playing||starting)return
  if(mobileControls.enabled){modal(mobileHelpMarkup());$('beginTutorial').onclick=beginTutorial;return}
@@ -1672,6 +1674,7 @@ const aiFields=[
  ['charge','Mức tích lực tối đa (%)',.01,100,'Tùy thời gian đón cầu'],['dash','Mức dùng lướt (%)',.01,100,'Khi cần cứu cầu'],['ultimate','Ưu tiên Ultimate (%)',.01,100,'Khi đủ nộ']
 ];
 function botTuning(){
+ if(product)return
  const d=$('difficulty').value,profile=aiProfile(d,settings.aiTuning[d]);
  const name={easy:'Dễ',normal:'Thường',hard:'Khó'}[d];
  modal('<h2>Cân chỉnh AI · '+name+'</h2><p>Chỉnh riêng cho mỗi cấp độ, áp dụng từ trận tiếp theo. Các tỷ lệ là ưu tiên có điều kiện, không phải tỷ lệ trên toàn bộ số cú đánh.</p><div class="ai-tune">'+aiFields.map(([k,l,step,m,h])=>'<label><span>'+l+'<small>'+h+'</small></span><input type="range" id="ai-'+k+'" min="'+AI_LIMITS[k][0]+'" max="'+AI_LIMITS[k][1]+'" step="'+step+'" value="'+profile[k]+'"><output id="ai-out-'+k+'">'+(m===100?Math.round(profile[k]*m):profile[k].toFixed(2))+'</output></label>').join('')+'</div><div class="modal-actions"><button id="aiReset">Khôi phục mặc định</button><button id="aiSave" class="primary">Lưu thông số</button></div>');
@@ -1679,7 +1682,7 @@ function botTuning(){
  $('aiReset').onclick=()=>{delete settings.aiTuning[d];savePrefs();botTuning()};
  $('aiSave').onclick=()=>{settings.aiTuning[d]=aiProfile(d,Object.fromEntries(aiFields.map(([k])=>[k,+$('ai-'+k).value])));savePrefs();closeModal()};
 }
-$('botTuning').onclick=botTuning;
+if($('botTuning'))$('botTuning').onclick=botTuning;
 function sfxManager(root){
  initAudio();
  const keys=Object.keys(SFX_SHEET);
@@ -1864,7 +1867,7 @@ function syncMobile(){
  mobileControls.sync({matchActive:!!match&&screen==='game',matchVisible:!!match&&screen==='game'&&mode!=='duo'&&$('modal').hidden&&!reconnectUntil&&!tape.playing,
  canPlay:touchAllowed()&&!tutorialLabel,canAdvance:tutorialNext||!!match&&flow.stage==='celebration'&&!match.paused&&!cut&&$('matchMenuToggle').getAttribute('aria-expanded')!=='true',tutorialAdvanceLabel:tutorialNext?tutorialLabel:null,rage:p?.rage,charges:p?.charges,dashMax:DASH_BALANCE.maxCharges,recharge:p?.recharge,dashCooldown:DASH_BALANCE.cooldown,auto:p?.id===1,chargeKey:p?.chargeInput?.key,chargePower:attackCharge(p,match?.phase),highlight:mobileTutorialAction(lesson,match?.state,match?.dashed)})
 }
-if(!inviteCode&&!new URLSearchParams(location.search).has('art-review')&&!new URLSearchParams(location.search).has('defense-review')&&!new URLSearchParams(location.search).has('dive-review'))showMain();else {$('mainMenu').hidden=true;selectUI();}let last=performance.now(),hudTick=0;
+if(!inviteCode&&(product||!new URLSearchParams(location.search).has('art-review')&&!new URLSearchParams(location.search).has('defense-review')&&!new URLSearchParams(location.search).has('dive-review')))showMain();else {$('mainMenu').hidden=true;selectUI();}let last=performance.now(),hudTick=0;
 document.addEventListener('sl-initial-ready',scheduleWarm);document.addEventListener('visibilitychange',scheduleWarm);
 const chargeNodes=[0,1].map(i=>$('charge'+i)),chargeProjection=V(0,0,0),chargeTop=V(0,0,0);
 function updateChargeHUD(){
@@ -2046,7 +2049,7 @@ function stageUltimate(){
 }
 function restoreUltimate(){ultimateLayers.forEach(g=>g.visible=false);stadium.group.visible=audienceGroup.visible=foundation.visible=true;sigil.visible=false;arena.visible=true;markers.forEach(m=>m.visible=true);models[1-cut.i].visible=true}
 let qaDriver=null
-if(new URLSearchParams(location.search).has('celebration-review')||new URLSearchParams(location.search).has('qa-celebration')&&['localhost','127.0.0.1'].includes(location.hostname)){
+if(!product&&(new URLSearchParams(location.search).has('celebration-review')||new URLSearchParams(location.search).has('qa-celebration')&&['localhost','127.0.0.1'].includes(location.hostname))){
  // Loopback-only deterministic end-to-end QA. Seed score; use real movement and shot checks.
  const qa={
   async setup(winner,opponent,seed=6){
@@ -2083,10 +2086,10 @@ if(new URLSearchParams(location.search).has('celebration-review')||new URLSearch
  if(new URLSearchParams(location.search).has('qa-celebration'))window.celebrationQA=qa
  else celebrationReview(qa)
 }
-else if(new URLSearchParams(location.search).has('dive-review'))diveReview()
-else if(new URLSearchParams(location.search).has('charge-review'))chargeReview()
-else if(new URLSearchParams(location.search).has('defense-review'))defenseReview()
-else if(new URLSearchParams(location.search).has('art-review'))artReview()
+else if(!product&&new URLSearchParams(location.search).has('dive-review'))diveReview()
+else if(!product&&new URLSearchParams(location.search).has('charge-review'))chargeReview()
+else if(!product&&new URLSearchParams(location.search).has('defense-review'))defenseReview()
+else if(!product&&new URLSearchParams(location.search).has('art-review'))artReview()
 else requestAnimationFrame(frame);
 async function diveReview(){
  // Repeatable training screen uses the actual offline rescue engine; no saved settings writes.

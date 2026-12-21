@@ -261,6 +261,7 @@ export function useOnlineGdDefaults(online) {
 }
 
 try {
-  if (typeof window !== 'undefined') update(JSON.parse(window.localStorage.getItem(storageKey)))
+  if (typeof window !== 'undefined' && globalThis.document?.documentElement?.dataset.release !== 'product') update(JSON.parse(window.localStorage.getItem(storageKey)))
 } catch {}
+
 

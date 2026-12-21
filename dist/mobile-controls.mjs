@@ -66,7 +66,7 @@ export function mountMatchZoomGuard(doc,enabled){
  }
 }
 export function mountMobileControls({move,press,release,cancel,advance}){
- const enabled=new URLSearchParams(location.search).get('mobile')==='1'||matchMedia('(pointer:coarse)').matches
+ const enabled=document.documentElement.dataset.platform==='mobile'||new URLSearchParams(location.search).get('mobile')==='1'||matchMedia('(pointer:coarse)').matches
  const setZoomLock=mountMatchZoomGuard(document,enabled)
  const root=document.createElement('section')
  root.id='mobileControls';root.hidden=true;root.setAttribute('aria-label','Điều khiển cảm ứng')
