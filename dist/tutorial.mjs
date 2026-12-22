@@ -9,7 +9,7 @@ export const LESSONS=[
  ['Giao cầu','Bấm {j} để giao cầu qua lưới.'],
  ['Bỏ nhỏ','Chạm nhẹ {j} rồi thả. Đưa cầu rơi vào vòng vàng sát lưới nhé!'],
  ['Phông cầu','Giữ {j} để tích lực, rồi thả để đưa cầu tới vòng vàng cuối sân.'],
- ['Đập cầu','Giữ {k} để tích lực và thả khi cầu cao. Đập vào vòng vàng giữa sân nhé!'],
+ ['Đập cầu','Bấm {k} khi cầu cao để đập mạnh nhất vào vòng vàng giữa sân nhé!'],
  ['Lướt cứu cầu','Bấm {shift} để lướt tới cầu.'],
  ['Tuyệt kỹ','Khi thi đấu, đánh cầu sẽ tích nộ. Mình đã nạp đầy thanh nộ cho bạn! Bấm {l} để tung Phong Vũ Đảo Nhịp.'],
  ['Thử thách cuối','Bạn đã học xong các động tác cơ bản! Giờ hãy thắng 3 pha cầu trước mình để hoàn thành khóa huấn luyện nhé.']

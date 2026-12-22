@@ -55,14 +55,17 @@ for(const i of [0,1]){
   if(reason!=='noInput'){input(m,i,'press',4);input(m,i,'release',4);m.tickInput(i,.01)}
   assert.equal(p.stats.dives,0,reason);assert.equal(p.stats.lunges,0,reason);count++
  }
- for(const k of [4,5]){
+ {
   const {m,p}=scene(i,5)
-  input(m,i,'press',k);m.tickInput(i,(k===4?.75:.9)/2)
-  assert.equal(p.chargeInput.age/p.chargeInput.max,.5)
+  input(m,i,'press',4);m.tickInput(i,.5/2)
+  assert(Math.abs(p.chargeInput.age/p.chargeInput.max-.5)<1e-6)
   Object.assign(m.ball,{x:p.x,z:p.z,y:2})
-  input(m,i,'release',k);m.tickInput(i,.01)
-  assert.equal(m.ball.charge,.5);assert.equal(m.ball.from,i);count++
-  const s=scene(i,5);input(s.m,i,'press',k);input(s.m,i,'dash');assert.equal(s.p.chargeInput,null);count++
+  input(m,i,'release',4);m.tickInput(i,.01)
+  assert(Math.abs(m.ball.charge-.5)<1e-6);assert.equal(m.ball.from,i);count++
+  const s=scene(i,5);input(s.m,i,'press',4);input(s.m,i,'dash');assert.equal(s.p.chargeInput,null);count++
+  // Smash (key 5) fires immediately at max power (charge = 1.0) without entering chargeInput
+  const sm=scene(i,-.3,2);input(sm.m,i,'press',5);
+  assert.equal(sm.p.chargeInput,null);assert.equal(sm.m.ball.type,'smash');assert.equal(sm.m.ball.charge,1);assert.equal(sm.m.ball.from,i);count++
  }
 }
 console.log('PASS '+count+' rescue/charge cases including guest input, state serialization and relay selection')
