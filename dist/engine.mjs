@@ -8,9 +8,9 @@ export const INPUT_WINDOW=.085
 export const NET_CHARGE_LIMIT=J_BALANCE.dropLimit
 export const NET_RANGE=J_BALANCE.netRange
 export const AI_PROFILES={
- easy:{reaction:.52,late:.26,error:1.45,speed:.58,hit:.72,smash:.12,drop:0,cross:0,charge:.12,dash:0,ultimate:.12},
- normal:{reaction:.25,late:.12,error:.8,speed:.95,hit:.52,smash:.48,drop:.06,cross:0,charge:.48,dash:.25,ultimate:.55},
- hard:{reaction:.11,late:.06,error:.36,speed:1.08,hit:.38,smash:.78,drop:.42,cross:.88,charge:.92,dash:.62,ultimate:.95}
+ easy:{reaction:.34,late:.16,error:.75,speed:.78,hit:.60,smash:.22,drop:.10,cross:.25,charge:.30,dash:.10,ultimate:.30},
+ normal:{reaction:.18,late:.07,error:.38,speed:1.00,hit:.48,smash:.58,drop:.32,cross:.62,charge:.68,dash:.48,ultimate:.75},
+ hard:{reaction:.08,late:.02,error:.14,speed:1.12,hit:.36,smash:.84,drop:.55,cross:.92,charge:.94,dash:.85,ultimate:.98}
 };
 export const AI_LIMITS={reaction:[.03,.8],late:[0,.5],error:[0,2.5],speed:[.4,1.5],hit:[.25,.85],smash:[0,1],drop:[0,1],cross:[0,1],charge:[0,1],dash:[0,1],ultimate:[0,1]};
 export function aiProfile(difficulty,overrides={}){const base=AI_PROFILES[difficulty]||AI_PROFILES.normal;return Object.fromEntries(Object.entries(base).map(([k,v])=>[k,Number.isFinite(overrides?.[k])?Math.max(AI_LIMITS[k][0],Math.min(AI_LIMITS[k][1],overrides[k])):v]))}
@@ -117,7 +117,7 @@ preview(i,k=4){const b=this.ball,p=this.p[i],o=this.p[1-i];if(!b||this.phase!=='
  p.charges--;p.dash=DASH_BALANCE.duration;this.event('dash',i,{x:p.x,z:p.z,direction:[...p.burst]});return true
 }
 active(i){const p=this.p[i],o=this.p[1-i];if(this.presentationHold||!['rally','serve'].includes(this.phase)||p.cd>0)return false;p.cd=p.h.cd;if(p.id===0)o.slow=Math.max(o.slow,S.lyra.perfectSlowTime);if(p.id===1||p.id===4)p.buff=HERO_BALANCE[p.id].buffTime;if(p.id===2){p.burst=null;p.dash=S.zephyr.activeDashTime}if(p.id===3)p.buff=S.titan.guardTime;this.event('active',i);return true}
-reach(p){return ((this.mode==='ai'&&this.difficulty==='easy'?(p.i?.65:1.32):1.3)+HERO_BALANCE[p.id].reachOffset+ (p.id===3&&p.buff>0?S.titan.guardReach:0))*(p.id===3&&p.ult>0?ULT_BALANCE.titanReach:1)}
+reach(p){return ((this.mode==='ai'&&this.difficulty==='easy'?(p.i?1.05:1.32):1.3)+HERO_BALANCE[p.id].reachOffset+ (p.id===3&&p.buff>0?S.titan.guardReach:0))*(p.id===3&&p.ult>0?ULT_BALANCE.titanReach:1)}
 quality(p){const b=this.ball;if(!b||b.from===p.i||b.z*(p.i?-1:1)<.12||b.y<.08||b.y>3.25)return 'miss';const dist=Math.hypot(b.x-p.x,b.z-p.z);return dist<this.reach(p)*(p.id===2?S.zephyr.perfectRadiusRatio:.62)&&b.y>0.5&&b.y<2.65?'perfect':dist<this.reach(p)?'good':'miss'}
 hit(i,type='clear',charge=0,buffer=true,jStroke=false){if(this.paused||this.presentationHold)return false;const p=this.p[i],b=this.ball;if(p.recovery>0)return false;if(this.phase==='serve'&&this.server===i){this.launch(i,'serve','good',0);return true}if(this.phase!=='rally'||!b||b.from===i)return false;if(type==='ultimate'&&p.id===1)return false;if(type==='ultimate'&&p.rage<100){this.event('lowrage',i);return false}let q=this.quality(p);if(q==='miss'){if(buffer){p.pending={type,charge,jStroke,left:.30+clamp(this.hitBufferBonus?.(i)||0,0,.055)};p.swing=.22;this.event('miss',i)}return false}if(type==='drop'&&Math.abs(p.z)<2.2)type='net';if(type==='smash'&&p.stamina<STAMINA.minStaminaToSmash)type='drive';if(type==='smash'&&b.y<1.25)type='drive';this.launch(i,type,q,charge,jStroke);return true}
 launch(i,type,q,charge,jStroke=false){let p=this.p[i],o=this.p[1-i],prev=this.ball,serve=type==='serve';const kaelUltimate=p.id===1&&type==='smash'&&p.rage>=100,ultimate=type==='ultimate'||kaelUltimate;
@@ -148,7 +148,7 @@ if(type==='smash'||type==='drive')duration/=1+this.chargeConfig.smashSpeedBonus*
 let curve=(p.id===4&&(p.buff>0||ultimate))?(tx>0?-1:1)*(ultimate?S.volt.ultimateCurve:S.volt.curve):0;if(curve)p.buff=0;
 if(type==='smash')duration*=q==='perfect'?.79:.89
 if(ultimate&&p.id===0)duration=clamp(duration,S.lyra.ultimateFlightMin,S.lyra.ultimateFlightMax)
-if(i&&easy)duration*=1.23
+if(i&&easy)duration*=1.12
 if(i&&this.lesson)duration=2.3
 duration=Math.max(duration,type==='smash'?.57:.72)
 if(kaelUltimate)duration/=ULT_BALANCE.kaelSpeed;if(counter)duration/=ULT_BALANCE.titanCounter
@@ -162,11 +162,11 @@ const decoy=ultimate&&p.id===4?{
 const profile=this.aiProfile
 if(!i&&this.mode==='ai'){
  const distance=Math.hypot(tx-o.x,tz-o.z),pressure=clamp(distance/7+(type==='smash'||type==='drop'?.2:0)+charge*.18,0,1)
- const error=profile.error*(.5+pressure)
+ const error=profile.error*(.45+.75*pressure)
  this.readX=clamp(tx+(this.rng()*2-1)*error,-4.22*this.width,4.22*this.width)
- this.readZ=tz+(this.rng()*2-1)*error*.6
- this.late=!serve&&this.rng()<profile.late*(.45+.8*pressure)
- this.aiReadUntil=this.late?.40:.28
+ this.readZ=clamp(tz+(this.rng()*2-1)*error*.55,-6.95,-.70)
+ this.late=!serve&&this.rng()<profile.late*(.4+.7*pressure)
+ this.aiReadUntil=this.difficulty==='hard'?.22:this.difficulty==='normal'?.32:.45
  this.aiPressure=pressure
 }
 this.fooled=!!(decoy&&!i&&this.mode==='ai'&&this.rng()<S.volt.aiFooled[this.difficulty])
@@ -241,39 +241,79 @@ if(b.frost&&!b.frost.applied&&b.z*(b.from?1:-1)>=0){b.frost.applied=true;const v
 for(const p of this.p){if(p.pending){p.pending.left-=dt;if(p.pending.left<=0){p.pending=null;this.event("early",p.i)}else this.hit(p.i,p.pending.key?this.shotType(p,p.pending.key,p.pending.charge):p.pending.type,p.pending.charge,false,p.pending.jStroke)}}
 if(b!==this.ball)return;for(const p of this.p){this.tickInput(p.i,dt);if(b!==this.ball||this.presentationHold)return}if(t>=1)this.point(b.from)}
 ai(dt){
- const p=this.p[1],b=this.ball,c=this.aiProfile,training=this.mode==='training';
+ const p=this.p[1],o=this.p[0],b=this.ball,c=this.aiProfile,training=this.mode==='training';
  if(this.phase==='serve'){if(this.server===1&&this.aiDelay<=0)this.hit(1);return}
  if(!b)return;
  if(b.from===0&&this.aiDelay<=0){
-  const tx=this.readX??b.tx,tz=this.readZ??b.tz;
-  if(this.late&&b.t<(this.difficulty==='easy'?.73:this.difficulty==='normal'?.52:.40)){p.moving=false;return}
-  // Track an intercept ahead along the projected trajectory; prediction stays imperfect.
-  const advanced=!training&&this.difficulty!=='easy';
-  const look=advanced?clamp(b.t+.14/b.duration,.30,1):1;
-  const u=b.type==='smash'||b.ultimate?look+.18*look*(1-look):look;
-  const forecast=flightPosition(b,look,tx,tz);const aimX=advanced?forecast.x:tx;
-  const aimZ=advanced?Math.min(-.65,forecast.z):tz;
+  if(this.late&&b.t<(this.difficulty==='easy'?.58:this.difficulty==='normal'?.42:.30)){p.moving=false;return}
+  // Converge initial landing read toward the true trajectory once the shuttle approaches mid-flight.
+  if(!training&&!this.fooled&&b.t>=(this.aiReadUntil??.32)){
+   const trackRate=this.difficulty==='hard'?14:this.difficulty==='normal'?7.5:2.8;
+   const blend=clamp(dt*trackRate,0,1);
+   const realZ=clamp(b.tz,-6.95,-.70);
+   this.readX=this.readX==null?b.tx:this.readX+(b.tx-this.readX)*blend;
+   this.readZ=this.readZ==null?realZ:this.readZ+(realZ-this.readZ)*blend;
+  }
+  const tx=this.readX??b.tx,tz=clamp(this.readZ??b.tz,-6.95,-.70);
+  // High clears/serves can be intercepted slightly early in peak smash height; fast shots track landing directly.
+  let aimX=tx,aimZ=tz;
+  if(!training&&this.difficulty!=='easy'&&(b.type==='clear'||b.type==='serve')&&b.t>.35){
+   const hitT=this.difficulty==='hard'?.88:.92;
+   const pt=flightPosition(b,hitT,tx,tz);
+   if(pt.z<=-.75&&pt.y>=1.25&&pt.y<=2.45){aimX=pt.x;aimZ=clamp(pt.z,-6.95,-.70)}
+  }
   const dx=aimX-p.x,dz=aimZ-p.z,dist=Math.hypot(dx,dz);
-  if(!training&&b.t>.20&&dist>2.2&&p.charges&&p.dash<=0&&this.rng()<c.dash*dt*8)this.dash(1,[dx,dz]);
-  if(dist>.13)this.move(p,dx,dz,dt);else p.moving=false;
+  if(!training&&b.t>.18&&p.charges&&p.dash<=0&&c.dash>0){
+   const timeLeft=Math.max(.02,(1-b.t)*b.duration);
+   const walkSpeed=(4.05+p.h.s[0]*.24)*RALLY_PACE.runSpeed*c.speed;
+   const reachable=timeLeft*walkSpeed+this.reach(p)*.78;
+   const urgent=dist>reachable&&dist>1.35;
+   if(urgent&&this.rng()<clamp(c.dash*Math.max(1,dt*36),0,1))this.dash(1,[dx,dz]);
+  }
+  if(dist>.10)this.move(p,dx,dz,dt);else p.moving=false;
   const q=this.quality(p);
-  if(q!=='miss'&&b.t>(training?.53:c.hit+(this.late?.08:0))&&p.recovery<=0){
-   const o=this.p[0],canSmash=b.y>=1.25&&p.stamina>=STAMINA.minStaminaToSmash;
+  if(q!=='miss'&&b.t>(training?.53:c.hit+(this.late?.06:0))&&p.recovery<=0){
+   // Hold swing briefly on 'good' to step into the 'perfect' radius if there is safe time left.
+   const perfRatio=p.id===2?S.zephyr.perfectRadiusRatio:.62;
+   const waitForPerfect=!training&&dt>0&&q==='good'&&b.t<.86&&b.y>.60&&b.y<2.80&&Math.hypot(b.x-p.x,b.z-p.z)>this.reach(p)*perfRatio*.85;
+   const patience=this.difficulty==='hard'?.88:this.difficulty==='normal'?.55:0;
+   if(waitForPerfect&&patience>0&&this.rng()<patience)return;
+   const canSmash=b.y>=1.25&&p.stamina>=STAMINA.minStaminaToSmash;
+   const oppDeep=Math.abs(o.z)>3.0,oppVeryDeep=Math.abs(o.z)>4.7,oppAtNet=Math.abs(o.z)<2.5;
    const cross=!training&&this.rng()<c.cross;
    p.aiStraight=!cross;
-   p.aim=training?[0,0]:[cross?(Math.abs(o.x)<.4?(this.rng()<.5?-1:1):o.x>=0?-1:1):0,0];
+   let aimDirX=0,aimDirZ=0;
+   if(!training&&cross){
+    if(Math.abs(o.x)<.45)aimDirX=this.rng()<.5?-1:1;
+    else if(this.difficulty==='hard'&&Math.abs(o.x)>1.4&&o.dx&&Math.sign(o.dx)===-Math.sign(o.x)&&this.rng()<.22)aimDirX=Math.sign(o.x);
+    else aimDirX=o.x>=0?-1:1;
+   }
    let kind='clear';
    if(!training){
+    const lowStamina=p.stamina<28&&Math.abs(p.z)>5.4&&this.difficulty==='hard';
     if(p.id===1&&p.rage>=100&&canSmash&&this.rng()<c.ultimate)kind='smash';
     else if(p.id!==1&&p.rage>=100&&this.rng()<c.ultimate)kind='ultimate';
-    else if(Math.abs(o.z)>3&&this.rng()<c.drop)kind='drop';
-    else if(canSmash&&this.rng()<c.smash)kind='smash';
-    else if(this.rng()<c.drop*.35)kind='drop';
+    else if(oppDeep&&c.drop>0&&this.rng()<clamp(c.drop*(oppVeryDeep?1.25:1),0,1))kind='drop';
+    else if(canSmash&&!lowStamina&&this.rng()<clamp(c.smash*(Math.abs(p.z)<4.8?1.1:1),0,1))kind='smash';
+    else if(!canSmash&&c.smash>0&&!oppAtNet&&this.difficulty!=='easy'&&this.rng()<c.smash*.55)kind='drive';
+    else if(!oppAtNet&&c.drop>0&&this.rng()<c.drop*.30)kind='drop';
    }
-   const power=training?0:c.charge*Math.min(1,(b.t*b.duration)/chargeMaxFor(kind==='smash'||kind==='drive'?5:4,this.chargeConfig));
+   if(!training&&this.difficulty!=='easy'){
+    if(kind==='drop'||kind==='net')aimDirZ=1;
+    else if(kind==='clear'&&oppAtNet)aimDirZ=-1;
+   }
+   p.aim=training?[0,0]:[aimDirX,aimDirZ];
+   const chargeWindow=Math.min(1,Math.max(.45,(b.t*b.duration)/chargeMaxFor(kind==='smash'||kind==='drive'?5:4,this.chargeConfig)));
+   const power=training?0:clamp(c.charge*(kind==='drop'?.75:chargeWindow),0,1);
    this.hit(1,kind,power,false);
   }
- }else if(Math.hypot(p.x,p.z+4)>.13)this.move(p,-p.x,-4-p.z,dt);
- else p.moving=false;
+ }else{
+  // Tactical court recovery: bisect the angle and adjust depth based on the last shot sent.
+  const smartHome=!training&&this.difficulty!=='easy';
+  const homeX=smartHome?clamp(b.tx*.22,-1.35*this.width,1.35*this.width):0;
+  const homeZ=smartHome?(b.type==='drop'||b.type==='net'?-3.25:b.type==='clear'?-4.35:-3.90):-4;
+  if(Math.hypot(homeX-p.x,homeZ-p.z)>.12)this.move(p,homeX-p.x,homeZ-p.z,dt);
+  else p.moving=false;
+ }
 }
 }
