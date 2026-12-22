@@ -203,4 +203,6 @@ button:disabled,select:disabled{opacity:.55;cursor:default}
 #coach p{line-height:1.9}#coach #coachNext{line-height:1.55}
 
 /* Keep presentation transforms inside the game viewport; modal remains internally scrollable. */
-#app{overflow:hidden}
+html,body{overscroll-behavior:none}
+#app,#hud{overflow:hidden}
+.sl-mobile-match #app{position:fixed;inset:0;overflow:hidden}

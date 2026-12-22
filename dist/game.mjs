@@ -520,8 +520,11 @@ function broadcast(type,i,d,p){
  if(type==='set'||type==='over')tape.finish(match)
  flow.scored(type,i,mode!=='online'&&settings.replays)
 }
+function targetCameraZoom(){
+ return mobileControls.enabled&&screen==='game'&&camera.aspect>1&&!cut&&!tape.playing&&!['celebration','result'].includes(flow.stage)?Math.min(HUD_CONFIG.cameraScale,camera.aspect/1.35):1
+}
 function resetCamera(){
- camera.zoom=1;camera.updateProjectionMatrix()
+ camera.zoom=targetCameraZoom();camera.updateProjectionMatrix()
  camBase.copy(defaultCam);camera.position.copy(defaultCam);camera.lookAt(0,.1,cameraLookZ())
  playLayer.position.set(0,0,0);$('vista').style.transform=''
  net.visible=true;$('hud').classList.remove('finishing')
@@ -1501,17 +1504,18 @@ async function loadingScreen(picks,pending){
   pending.push(img.decode())
  })
  const vista=new Image();vista.src='art/vista'+venue+'.webp';pending.push(vista.decode())
- // Optional assets can finish in the background while the built-in rigs are usable.
- void Promise.allSettled(pending)
+ const assetsDone=Promise.allSettled(pending)
  el.hidden=false
  playSfx(audio,'vs_loading',effectsLevel(),{noJitter:true})
- let timer
+ let timer,skipped=false
  await new Promise(resolve=>{
-  finishLoading=resolve
-  skip.onclick=()=>{if(mode==='online')online.skipFlow();resolve()}
+  finishLoading=()=>{skipped=true;resolve()}
+  skip.onclick=()=>{skipped=true;if(mode==='online')online.skipFlow();resolve()}
   timer=setTimeout(resolve,FLOW_BALANCE.loadingDuration*1000)
  })
- clearTimeout(timer);finishLoading=null;skip.onclick=null;el.hidden=true
+ clearTimeout(timer);finishLoading=null;skip.onclick=null
+ if(!skipped&&mode!=='online')await Promise.race([assetsDone,new Promise(r=>setTimeout(r,1800))])
+ el.hidden=true
 }
 
 let starting=false
@@ -1932,7 +1936,7 @@ if(reconnectUntil){
 if(!match){if(camera.zoom!==1){camera.zoom=1;camera.updateProjectionMatrix()}chargeNodes.forEach(el=>el.hidden=true);return}
 serviceZone.visible=match.phase==='serve'&&!tape.playing
 serviceZone.position.z=match.server?-4:4
-const focusZoom=mobileControls.enabled&&screen==='game'&&camera.aspect>1&&!cut&&!tape.playing&&!['celebration','result'].includes(flow.stage)?Math.min(HUD_CONFIG.cameraScale,camera.aspect/1.35):1;
+const focusZoom=targetCameraZoom();
 if(camera.zoom!==focusZoom){camera.zoom=focusZoom;camera.updateProjectionMatrix()}
 const showing=showFrame(dt,now)
 if(!showing){
