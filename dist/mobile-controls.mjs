@@ -69,7 +69,7 @@ export function mountMobileControls({move,press,release,cancel,advance}){
  const setZoomLock=mountMatchZoomGuard(document,enabled)
  const root=document.createElement('section')
  root.id='mobileControls';root.hidden=true;root.setAttribute('aria-label','Điều khiển cảm ứng')
- root.innerHTML='<div class="mobile-stick" aria-label="Joystick di chuyển"><span class="mobile-stick-knob"></span></div><div class="mobile-actions">'+actionButton('dash','Lướt')+actionButton('ult','Tuyệt kỹ')+actionButton('clear','Đánh / giữ để phông')+actionButton('smash','Đập / giữ tích lực')+'</div><button type="button" class="mobile-next" hidden>TIẾP TỤC</button>'
+ root.innerHTML='<div class="mobile-stick" aria-label="Joystick di chuyển"><span class="mobile-stick-knob"></span></div><div class="mobile-actions">'+actionButton('dash','Lướt')+actionButton('ult','Tuyệt kỹ')+actionButton('clear','Đánh / giữ để phông')+actionButton('smash','Đập cầu')+'</div><button type="button" class="mobile-next" hidden>TIẾP TỤC</button>'
  document.getElementById('app').append(root)
  document.documentElement.classList.toggle('sl-mobile',enabled)
  const rotate=document.createElement('div')

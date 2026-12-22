@@ -80,7 +80,7 @@ const initial=content;view.getAttribute=()=>content;view.setAttribute=(k,v)=>con
 surf.closest=()=>surf;menu.closest=()=>null
 function event(type, target=surf, touches=[], changedTouches=[{clientX:20,clientY:30}], timeStamp=100){let blocked=false;for(const fn of doc.handlers[type]||[])fn({target,touches,changedTouches,timeStamp,cancelable:true,preventDefault(){blocked=true}});return blocked}
 const lock=mountMatchZoomGuard(doc,true)
-assert(!event('gesturestart'));lock(true);assert(content.includes('maximum-scale=1'));assert(doc.documentElement.classes.has('sl-mobile-match'))
+assert(!event('gesturestart'));lock(true);assert.equal(content,initial);assert(doc.documentElement.classes.has('sl-mobile-match'))
 assert(event('gesturestart'));assert(event('gesturechange'));assert(!event('touchstart',surf,[{},{}]));assert(!event('touchmove',surf,[{}]));assert(event('touchmove',surf,[{},{}]))
 assert(!event('touchend',surf,[],undefined,100));assert(event('touchend',surf,[],undefined,250));assert(!event('touchend',menu,[],undefined,300));assert(!event('touchend',menu,[],undefined,430));
 lock(false);assert.equal(content,initial);assert(!doc.documentElement.classes.has('sl-mobile-match'));assert(!event('gesturestart'));assert(!event('touchmove',surf,[{},{}]))
