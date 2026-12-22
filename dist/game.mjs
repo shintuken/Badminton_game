@@ -1856,6 +1856,7 @@ if(!showing){
   while(accumulator>=STEP&&!cut&&freeze<=0&&flow.stage==='live'){
    accumulator-=STEP
    if(mode==='online')applyGuestActions()
+   if(!isGuest()&&match.phase==='rally'&&match.ball){for(let pi=0;pi<2;pi++){if(pi===1&&mode!=='duo')continue;if(keys.has(settings.bindings[pi][4])&&match.ball.from!==pi&&!match.p[pi].chargeInput&&!match.p[pi].pending&&match.p[pi].recovery<=0){const d=input[pi];if(d?.some(Boolean))match.p[pi].aim=d;match.press(pi,4)}}}
    if(mode==='training'&&lesson<0&&!match.challenge)match.p[0].rage=Math.min(100,match.p[0].rage+STEP*12)
    if(lesson<0||!guide(STEP))match.update(STEP,match.review?diveReviewInput(match,STEP,input):input)
    if(match.challenge&&match.completed){finishTraining();break}
