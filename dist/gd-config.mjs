@@ -145,7 +145,7 @@ export const J_BALANCE = {
 }
 
 // Shared configurable charge tuning. Online always uses these defaults.
-export const CHARGE_DEFAULTS={maxSeconds:.8,smashMaxSeconds:0,moveSlow:.35,smashSpeedBonus:.35,clearSpeedBonus:.10};
+export const CHARGE_DEFAULTS={maxSeconds:.5,smashMaxSeconds:0,moveSlow:.35,smashSpeedBonus:.35,clearSpeedBonus:.10};
 export const CHARGE_FIELDS={
  maxSeconds:['J · Phông / Bỏ nhỏ (giây)',.2,3,.05],
  smashMaxSeconds:['K · Smash (0 = đập max tức thì)',0,3,.05],
@@ -208,7 +208,7 @@ export const GD_CONFIG = Object.freeze({
   CHARGE_DEFAULTS, CHARGE_FIELDS, LAB_BALANCE, LAB_FIELDS, SHOT_FEEL,
 })
 
-const storageKey = 'sl_gd_config_v412'
+const storageKey = 'sl_gd_config_v413'
 export function getGdConfigSnapshot() {
   return JSON.parse(JSON.stringify(GD_CONFIG))
 }

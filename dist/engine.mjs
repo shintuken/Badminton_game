@@ -8,7 +8,7 @@ export const INPUT_WINDOW=.085
 export const NET_CHARGE_LIMIT=J_BALANCE.dropLimit
 export const NET_RANGE=J_BALANCE.netRange
 export const AI_PROFILES={
- easy:{reaction:.34,late:.16,error:.75,speed:.78,hit:.60,smash:.22,drop:.10,cross:.25,charge:.30,dash:.10,ultimate:.30},
+ easy:{reaction:.20,late:.06,error:.22,speed:.75,hit:.61,smash:.50,drop:.13,cross:.12,charge:.66,dash:.66,ultimate:.68},
  normal:{reaction:.30,late:.10,error:.68,speed:.88,hit:.48,smash:.40,drop:.30,cross:.54,charge:.68,dash:.48,ultimate:.70},
  hard:{reaction:.25,late:.08,error:.33,speed:1.12,hit:.40,smash:.70,drop:.55,cross:.92,charge:.94,dash:.85,ultimate:.98}
 };
