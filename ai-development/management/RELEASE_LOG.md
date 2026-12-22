@@ -1,5 +1,12 @@
 # RELEASE_LOG — Quản lý phiên bản, Staging và Production
 
+## LOG-003 — Giao cầu PA1 (22/12/2026)
+- Thanh duyệt PA1: người giao đứng yên và ngắm ngang, người nhận tự do di chuyển **trong ô chéo hợp lệ**, mở khóa cả sân ngay khi phát cầu. Chẵn phải, lẻ trái, giữ/thả tích lực 0,8s, tự giới hạn quỹ đạo hợp lệ. Không sửa Main.
+- STG-PC `develop` → `1b21cc4e7ce1f1c628b873db5400f7b6534a5674`; STG-MOBILE `feature/mobile` → `4f4dec53399a5f6f748b3d963b2b46cce47baf64`. Render xác minh cả hai deploy đã live đúng SHA; engine.mjs HTTP 200 và blob SHA khớp bản local. Main vẫn `2f843841f983ec230ded43e0d02b411219fc19c8`.
+- QA mỗi target: 2160 cú giao, 48 tình huống di chuyển, 48 bot, 8 chuyển điểm/set; PASS tutorial cũ và mới, tốt nghiệp, cú đánh trả; visual mock PASS 24/24. Chưa xác minh gameplay trực tiếp Edge/iPhone hoặc Online hai máy. Task **STAGING QA**, chưa duyệt Production.
+- [PM report](../reports/LOG-003/00_PM.md), báo cáo riêng 01/02/03/05 bên cạnh. Agent 04 không cần sửa âm thanh.
+
+
 ## Release Framework V3.1 (không phải release game)
 Chỉ tài liệu/config/tool trên nhánh docs. Không thay đổi release game, không yêu cầu Render deploy. Các nhánh game bật auto-deploy; không push chúng trong đợt rollout. Xem [PM report](../v31/reports/00_PM.md).
 
@@ -9,8 +16,8 @@ Chỉ tài liệu/config/tool trên nhánh docs. Không thay đổi release game
 |---|---|---|---|---|---|
 | PROD-PC (Main PC) | main | 4.11.4 | dist/pc/game.mjs | 2f843841f983ec230ded43e0d02b411219fc19c8 | https://shuttle-legends-play.onrender.com/pc/ |
 | PROD-MOBILE (Main Mobile) | main | 5.1.3 | dist/game.mjs | 2f843841f983ec230ded43e0d02b411219fc19c8 | https://shuttle-legends-play.onrender.com/mobile/ |
-| STG-PC (Staging PC) | develop | 4.11.4 | dist/game.mjs | f694167254690dbf826916d3123c4b4a48750e38 | https://badminton-game-k17c.onrender.com/ |
-| STG-MOBILE (Staging Mobile) | feature/mobile | 5.1.3 | dist/game.mjs | 15f4c3347ae006c3b1c70a4831d291cf4849c501 | https://badminton-game-mobile-staging.onrender.com/ |
+| STG-PC (Staging PC) | develop | 4.11.4 | dist/game.mjs | 1b21cc4e7ce1f1c628b873db5400f7b6534a5674 | https://badminton-game-k17c.onrender.com/ |
+| STG-MOBILE (Staging Mobile) | feature/mobile | 5.1.3 | dist/game.mjs | 4f4dec53399a5f6f748b3d963b2b46cce47baf64 | https://badminton-game-mobile-staging.onrender.com/ |
 
 Hai bản Main cùng branch/service/SHA nhưng entry và override khác nhau; PC override game.mjs và arena3d.mjs, các module khác dùng chung dist. Root Production tự detect; dùng route tường minh để QA. Hai Staging là service riêng. SHA trên là HEAD đã kiểm tra, không mặc định đồng nghĩa bản runtime live. Không bump nhãn game vì chỉ đồng bộ docs.
 
