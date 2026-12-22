@@ -111,6 +111,27 @@ try {
  const afterReset = await (await fetch(`${stgBase}/api/ai-config`)).json()
  assert.equal(afterReset.hasOverrides, false)
 
+ // 6. Unconfigured Production server must reject anonymous PUT /api/ai-config (503 fail-closed)
+ const uncfgProd = createServer({
+  analytics: {adminToken: '', env: 'prod', build: '4.11.4'},
+  aiConfig: {env: 'prod', adminToken: '', filePath: join(tmpDir, 'uncfg-prod.json')},
+ })
+ uncfgProd.listen(0, '127.0.0.1')
+ await once(uncfgProd, 'listening')
+ try {
+  const uncfgBase = `http://127.0.0.1:${uncfgProd.address().port}`
+  const meta = await (await fetch(`${uncfgBase}/api/ai-config`)).json()
+  assert.equal(meta.authRequired, true)
+  const blocked = await fetch(`${uncfgBase}/api/ai-config`, {
+   method: 'PUT',
+   headers: {'Content-Type': 'application/json'},
+   body: JSON.stringify({profiles: {easy: {reaction: 0.05}}}),
+  })
+  assert.equal(blocked.status, 503)
+ } finally {
+  uncfgProd.close()
+ }
+
  console.log('PASS AI Stats Server Persistence, Clamping, Admin Auth, and Direct Staging -> Product Sync!')
 } finally {
  stgServer.close()

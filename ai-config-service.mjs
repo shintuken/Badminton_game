@@ -501,7 +501,7 @@ export function createAiConfigService(options = {}) {
      version: cur.version,
      updatedAt: cur.updatedAt,
      hasOverrides: cur.version !== defaultsVersion,
-     authRequired: !!getRequiredToken(),
+     authRequired: env === 'prod' || !!getRequiredToken(),
      storageMode: backend.mode,
      durable: backend.durable,
      limits: AI_LIMITS,
@@ -516,7 +516,7 @@ export function createAiConfigService(options = {}) {
      sendJson(res, err.status || 400, {ok: false, error: err.message || 'bad_json'})
      return true
     }
-    const auth = authorizeWrite(req, body?.token, {requireConfiguredToken: false, checkCookieAuth})
+    const auth = authorizeWrite(req, body?.token, {requireConfiguredToken: env === 'prod', checkCookieAuth})
     if (!auth.ok) {
      sendJson(res, auth.status, {ok: false, error: auth.error})
      return true
