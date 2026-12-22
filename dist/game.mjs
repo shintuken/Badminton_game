@@ -3,6 +3,7 @@ import {mountMobileControls,mobileTutorialAction,mobileHelpMarkup} from './mobil
 import {renderMobileCoach,mobileTutorialAdvance,mobileGraduationMarkup} from './mobile-tutorial.mjs?v=5.1.3'
 import {shouldSendDirection} from './mobile-optimize.mjs'
 import {analytics} from './analytics-client.mjs'
+import {fetchServerAiConfig,getEffectiveAiProfile,mountAiTuningPanel} from './ai-tuning-ui.mjs'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
@@ -1540,7 +1541,7 @@ async function start(tutor=false){
  match=new MatchType(picks,session?'duo':mode,difficulty,session?hostEvent:event,{
   width:settings.courtWidth,
   charge:session?undefined:getChargeConfig(),
-  ai:settings.aiTuning[difficulty],
+  ai:getEffectiveAiProfile(difficulty,settings.aiTuning),
   rng:session?seededRandom(session.seed):undefined,
   hitBufferBonus:session?(i=>i===1?pendingBonus:0):undefined,
  })
@@ -1673,7 +1674,7 @@ function openGdHub(initial=0){
  mountGdHub($('gdHubBody'),{
   initial,locked,
   charge:root=>chargeSheet(root,{locked,onApply:data=>match?.setChargeConfig(data)}),
-  sfx:sfxManager,voice:voiceManager,
+  sfx:sfxManager,voice:voiceManager,ai:root=>mountAiTuningPanel(root,{initialDifficulty:$('difficulty')?.value||'easy',settings,savePrefs,showHeading:false}),
  })
 }
 $('gdHub').onclick=()=>openGdHub()
@@ -1697,15 +1698,8 @@ const aiFields=[
  ['smash','Ưu tiên đập cầu (%)',.01,100,'Khi cầu đủ cao và đủ thể lực'],['drop','Ưu tiên bỏ nhỏ (%)',.01,100,'Khi đối thủ lùi sâu'],['cross','Cầu chéo sân (%)',.01,100,'0 = đập thẳng'],
  ['charge','Mức tích lực tối đa (%)',.01,100,'Tùy thời gian đón cầu'],['dash','Mức dùng lướt (%)',.01,100,'Khi cần cứu cầu'],['ultimate','Ưu tiên Ultimate (%)',.01,100,'Khi đủ nộ']
 ];
-function botTuning(){
- const d=$('difficulty').value,profile=aiProfile(d,settings.aiTuning[d]);
- const name={easy:'Dễ',normal:'Thường',hard:'Khó'}[d];
- modal('<h2>Cân chỉnh AI · '+name+'</h2><p>Chỉnh riêng cho mỗi cấp độ, áp dụng từ trận tiếp theo. Các tỷ lệ là ưu tiên có điều kiện, không phải tỷ lệ trên toàn bộ số cú đánh.</p><div class="ai-tune">'+aiFields.map(([k,l,step,m,h])=>'<label><span>'+l+'<small>'+h+'</small></span><input type="range" id="ai-'+k+'" min="'+AI_LIMITS[k][0]+'" max="'+AI_LIMITS[k][1]+'" step="'+step+'" value="'+profile[k]+'"><output id="ai-out-'+k+'">'+(m===100?Math.round(profile[k]*m):profile[k].toFixed(2))+'</output></label>').join('')+'</div><div class="modal-actions"><button id="aiReset">Khôi phục mặc định</button><button id="aiSave" class="primary">Lưu thông số</button></div>');
- for(const [k,l,step,m] of aiFields){$('ai-'+k).oninput=e=>{$('ai-out-'+k).textContent=m===100?Math.round(+e.target.value*m):(+e.target.value).toFixed(2)}}
- $('aiReset').onclick=()=>{delete settings.aiTuning[d];savePrefs();botTuning()};
- $('aiSave').onclick=()=>{settings.aiTuning[d]=aiProfile(d,Object.fromEntries(aiFields.map(([k])=>[k,+$('ai-'+k).value])));savePrefs();closeModal()};
-}
-$('botTuning').onclick=botTuning;
+function botTuning(){modal('<div id="aiTuningModalRoot"></div>');mountAiTuningPanel($('aiTuningModalRoot'),{initialDifficulty:$('difficulty').value,settings,savePrefs,onClose:closeModal})}
+$('botTuning').onclick=botTuning;void fetchServerAiConfig();
 function sfxManager(root){
  initAudio();
  const keys=Object.keys(SFX_SHEET);

@@ -128,3 +128,22 @@ npm run test:loading
 ### Rollback
 - Tắt nóng tức thì không cần deploy lại code: đặt `ANALYTICS_ENABLED=false` trên Render Dashboard.
 - Rollback Git: `git revert <commit_sha>` trên nhánh Staging tương ứng (hoàn toàn độc lập, không có migration phá vỡ game).
+
+---
+
+## 6. Bảng chỉ số AI — Lưu trực tiếp lên Server & Đồng bộ lên Product (`AI-CONFIG-001`)
+
+### Kiến trúc & Luồng hoạt động
+- **UI trong Game (Staging PC & Staging Mobile):**
+  - Mở qua nút **Cân chỉnh AI** (`#botTuning` ở sảnh Đấu máy) **hoặc** tab **AI Bot** mới trong **GD Hub** (`#gdHub` trên thanh header).
+  - Cho phép chuyển trực tiếp 3 tab **Dễ / Thường / Khó** ngay trong cùng một hộp thoại, giữ nháp đồng thời cả 3 cấp độ.
+  - Bốn nút thao tác: `Khôi phục mặc định`, `Lưu máy này` (localStorage), **`💾 Lưu lên Server`** (`PUT /api/ai-config`) và **`🚀 Đồng bộ lên Product`** (`POST /api/ai-config/sync-product`, có bước bấm xác nhận 2 lần tránh bấm nhầm).
+- **API & Lưu trữ (`ai-config-service.mjs`):**
+  - `GET /api/ai-config`: Trả về bộ chỉ số `{ easy, normal, hard }` hiện hành của server; mọi client tự tải khi khởi động để áp dụng cho các trận `Đấu Bot`.
+  - `PUT /api/ai-config`: Kiểm tra và kẹp (clamp) toàn bộ 11 chỉ số theo `AI_LIMITS` trong `dist/engine.mjs`, bảo vệ bằng `AI_CONFIG_ADMIN_TOKEN || ANALYTICS_ADMIN_TOKEN` (hoặc cookie phiên Admin). Lưu vào RAM + kho bền vững (`Supabase` / `Neon` bảng `sl_runtime_config` hoặc file JSON local khi không chạy trên ổ tạm Render).
+  - `POST /api/ai-config/sync-product`: Đẩy bộ chỉ số AI đã kiểm duyệt từ Staging thẳng sang Product qua 1 hoặc nhiều kênh được cấu hình:
+    1. **DB bền vững dùng chung (`Supabase` / `Neon`):** Ghi thẳng bản ghi `config_key = 'ai_profiles:prod'`.
+    2. **HTTP Push trực tiếp sang Product (`PRODUCT_SYNC_URL` + `PRODUCT_ADMIN_TOKEN`):** Gọi `PUT <PRODUCT_SYNC_URL>/api/ai-config` (cần Product cũng đã cập nhật `ai-config-service.mjs`).
+    3. **GitHub Branch Commit (`GITHUB_SYNC_TOKEN`, mặc định nhánh `main`):** Cập nhật trực tiếp `dist/ai-profiles.json` qua GitHub REST API.
+- **Kiểm thử:** `node test-ai-config.mjs` (kiểm tra lưu server, clamp `AI_LIMITS`, chặn `401` khi thiếu token, và đồng bộ thực tế giữa 2 server Staging → Product).
+

@@ -471,6 +471,7 @@ export function createAnalyticsService(options = {}) {
   config,
   store,
   handleHttp,
+  checkAdminAuth,
   attachClientMeta,
   onRoomAttached,
   onRoomError,
