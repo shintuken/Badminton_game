@@ -18,7 +18,9 @@ try{
   const game=await (await fetch(base+'/'+platform+'/game.mjs')).text()
   assert.match(game,/window\.open\('https:\/\/forms\.gle\/xAQgrX1AkqW9BP12A','_blank','noopener,noreferrer'\)/)
   assert.doesNotMatch(game,/Nghe cú đập|Nghe Cheer|Bảng test & chọn SFX/)
-  assert.match(game,/ai:product\?undefined:settings.aiTuning/)
+  assert.match(game,/ai:product\?(?:undefined|serverAiProfiles\[difficulty\]):/)
+  assert.equal((await fetch(base+'/api/ai-config')).status,200)
+  assert.equal((await fetch(base+'/api/keep-alive-status')).status,200)
   assert.equal(game.includes('mountMobileControls'),platform==='mobile')
   for(const path of ['engine.mjs','arena3d.mjs','initial-loading.mjs','ui411-comic.css','art/initial-loading.webp','models/lyra.glb']){
    assert.equal((await fetch(base+'/'+platform+'/'+path,{method:'HEAD'})).status,200,path)
