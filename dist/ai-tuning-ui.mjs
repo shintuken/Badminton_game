@@ -259,7 +259,8 @@ export function mountAiTuningPanel(root, {
     savePrefs?.()
    }
    updateMetaBanner()
-   setStatus(`✅ Đã lưu lên Server (${serverConfig.env}) thành công! Phiên bản #${data.version}.`, '#45e082')
+   const ghNote = data.githubCommit?.commitSha ? ` · GitHub commit ${data.githubCommit.commitSha}` : ''
+   setStatus(`✅ Đã lưu lên Server (${serverConfig.env}) thành công! Phiên bản #${data.version}${ghNote}.`, '#45e082')
   } catch (err) {
    setStatus('Không thể kết nối Server: ' + err.message, '#ff6b7a')
   } finally {
