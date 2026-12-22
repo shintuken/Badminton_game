@@ -1,0 +1,52 @@
+name: Auto Deploy to Render
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - feature/mobile
+  workflow_dispatch:
+
+jobs:
+  trigger-render-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy Hook for pushed branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+          HOOK_MAIN: ${{ secrets.RENDER_DEPLOY_HOOK_MAIN }}
+          HOOK_STG_PC: ${{ secrets.RENDER_DEPLOY_HOOK_STG_PC }}
+          HOOK_STG_MOBILE: ${{ secrets.RENDER_DEPLOY_HOOK_STG_MOBILE }}
+        run: |
+          case "$BRANCH" in
+            main)
+              HOOK="$HOOK_MAIN"
+              SECRET_NAME="RENDER_DEPLOY_HOOK_MAIN"
+              TARGET="Production (shuttle-legends-play)"
+              ;;
+            develop)
+              HOOK="$HOOK_STG_PC"
+              SECRET_NAME="RENDER_DEPLOY_HOOK_STG_PC"
+              TARGET="Staging PC (badminton-game-k17c)"
+              ;;
+            feature/mobile)
+              HOOK="$HOOK_STG_MOBILE"
+              SECRET_NAME="RENDER_DEPLOY_HOOK_STG_MOBILE"
+              TARGET="Staging Mobile (badminton-game-mobile-staging)"
+              ;;
+            *)
+              echo "Branch $BRANCH is not mapped to a Render deploy hook. Skipping."
+              exit 0
+              ;;
+          esac
+
+          if [ -z "$HOOK" ]; then
+            echo "::warning::Secret $SECRET_NAME is not set yet. Add it in GitHub Repo Settings -> Secrets and variables -> Actions to enable auto-deploy for $TARGET."
+            exit 0
+          fi
+
+          echo "Triggering Render deploy for $TARGET (branch: $BRANCH, commit: $GITHUB_SHA)..."
+          curl -fsS -X POST --max-time 30 "$HOOK"
+          echo ""
+          echo "Deploy hook triggered successfully for $TARGET."
