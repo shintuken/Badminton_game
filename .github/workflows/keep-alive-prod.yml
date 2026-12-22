@@ -1,0 +1,16 @@
+name: Keep-Alive Production (Shuttle Legends)
+
+on:
+  schedule:
+    # Ping every 10 minutes from 06:00 to 01:50 GMT+7 (23:00-18:50 UTC).
+    # Rests 4 hours overnight (02:00-06:00 GMT+7) -> ~620h/month, leaving ~130h/month free for Staging within Render's 750h Free Tier.
+    - cron: '*/10 0-18,23 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-production:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Production URL only
+        run: |
+          curl -fsS -I --max-time 30 https://shuttle-legends-play.onrender.com/
