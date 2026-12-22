@@ -513,3 +513,87 @@ html.sl-mobile-match,html.sl-mobile-match body{overscroll-behavior:none}
 .sl-mobile #modal{touch-action:auto}
 .sl-mobile #modal .modal-card{touch-action:pan-y;overscroll-behavior:contain;max-height:90dvh}
 .sl-mobile #modal input[type=range]{touch-action:pan-y;min-width:0;min-height:32px}
+
+/* V5.1.4 — Clean, zero-overlap Mobile Hero Select with fewer buttons across all phone sizes. */
+@media (orientation:landscape) and (max-height:600px){
+ .sl-mobile #lobby{
+  display:flex;flex-direction:column;
+  gap:4px;
+  padding:4px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));
+  overflow-x:hidden;overflow-y:auto;
+ }
+ .sl-mobile #lobby .lobby-top{flex:none;min-height:26px;gap:8px;margin:0}
+ .sl-mobile #lobby .lobby-top h1{font-size:clamp(14px,4vh,20px);margin:0}
+ .sl-mobile #lobby .back-link{min-height:26px;padding:3px 9px;font-size:11px}
+ .sl-mobile #lobby #onlinePanel{flex:none;padding:2px 6px;margin:0}
+ .sl-mobile #lobby #roomInfo{min-height:24px;gap:6px;font-size:11px;flex-wrap:nowrap;overflow:hidden}
+ .sl-mobile #lobby #roomInfo button{padding:2px 7px;font-size:10px;min-height:22px;white-space:nowrap}
+ /* Hard containment: pickLayout never bleeds over pickSides or matchSetup. */
+ .sl-mobile #lobby #pickLayout{
+  display:grid;grid-template-columns:minmax(0,30%) minmax(0,1fr);
+  flex:1 1 0;min-height:112px;gap:8px;overflow:hidden;
+ }
+ .sl-mobile #lobby #heroStage{min-height:0;overflow:hidden;border-right-width:2px}
+ .sl-mobile #lobby .hero-identity{top:4px;left:6px}
+ .sl-mobile #lobby .hero-identity h2{font-size:clamp(18px,5.8vh,32px);line-height:1}
+ .sl-mobile #lobby .hero-identity p{display:none}
+ .sl-mobile #lobby .hero-identity span{font-size:9px;padding:1px 5px;margin-top:2px;display:inline-block}
+ .sl-mobile #lobby #heroPreview{inset:18% 0 0}
+ .sl-mobile #lobby .rotate-reset{display:none}
+ /* Simplify right panel to 2 clean rows: tall hero cards + compact 4-skill strip. */
+ .sl-mobile #lobby .hero-details{
+  min-height:0;overflow:hidden;
+  display:grid;grid-template-rows:minmax(0,1fr) auto;
+  gap:4px;padding:0;align-content:stretch;
+ }
+ .sl-mobile #lobby .hero-details .hero-stats,
+ .sl-mobile #lobby .hero-details > h3{display:none!important}
+ .sl-mobile #lobby .hero-details .hero-list{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  height:100%;min-height:56px;max-height:none;overflow:hidden;padding:0;gap:5px;
+ }
+ .sl-mobile #lobby .hero-details .hero-card{min-height:0;height:100%;overflow:hidden}
+ .sl-mobile #lobby .hero-details .hero-card img{object-position:center 15%}
+ .sl-mobile #lobby .hero-details .hero-card .info{padding:12px 2px 3px}
+ .sl-mobile #lobby .hero-details .hero-card strong{font-size:clamp(10px,3vh,15px);line-height:1.05;text-align:center}
+ .sl-mobile #lobby #skillDock{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:4px;min-height:0;height:auto;overflow:hidden;
+ }
+ .sl-mobile #lobby[data-page=pick] #skillDock .skill-tile{
+  display:flex;flex-direction:row;align-items:center;gap:4px;
+  padding:3px 4px;min-height:30px;max-height:38px;overflow:hidden;
+  background:#132236e8;border:1px solid #49607a;border-left:2px solid var(--c,#38e8ff);border-radius:4px;
+ }
+ .sl-mobile #lobby[data-page=pick] #skillDock .skill-tile img{width:24px;height:24px;flex:none;border-radius:3px}
+ .sl-mobile #lobby[data-page=pick] #skillDock .skill-tile strong{font-size:10px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+ .sl-mobile #lobby[data-page=pick] #skillDock .skill-tile small{display:none}
+ /* Compact P1 vs P2 bar without duplicate skill buttons. */
+ .sl-mobile #lobby #pickSides{
+  flex:none;height:28px;min-height:28px;gap:5px;overflow:hidden;
+  grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);
+ }
+ .sl-mobile #lobby #pickSides .select-panel{padding:2px 6px;height:100%;min-height:0;overflow:hidden}
+ .sl-mobile #lobby #pickSides .viewSkill{display:none}
+ .sl-mobile #lobby #pickSides .pickPlayer{height:22px;padding:1px 6px;font-size:11px;gap:5px}
+ .sl-mobile #lobby #pickSides .pickPlayer img{width:18px;height:18px}
+ /* Clean, minimal bottom setup bar: venues + difficulty/action in one clear footer. */
+ .sl-mobile #lobby[data-page=pick] #matchSetup{
+  flex:none;padding:4px 6px;gap:4px;overflow:hidden;
+ }
+ .sl-mobile #lobby #matchSetup .arenaSelect{gap:4px;align-items:center}
+ .sl-mobile #lobby[data-page=pick] #matchSetup .venue{height:26px;font-size:10px;padding:2px 4px;overflow:hidden;text-overflow:ellipsis}
+ .sl-mobile #lobby #matchSetup .court-width{font-size:0;gap:0}
+ .sl-mobile #lobby #matchSetup .court-width select{font-size:10px;padding:2px 4px;max-width:108px;height:26px}
+ .sl-mobile #lobby[data-page=pick] #matchSetup .lobby-bottom{padding-top:3px;gap:6px;align-items:center}
+ .sl-mobile #lobby #matchSetup .lobby-bottom .gold,
+ .sl-mobile #lobby #matchSetup #keyIntro,
+ .sl-mobile #lobby #matchSetup #trainingGuide{display:none!important}
+ .sl-mobile #lobby #matchSetup .lobby-bottom .primary{
+  min-width:110px;min-height:30px;padding:4px 14px;font-size:15px;
+ }
+}
+@media (orientation:landscape) and (max-width:720px) and (max-height:600px){
+ .sl-mobile #lobby #matchSetup .court-width{display:none}
+ .sl-mobile #lobby #pickLayout{grid-template-columns:minmax(0,26%) minmax(0,1fr)}
+}
