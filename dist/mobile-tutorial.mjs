@@ -11,7 +11,7 @@ const readyPrompts={
  2:'Chạm {j} để giao cầu.',
  3:'Chạm nhanh {j} để bỏ nhỏ vào vòng vàng.',
  4:'Giữ {j} rồi thả để phông cuối sân.',
- 5:'Giữ {k} rồi thả để đập vào vòng vàng.',
+ 5:'Chạm {k} khi cầu cao để đập vào vòng vàng.',
  6:'Bấm {shift} để cứu cầu.',
  7:'Nộ đã đầy! Bấm {l} để tung tuyệt kỹ.'
 }
