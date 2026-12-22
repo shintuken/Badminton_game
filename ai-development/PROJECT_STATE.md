@@ -1,9 +1,17 @@
 # Trạng thái bàn giao hiện hành — Framework V3
 
-## LOG-003 — Giao cầu PA1 (22/12/2026)
+## V3.1 Lean & `LOG-003-REVERT` (22/12/2026)
+- **V3.1 Lean:** Product Owner (Thanh) duyệt quy trình phân tầng Agent (Tier 1: 1 Agent mặc định; Tier 2: 2 Agent thực thi + QA/Review; Tier 3: 3–6 Agent cho tính năng/release lớn). Đã xác nhận Antigravity chạy thực tế 6 subagent độc lập (`V31-BOOT-20261222`).
+- **`LOG-003-REVERT` (Hoàn tác giao cầu PA1 trên Staging):**
+  - STG-PC `develop` → `b5d35d5bf0ca3bbf84983903d97d48cd97fd7769` (backup PA1: `backup/pre-pa1-revert-20261222-pc` = `1b21cc4e7ce1f1c628b873db5400f7b6534a5674`).
+  - STG-MOBILE `feature/mobile` → `64ea37da6b159f13a9eb50010dee8fea34b7c5cb` (backup PA1: `backup/pre-pa1-revert-20261222-mobile` = `4f4dec53399a5f6f748b3d963b2b46cce47baf64`).
+  - Mã nguồn trong `dist/` trên cả hai nhánh Staging khớp byte với baseline `AV-DIVE` (`f694167` / `15f4c33`). Main vẫn giữ `2f843841f983ec230ded43e0d02b411219fc19c8` (chưa chứa `AV-DIVE`, chưa có PA1).
+  - Cross-platform PC ↔ Mobile root cause ghi nhận: PC Host lọc `axis = value===1||value===-1?value:0` làm mất hướng joystick thập phân từ Mobile Guest; Mobile đã có `Number.isFinite(value)?clamp(value,-1,1):0`. Đang chờ PO quyết định triển khai hoặc tạm hoãn.
+  - QA thiết bị thật & Render live SHA sau `LOG-003-REVERT`: `NOT RUN`.
+
+## LOG-003 — Giao cầu PA1 (22/12/2026 — ĐÃ HOÀN TÁC trên Staging)
 - Thanh duyệt PA1: người giao đứng yên và ngắm ngang, người nhận tự do di chuyển **trong ô chéo hợp lệ**, mở khóa cả sân ngay khi phát cầu. Chẵn phải, lẻ trái, giữ/thả tích lực 0,8s, tự giới hạn quỹ đạo hợp lệ. Không sửa Main.
-- STG-PC `develop` → `1b21cc4e7ce1f1c628b873db5400f7b6534a5674`; STG-MOBILE `feature/mobile` → `4f4dec53399a5f6f748b3d963b2b46cce47baf64`. Render xác minh cả hai deploy đã live đúng SHA; engine.mjs HTTP 200 và blob SHA khớp bản local. Main vẫn `2f843841f983ec230ded43e0d02b411219fc19c8`.
-- QA mỗi target: 2160 cú giao, 48 tình huống di chuyển, 48 bot, 8 chuyển điểm/set; PASS tutorial cũ và mới, tốt nghiệp, cú đánh trả; visual mock PASS 24/24. Chưa xác minh gameplay trực tiếp Edge/iPhone hoặc Online hai máy. Task **STAGING QA**, chưa duyệt Production.
+- Đã hoàn tác bởi `LOG-003-REVERT` về gameplay trước PA1 (giữ tại 2 backup refs nêu trên).
 - [PM report](reports/LOG-003/00_PM.md), báo cáo riêng 01/02/03/05 bên cạnh. Agent 04 không cần sửa âm thanh.
 
 
@@ -17,8 +25,8 @@ Render bật auto-deploy cho main, develop và feature/mobile. Giữ nguyên ba 
 |---|---|---|---|---|---|
 | PROD-PC (Main PC) | main | 4.11.4 | dist/pc/game.mjs | 2f843841f983ec230ded43e0d02b411219fc19c8 | https://shuttle-legends-play.onrender.com/pc/ |
 | PROD-MOBILE (Main Mobile) | main | 5.1.3 | dist/game.mjs | 2f843841f983ec230ded43e0d02b411219fc19c8 | https://shuttle-legends-play.onrender.com/mobile/ |
-| STG-PC (Staging PC) | develop | 4.11.4 | dist/game.mjs | 1b21cc4e7ce1f1c628b873db5400f7b6534a5674 | https://badminton-game-k17c.onrender.com/ |
-| STG-MOBILE (Staging Mobile) | feature/mobile | 5.1.3 | dist/game.mjs | 4f4dec53399a5f6f748b3d963b2b46cce47baf64 | https://badminton-game-mobile-staging.onrender.com/ |
+| STG-PC (Staging PC) | develop | 4.11.4 | dist/game.mjs | b5d35d5bf0ca3bbf84983903d97d48cd97fd7769 | https://badminton-game-k17c.onrender.com/ |
+| STG-MOBILE (Staging Mobile) | feature/mobile | 5.1.3 | dist/game.mjs | 64ea37da6b159f13a9eb50010dee8fea34b7c5cb | https://badminton-game-mobile-staging.onrender.com/ |
 
 Hai bản Main cùng branch/service/SHA nhưng entry và override khác nhau; PC override game.mjs và arena3d.mjs, các module khác dùng chung dist. Root Production tự detect; dùng route tường minh để QA. Hai Staging là service riêng. SHA trên là HEAD đã kiểm tra, không mặc định đồng nghĩa bản runtime live. Không bump nhãn game vì chỉ đồng bộ docs.
 

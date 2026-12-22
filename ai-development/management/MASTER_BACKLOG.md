@@ -1,9 +1,13 @@
 # MASTER_BACKLOG — Hàng đợi công việc Shuttle Legends
 
-## LOG-003 — Giao cầu PA1 (22/12/2026)
-- Thanh duyệt PA1: người giao đứng yên và ngắm ngang, người nhận tự do di chuyển **trong ô chéo hợp lệ**, mở khóa cả sân ngay khi phát cầu. Chẵn phải, lẻ trái, giữ/thả tích lực 0,8s, tự giới hạn quỹ đạo hợp lệ. Không sửa Main.
-- STG-PC `develop` → `1b21cc4e7ce1f1c628b873db5400f7b6534a5674`; STG-MOBILE `feature/mobile` → `4f4dec53399a5f6f748b3d963b2b46cce47baf64`. Render xác minh cả hai deploy đã live đúng SHA; engine.mjs HTTP 200 và blob SHA khớp bản local. Main vẫn `2f843841f983ec230ded43e0d02b411219fc19c8`.
-- QA mỗi target: 2160 cú giao, 48 tình huống di chuyển, 48 bot, 8 chuyển điểm/set; PASS tutorial cũ và mới, tốt nghiệp, cú đánh trả; visual mock PASS 24/24. Chưa xác minh gameplay trực tiếp Edge/iPhone hoặc Online hai máy. Task **STAGING QA**, chưa duyệt Production.
+## `LOG-003-REVERT` — Hoàn tác giao cầu PA1 trên Staging (22/12/2026)
+- **Target:** `STG-PC` (`develop` → `b5d35d5bf0ca3bbf84983903d97d48cd97fd7769`) · `STG-MOBILE` (`feature/mobile` → `64ea37da6b159f13a9eb50010dee8fea34b7c5cb`).
+- **Backup PA1:** `backup/pre-pa1-revert-20261222-pc` (`1b21cc4`) · `backup/pre-pa1-revert-20261222-mobile` (`4f4dec5`).
+- **Nội dung:** Hoàn tác về đúng `dist/` của baseline `AV-DIVE` (`f694167` / `15f4c33`), giữ nguyên hotfix audio/viewport/Diving Online. Main vẫn giữ `2f84384`.
+- **Trạng thái:** `Staging QA` (chờ xác minh Render live SHA & QA thiết bị thật).
+
+## LOG-003 — Giao cầu PA1 (22/12/2026 — Reverted)
+- Thanh duyệt PA1 ban đầu, sau đó đã hoàn tác trên cả 2 nhánh Staging (`LOG-003-REVERT`). Mã PA1 được lưu ở 2 backup refs.
 - [PM report](../reports/LOG-003/00_PM.md), báo cáo riêng 01/02/03/05 bên cạnh. Agent 04 không cần sửa âm thanh.
 
 

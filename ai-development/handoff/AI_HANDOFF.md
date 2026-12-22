@@ -9,8 +9,8 @@
 |---|---|---|---|---|---|
 | PROD-PC (Main PC) | main | 4.11.4 | dist/pc/game.mjs | 2f843841f983ec230ded43e0d02b411219fc19c8 | https://shuttle-legends-play.onrender.com/pc/ |
 | PROD-MOBILE (Main Mobile) | main | 5.1.3 | dist/game.mjs | 2f843841f983ec230ded43e0d02b411219fc19c8 | https://shuttle-legends-play.onrender.com/mobile/ |
-| STG-PC (Staging PC) | develop | 4.11.4 | dist/game.mjs | f694167254690dbf826916d3123c4b4a48750e38 | https://badminton-game-k17c.onrender.com/ |
-| STG-MOBILE (Staging Mobile) | feature/mobile | 5.1.3 | dist/game.mjs | 15f4c3347ae006c3b1c70a4831d291cf4849c501 | https://badminton-game-mobile-staging.onrender.com/ |
+| STG-PC (Staging PC) | develop | 4.11.4 | dist/game.mjs | b5d35d5bf0ca3bbf84983903d97d48cd97fd7769 | https://badminton-game-k17c.onrender.com/ |
+| STG-MOBILE (Staging Mobile) | feature/mobile | 5.1.3 | dist/game.mjs | 64ea37da6b159f13a9eb50010dee8fea34b7c5cb | https://badminton-game-mobile-staging.onrender.com/ |
 
 Hai bản Main cùng branch/service/SHA nhưng entry và override khác nhau; PC override game.mjs và arena3d.mjs, các module khác dùng chung dist. Root Production tự detect; dùng route tường minh để QA. Hai Staging là service riêng. SHA trên là HEAD đã kiểm tra, không mặc định đồng nghĩa bản runtime live. Không bump nhãn game vì chỉ đồng bộ docs.
 

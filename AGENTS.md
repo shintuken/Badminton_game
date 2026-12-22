@@ -36,7 +36,7 @@
 
 Hai Main dùng cùng branch/service và một số module chung. Mọi task/report ghi target, branch, baseline/candidate SHA, source/route, quyền và impact/test của cả bốn target. Không rõ version, hỏi Thanh trước khi sửa. Không tự mở rộng phạm vi. Không dùng HEAD của nhánh làm bằng chứng phiên bản live nếu chưa kiểm chứng. Tài liệu V3/V3.1 không cho phép deploy. Không tự merge Staging sang Main; không deploy Production; không push nhánh game nếu không có phê duyệt riêng và kiểm tra Render auto-deploy.
 
-## 3. Sáu Agent — chọn đúng vai trò
+## 3. Sáu Agent — chọn đúng vai trò & vận hành Lean (V3.1 Lean)
 
 | Agent | Tên custom agent | Vai trò chuẩn |
 |---|---|---|
@@ -46,6 +46,11 @@ Hai Main dùng cùng branch/service và một số module chung. Mọi task/repo
 | 03 | sl_update_visual | 03_UPDATE_VISUAL.md |
 | 04 | sl_update_sound | 04_UPDATE_SOUND.md |
 | 05 | sl_documentation | 05_DOCUMENTATION.md |
+
+**Phân tầng khởi tạo Agent (phê duyệt 22/12/2026 — giảm chi phí token và độ trễ):**
+- **Tier 1 — Solo (1 Agent, mặc định):** pull code, kiểm tra SHA/status, đồng bộ docs, tư vấn, hotfix 1–2 file nhỏ.
+- **Tier 2 — Pair (2 Agent):** sửa bug/logic/UI/audio quan trọng cần 1 Agent thực thi + 1 Agent QA/Review độc lập.
+- **Tier 3 — Full Team (3–6 Agent):** chỉ gọi đúng các vai trò cần thiết khi làm tính năng lớn xuyên mảng hoặc release lớn lên `main`. PM truyền sẵn bảng SHA và phạm vi file để các Agent không lặp đọc cùng bộ tài liệu.
 
 PM điều phối các Agent độc lập thật nếu client hỗ trợ; không giả kết quả đa agent trong một session. Vai trò Codex đặt tại `.codex/agents/*.toml`; Antigravity đặt tại `.agents/agents/*.md`. Các file chỉ là cấu hình dự án, không chạy tự động và không cấp quyền hệ thống. Nếu client chưa khám phá được cấu hình, yêu cầu người dùng xác minh phiên bản/cấu hình workspace hoặc mở phiên riêng theo vai trò (MANUAL HANDOFF). Không tự tin cậy workspace, hạ sandbox hoặc nâng quyền.
 
