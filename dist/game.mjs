@@ -146,7 +146,7 @@ const GLB_HEROES={
  1:{url:'models/kael.glb',height:1.68,rimColor:0xff7043,yaw:0,racketColor:0xff7846,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  2:{url:'models/zephyr.glb',height:1.68,rimColor:0x66ffd8,yaw:0,racketColor:0x6df6c3,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  3:{url:'models/titan.glb',height:1.76,rimColor:0xffc36b,yaw:0,racketColor:0xffc36b,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
- 4:{url:'models/volt.glb?v=rig2',height:1.68,rimColor:0xd088ff,yaw:0,racketColor:0xd088ff,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE}}
+ 4:{url:'models/volt.glb?v=rig2',height:1.68,rimColor:0xd088ff,yaw:0,racketColor:0xd088ff,companion:[...SHARED_COMPANIONS,{url:'models/win_set_volt_anim.glb',names:['Win_Set_Volt'],hipScale:1}],smashRange:SMASH_RANGE}}
 const modelPool=[new Map(),new Map(),new Map()]
 function heroModel(id,slot=0,load=true){
  const cached=modelPool[slot].get(id)
@@ -189,7 +189,7 @@ function heroModel(id,slot=0,load=true){
     glb.mixer=new T.AnimationMixer(glb.root)
     glb.actions=Object.fromEntries(glb.clips.map(c=>{
      const act=glb.mixer.clipAction(c).setEffectiveWeight(0)
-     if(c.name==='smash'||DIVE_DIRECTIONS.includes(c.name)){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true}
+     if(c.name==='smash'||c.name==='Win_Set_Volt'||DIVE_DIRECTIONS.includes(c.name)){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true}
      return [c.name,act]
     }))
     glb.samples=Object.values(glb.bones).map(b=>[b,b.quaternion.clone()])
@@ -785,7 +785,7 @@ function updateHero(i,dt,time){
    const rescueDive=p.diving>0
    const dive=rescueDive?Math.sin(Math.PI*Math.min(1,1-p.diving/match.lab.diveAnimation))*.95:urgentSave?1:0
    const sprintDash=dash&&!urgentSave?1:0
-     const clip=reacting&&glb.mixer?emotionClip(Object.keys(glb.actions),p.id,reaction.kind):null
+     const clip=reacting&&glb.mixer?emotionClip(Object.keys(glb.actions),p.id,reaction.kind,reaction.tier):null
    const smashClip=strong&&!reacting&&glb.actions?.smash?1:0
    const smashPose=smashClip?smashMotion(age):null
    const wonPoint=winning&&!clip?1:0
@@ -873,10 +873,16 @@ function updateHero(i,dt,time){
     poseBone('mixamorig:RightForeArm',-.36*run-.43*wind-.27*serve-.88*ready-.18*wonPoint,.18*serve+.16*ready+wrist*strike)
    }
    if(reacting){
-    glb.root.position.set(0,courtY+pose.hop,0)
-    glb.root.rotation.set(pose.pitch,pose.yaw,pose.roll)
-    glb.root.scale.setScalar(1)
-    emotionBones(glb,pose)
+    if(clip==='Win_Set_Volt'){
+     glb.root.position.set(0,courtY,0)
+     glb.root.rotation.set(0,0,0)
+     glb.root.scale.setScalar(1)
+    }else{
+     glb.root.position.set(0,courtY+pose.hop,0)
+     glb.root.rotation.set(pose.pitch,pose.yaw,pose.roll)
+     glb.root.scale.setScalar(1)
+     emotionBones(glb,pose)
+    }
    }else if(reaction?.kind==='tension'&&!hit&&!run&&!p.dash){
     glb.root.rotation.x+=.035
    }
@@ -1016,10 +1022,14 @@ function drawPreview(now){
  if(glb){
   glb.root.visible=true
   const reaction=previewWin&&age<FLOW_BALANCE.celebrationDuration?{kind:'win',tier:'set',age,duration:FLOW_BALANCE.celebrationDuration}:null,pose=emotionPose(previewId,reaction)
-  const clip=reaction?emotionClip(Object.keys(glb.actions||{}),previewId,'win'):null
+  const clip=reaction?emotionClip(Object.keys(glb.actions||{}),previewId,'win',reaction.tier):null
   previewModel.userData.emotion.draw(reaction,pose,settings.effects)
   if(glb.mixer)animateGLB(glb,dt,clip||(glb.actions.standing_relax?'standing_relax':'idle'),0,reaction?Math.min(.96,age/FLOW_BALANCE.celebrationDuration):null)
-  glb.root.position.set(0,.02+Math.sin(age*2)*.008,0);glb.root.scale.setScalar(1);glb.root.rotation.set(pose.pitch,pose.yaw,pose.roll);glb.root.position.y+=pose.hop;emotionBones(glb,pose)
+  if(clip==='Win_Set_Volt'){
+   glb.root.position.set(0,.02,0);glb.root.scale.setScalar(1);glb.root.rotation.set(0,0,0)
+  }else{
+   glb.root.position.set(0,.02+Math.sin(age*2)*.008,0);glb.root.scale.setScalar(1);glb.root.rotation.set(pose.pitch,pose.yaw,pose.roll);glb.root.position.y+=pose.hop;emotionBones(glb,pose)
+  }
  }else{
   // Keep a fallback pose while the original GLB is loading.
   drawBasic(previewModel.userData.rig,{},age,dt)

@@ -21,7 +21,8 @@ export function emotionState(match,flow,replay,slot){
  if(flow.stage==='live'&&['serve','rally'].includes(match.phase)&&match.p.some(p=>p.score===TARGET-1))return {kind:'tension',age:match.time,duration:1,tier:'live'}
  return null
 }
-export function emotionClip(names,id,kind){
+export function emotionClip(names,id,kind,tier){
+ if(kind==='win'&&id===4&&tier!=='point'&&names.includes('Win_Set_Volt'))return 'Win_Set_Volt'
  const prefs=(kind==='win'?wins:losses)[id]||wins[0]
  return prefs.find(n=>names.includes(n))||names.find(n=>/idle|wait/i.test(n))
 }
