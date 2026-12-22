@@ -1,0 +1,41 @@
+{
+  "easy": {
+    "reaction": 0.52,
+    "late": 0.26,
+    "error": 1.45,
+    "speed": 0.58,
+    "hit": 0.72,
+    "smash": 0.12,
+    "drop": 0,
+    "cross": 0,
+    "charge": 0.12,
+    "dash": 0,
+    "ultimate": 0.12
+  },
+  "normal": {
+    "reaction": 0.25,
+    "late": 0.12,
+    "error": 0.8,
+    "speed": 0.95,
+    "hit": 0.52,
+    "smash": 0.48,
+    "drop": 0.06,
+    "cross": 0,
+    "charge": 0.48,
+    "dash": 0.25,
+    "ultimate": 0.55
+  },
+  "hard": {
+    "reaction": 0.11,
+    "late": 0.06,
+    "error": 0.36,
+    "speed": 1.08,
+    "hit": 0.38,
+    "smash": 0.78,
+    "drop": 0.42,
+    "cross": 0.88,
+    "charge": 0.92,
+    "dash": 0.62,
+    "ultimate": 0.95
+  }
+}

@@ -341,6 +341,7 @@ let settings={softFlash:false,volume:.45,effects:true,quality:'high',bindings:de
 if(!settings.rig29){settings.characterArt='mesh';settings.rig29=true;savePrefs()};if(!settings.rig30){settings.characterArt='mesh';settings.rig30=true;savePrefs()};if(!settings.rig31){settings.characterArt='chibi';settings.rig31=true;savePrefs()};if(!settings.rig32){settings.characterArt='mesh';settings.rig32=true;savePrefs()};let reviewFront=false;settings.music=audioLevel(settings.music??.32,.32);settings.volume=audioLevel(settings.volume,.45)
 settings.courtWidth=COURT_WIDTHS.includes(settings.courtWidth)?settings.courtWidth:1.45;
 settings.aiTuning=settings.aiTuning&&typeof settings.aiTuning==='object'?settings.aiTuning:{};
+let serverAiProfiles={};try{fetch('/api/ai-config',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d?.ok&&d.profiles)serverAiProfiles=d.profiles}).catch(()=>{})}catch{}
 
 settings.bindings=settings.bindings.map(k=>k.length===11?[...k.slice(0,6),k[9]]:k)
 if(!settings.layout22){
@@ -1544,7 +1545,7 @@ async function start(tutor=false){
  match=new MatchType(picks,session?'duo':mode,difficulty,session?hostEvent:event,{
   width:settings.courtWidth,
   charge:session||product?undefined:getChargeConfig(),
-  ai:product?undefined:settings.aiTuning[difficulty],
+  ai:product?serverAiProfiles[difficulty]:(settings.aiTuning[difficulty]||serverAiProfiles[difficulty]),
   rng:session?seededRandom(session.seed):undefined,
   hitBufferBonus:session?(i=>i===1?pendingBonus:0):undefined,
  })

@@ -3,6 +3,7 @@ import {createHash, randomBytes, randomInt} from 'node:crypto'
 import {createReadStream, readFileSync, realpathSync, statSync} from 'node:fs'
 import {extname, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {createAiConfigService} from './ai-config-service.mjs'
 
 const root = realpathSync(fileURLToPath(new URL('./dist/', import.meta.url)))
 const mime = {
@@ -180,9 +181,18 @@ function websocket(socket, onMessage, onClose) {
  return {receive, send: message => write(1, Buffer.from(JSON.stringify(message)))}
 }
 
-export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging'}={}) {
+export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging',aiConfig:aiConfigOpts={}}={}) {
  const rooms = new Map(), sockets = new Set()
- const server = httpServer((req,res)=>staticRequest(req,res,product))
+ const aiConfig = createAiConfigService({
+  env: 'prod',
+  seedFilePath: resolve(root, 'ai-profiles.json'),
+  ...aiConfigOpts,
+ })
+ const server = httpServer(async (req,res)=>{
+  if (await aiConfig.handleHttp(req, res)) return
+  staticRequest(req,res,product)
+ })
+ server.aiConfig = aiConfig
  const send = (member, message) => member?.client?.wire.send(message)
  const other = role => role === 'host' ? 'guest' : 'host'
  const state = room => ({
