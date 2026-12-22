@@ -330,7 +330,45 @@ export function createAiConfigService(options = {}) {
   return {ok: false, status: 401, error: 'Yêu cầu Token quản trị hợp lệ (AI_CONFIG_ADMIN_TOKEN / ANALYTICS_ADMIN_TOKEN).'}
  }
 
- async function saveProfiles(nextInput, {reset = false} = {}) {
+ async function commitProfilesToGithub(branch, record, sourceLabel) {
+  const ghToken = String(options.githubSyncToken ?? process.env.GITHUB_SYNC_TOKEN ?? '').trim()
+  if (!ghToken || !branch) return {skipped: true}
+  const ghRepo = String(options.githubRepo ?? process.env.GITHUB_REPO ?? 'shintuken/Badminton_game').trim()
+  const apiUrl = `https://api.github.com/repos/${ghRepo}/contents/dist/ai-profiles.json`
+  const ghHeaders = {
+   Authorization: `Bearer ${ghToken}`,
+   Accept: 'application/vnd.github+json',
+   'User-Agent': 'ShuttleLegends-AIConfigSync/1.0',
+  }
+  let existingSha
+  const getRes = await fetcher(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
+   method: 'GET',
+   headers: ghHeaders,
+   signal: AbortSignal.timeout(10_000),
+  })
+  if (getRes.ok) existingSha = (await getRes.json())?.sha
+  const contentB64 = Buffer.from(JSON.stringify(record.profiles, null, 2) + '\n', 'utf8').toString('base64')
+  const putRes = await fetcher(apiUrl, {
+   method: 'PUT',
+   headers: {...ghHeaders, 'Content-Type': 'application/json'},
+   body: JSON.stringify({
+    message: `chore(ai-balance): update AI profiles #${record.version} (${sourceLabel})`,
+    content: contentB64,
+    branch,
+    ...(existingSha ? {sha: existingSha} : {}),
+   }),
+   signal: AbortSignal.timeout(12_000),
+  })
+  if (!putRes.ok) throw new Error(`GitHub commit (${ghRepo}@${branch}) HTTP ${putRes.status}`)
+  const data = await putRes.json().catch(() => ({}))
+  return {
+   ok: true,
+   target: `github:${ghRepo}@${branch}:dist/ai-profiles.json`,
+   commitSha: data?.commit?.sha?.slice(0, 7) || null,
+  }
+ }
+
+ async function saveProfiles(nextInput, {reset = false, commitToOwnBranch = false} = {}) {
   await ensureLoaded()
   const clean = reset
    ? cloneDefaultAiProfiles()
@@ -346,12 +384,24 @@ export function createAiConfigService(options = {}) {
    loadedFromBackend: true,
    lastBackendCheckAt: record.updatedAt,
   }
-  return state
+  let githubCommit = null
+  if (commitToOwnBranch && env !== 'prod') {
+   const ownBranch = String(
+    options.githubStagingBranch ??
+    process.env.GITHUB_STAGING_BRANCH ??
+    (env === 'stg-mobile' ? 'feature/mobile' : 'develop')
+   ).trim()
+   try {
+    const res = await commitProfilesToGithub(ownBranch, record, env)
+    if (res?.ok) githubCommit = res
+   } catch {}
+  }
+  return {...state, githubCommit}
  }
 
  async function syncToProduct({profilesInput = null, providedToken = ''} = {}) {
   // If caller sent latest slider values, persist them to Staging first so Staging & Product match
-  const current = profilesInput ? await saveProfiles(profilesInput) : await ensureLoaded()
+  const current = profilesInput ? await saveProfiles(profilesInput, {commitToOwnBranch: true}) : await ensureLoaded()
   const record = {
    profiles: current.profiles,
    version: current.version,
@@ -370,8 +420,9 @@ export function createAiConfigService(options = {}) {
    }
   }
 
-  // Channel 2: Direct HTTP Push to Product Server (PRODUCT_SYNC_URL)
-  const productUrl = String(options.productSyncUrl ?? process.env.PRODUCT_SYNC_URL ?? '').trim().replace(/\/+$/, '')
+  // Channel 2: Direct HTTP Push to Product Server (defaults to shuttle-legends-play.onrender.com when token is available)
+  const defaultProdUrl = env === 'prod' ? '' : 'https://shuttle-legends-play.onrender.com'
+  const productUrl = String(options.productSyncUrl ?? process.env.PRODUCT_SYNC_URL ?? defaultProdUrl).trim().replace(/\/+$/, '')
   const productToken = String(
    options.productAdminToken ??
    process.env.PRODUCT_ADMIN_TOKEN ??
@@ -379,76 +430,39 @@ export function createAiConfigService(options = {}) {
    getRequiredToken()
   ).trim()
 
-  if (productUrl) {
-   if (!productToken) {
-    errors.push('Đã đặt PRODUCT_SYNC_URL nhưng thiếu PRODUCT_ADMIN_TOKEN.')
-   } else {
-    try {
-     const res = await fetcher(`${productUrl}/api/ai-config`, {
-      method: 'PUT',
-      headers: {
-       'Content-Type': 'application/json',
-       Authorization: `Bearer ${productToken}`,
-      },
-      body: JSON.stringify({profiles: record.profiles, sourceEnv: env}),
-      signal: AbortSignal.timeout(10_000),
-     })
-     if (!res.ok) {
-      let detail = `HTTP ${res.status}`
-      try { detail = (await res.json())?.error || detail } catch {}
-      errors.push(`Product API (${productUrl}) từ chối: ${detail}`)
-     } else {
-      const remote = await res.json()
-      syncedTargets.push(`product_http:${productUrl} (version=${remote.version || record.version})`)
-     }
-    } catch (err) {
-     errors.push(`Không kết nối được Product API (${productUrl}): ${err.message}`)
+  if (productUrl && productToken) {
+   try {
+    const res = await fetcher(`${productUrl}/api/ai-config`, {
+     method: 'PUT',
+     headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${productToken}`,
+     },
+     body: JSON.stringify({profiles: record.profiles, sourceEnv: env}),
+     signal: AbortSignal.timeout(10_000),
+    })
+    if (!res.ok) {
+     let detail = `HTTP ${res.status}`
+     try { detail = (await res.json())?.error || detail } catch {}
+     errors.push(`Product API (${productUrl}) từ chối: ${detail}`)
+    } else {
+     const remote = await res.json()
+     syncedTargets.push(`product_http:${productUrl} (version=${remote.version || record.version})`)
     }
+   } catch (err) {
+    errors.push(`Không kết nối được Product API (${productUrl}): ${err.message}`)
    }
   }
 
-  // Channel 3: Optional GitHub Contents API Commit to main (dist/ai-profiles.json)
-  const ghToken = String(options.githubSyncToken ?? process.env.GITHUB_SYNC_TOKEN ?? '').trim()
-  const ghRepo = String(options.githubRepo ?? process.env.GITHUB_REPO ?? 'shintuken/Badminton_game').trim()
+  // Channel 3: GitHub Contents API Commit to main (dist/ai-profiles.json) -> permanent across Render restarts
   const ghBranch = String(options.githubBranch ?? process.env.GITHUB_SYNC_BRANCH ?? 'main').trim()
-  if (ghToken) {
-   try {
-    const apiUrl = `https://api.github.com/repos/${ghRepo}/contents/dist/ai-profiles.json`
-    const ghHeaders = {
-     Authorization: `Bearer ${ghToken}`,
-     Accept: 'application/vnd.github+json',
-     'User-Agent': 'ShuttleLegends-AIConfigSync/1.0',
-    }
-    let existingSha = undefined
-    const getRes = await fetcher(`${apiUrl}?ref=${encodeURIComponent(ghBranch)}`, {
-     method: 'GET',
-     headers: ghHeaders,
-     signal: AbortSignal.timeout(10_000),
-    })
-    if (getRes.ok) {
-     const info = await getRes.json()
-     existingSha = info?.sha
-    }
-    const contentB64 = Buffer.from(JSON.stringify(record.profiles, null, 2) + '\n', 'utf8').toString('base64')
-    const putRes = await fetcher(apiUrl, {
-     method: 'PUT',
-     headers: {...ghHeaders, 'Content-Type': 'application/json'},
-     body: JSON.stringify({
-      message: `chore(ai-balance): sync AI profiles #${record.version} from ${env}`,
-      content: contentB64,
-      branch: ghBranch,
-      ...(existingSha ? {sha: existingSha} : {}),
-     }),
-     signal: AbortSignal.timeout(12_000),
-    })
-    if (!putRes.ok) {
-     errors.push(`GitHub sync (${ghRepo}@${ghBranch}) thất bại: HTTP ${putRes.status}`)
-    } else {
-     syncedTargets.push(`github:${ghRepo}@${ghBranch}:dist/ai-profiles.json`)
-    }
-   } catch (err) {
-    errors.push(`GitHub sync lỗi: ${err.message}`)
+  try {
+   const ghRes = await commitProfilesToGithub(ghBranch, record, `sync from ${env}`)
+   if (ghRes?.ok) {
+    syncedTargets.push(ghRes.target + (ghRes.commitSha ? ` (${ghRes.commitSha})` : ''))
    }
+  } catch (err) {
+   errors.push(err.message)
   }
 
   if (syncedTargets.length === 0) {
@@ -517,14 +531,15 @@ export function createAiConfigService(options = {}) {
      return true
     }
     try {
-     const saved = await saveProfiles(nextInput, {reset: !!body?.reset})
+     const saved = await saveProfiles(nextInput, {reset: !!body?.reset, commitToOwnBranch: true})
      sendJson(res, 200, {
       ok: true,
       env,
       version: saved.version,
       updatedAt: saved.updatedAt,
       storageMode: backend.mode,
-      durable: backend.durable,
+      durable: backend.durable || !!saved.githubCommit,
+      githubCommit: saved.githubCommit || null,
       profiles: saved.profiles,
      })
     } catch (err) {
