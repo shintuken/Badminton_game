@@ -14,8 +14,9 @@ assert.deepEqual(stableJoystick(3,0,40,true),[0,0])
 const m=new Match([0,1],'duo')
 m.press(0,4)
 assert.equal(m.phase,'rally')
-const p=m.p[1];m.press(1,5);assert.equal(p.chargeInput.key,5)
+const p=m.p[1];m.press(1,4);assert.equal(p.chargeInput.key,4)
 m.cancelInput(1);assert.equal(p.chargeInput,null)
+m.press(1,5);assert.equal(p.chargeInput,null);assert.equal(p.pending.charge,1)
 const game=readFileSync(new URL('./dist/game.mjs',import.meta.url),'utf8')
 assert.match(game,/const \[x,z\]=dirs\(\)\[0\]/)
 assert.match(game,/Number\.isFinite\(value\)\?clamp\(value,-1,1\):0/)
@@ -79,7 +80,7 @@ const initial=content;view.getAttribute=()=>content;view.setAttribute=(k,v)=>con
 surf.closest=()=>surf;menu.closest=()=>null
 function event(type, target=surf, touches=[], changedTouches=[{clientX:20,clientY:30}], timeStamp=100){let blocked=false;for(const fn of doc.handlers[type]||[])fn({target,touches,changedTouches,timeStamp,cancelable:true,preventDefault(){blocked=true}});return blocked}
 const lock=mountMatchZoomGuard(doc,true)
-assert(!event('gesturestart'));lock(true);assert(content.includes('maximum-scale=1'));assert(doc.documentElement.classes.has('sl-mobile-match'))
+assert(!event('gesturestart'));lock(true);assert.equal(content,initial);assert(doc.documentElement.classes.has('sl-mobile-match'))
 assert(event('gesturestart'));assert(event('gesturechange'));assert(!event('touchstart',surf,[{},{}]));assert(!event('touchmove',surf,[{}]));assert(event('touchmove',surf,[{},{}]))
 assert(!event('touchend',surf,[],undefined,100));assert(event('touchend',surf,[],undefined,250));assert(!event('touchend',menu,[],undefined,300));assert(!event('touchend',menu,[],undefined,430));
 lock(false);assert.equal(content,initial);assert(!doc.documentElement.classes.has('sl-mobile-match'));assert(!event('gesturestart'));assert(!event('touchmove',surf,[{},{}]))

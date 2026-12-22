@@ -492,10 +492,10 @@ export function createAiConfigService(options = {}) {
   const pathname = parsed.pathname
 
   if (pathname === '/api/ai-config') {
-   if (req.method === 'GET') {
+   if (req.method === 'GET' || req.method === 'HEAD') {
     const cur = await ensureLoaded()
     const defaultsVersion = computeAiConfigVersion(cloneDefaultAiProfiles())
-    sendJson(res, 200, {
+    const payload = JSON.stringify({
      ok: true,
      env,
      version: cur.version,
@@ -508,6 +508,13 @@ export function createAiConfigService(options = {}) {
      defaults: cloneDefaultAiProfiles(),
      profiles: cur.profiles,
     })
+    res.writeHead(200, {
+     'Content-Type': 'application/json; charset=utf-8',
+     'Content-Length': Buffer.byteLength(payload),
+     'Cache-Control': 'no-store',
+     'X-Content-Type-Options': 'nosniff',
+    })
+    res.end(req.method === 'HEAD' ? undefined : payload)
     return true
    }
    if (req.method === 'PUT' || req.method === 'POST') {
@@ -547,7 +554,7 @@ export function createAiConfigService(options = {}) {
     }
     return true
    }
-   res.writeHead(405, {Allow: 'GET, PUT, POST'}).end()
+   res.writeHead(405, {Allow: 'GET, HEAD, PUT, POST'}).end()
    return true
   }
 
