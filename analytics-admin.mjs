@@ -82,7 +82,7 @@ function json(res, status, body, extraHeaders = {}) {
 export function createAnalyticsService(options = {}) {
  const config = defaultAnalyticsConfig(options)
  const store = createAnalyticsStore({...options, maxMemoryEvents: config.maxMemoryEvents})
- const getAdminToken = () => String(options.adminToken ?? process.env.ANALYTICS_ADMIN_TOKEN ?? '').trim()
+ const getAdminToken = () => String(options.adminToken ?? process.env.ANALYTICS_ADMIN_TOKEN ?? process.env.AI_CONFIG_ADMIN_TOKEN ?? '').trim()
  const cookieSecret = randomBytes(32)
  const nowFn = options.now ?? (() => Date.now())
 
