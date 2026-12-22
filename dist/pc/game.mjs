@@ -1,3 +1,4 @@
+import {analytics} from './analytics-client.mjs'
 import {mountGdHub} from './gd-hub.mjs'
 import {SMASH_STAMINA_BALANCE,useOnlineGdDefaults} from './gd-config.mjs'
 import {modelResources,prefetchPlan} from './resource-loading.mjs'
@@ -510,7 +511,7 @@ function broadcast(type,i,d,p){
   if(p.score===TARGET-2)callout(p.sets?'Điểm quyết định trận đấu':'Điểm quyết định ván đấu',p.sets?'Match point!':'Set point!')
   else if(match.ball.ultimate&&p.score<TARGET-1)callout('Tuyệt kỹ ghi điểm!','Ultimate finish!')
  }
- if(type==='over')roar(2)
+ if(type==='over'){roar(2);analytics.onMatchEnd('completed',{winnerSlot:i,playerWon:i===localSlot(),maxRally:match.maxRally})}
  if(type==='set')scoreStreak={who:-1,count:0}
  if(type==='serve')tape.frames=[]
  if(type==='set'||type==='over')tape.finish(match)
@@ -631,7 +632,7 @@ function showFrame(dt,now){
 }
 
 function event(type,i,data){const p=match.p[i],pos=V(p.x,1.5,p.z),co=p.h.color;if(type==='crater'){shock(V(data.x,.15,data.z),0xff7733,.55);particles(V(data.x,.3,data.z),0xff8242,28,3);notice('HỐ LỬA · '+match.holes.filter(h=>h.owner===i).length+'/'+S.kael.craterLimit,1.05);return}if(type==='frost'){shock(V(p.x,.15,p.z),0x92edff,.7);particles(pos,0x93dfff,18,1.5);notice('BĂNG GIÁ · CHẬM '+Math.round((1-S.lyra.ultimateSpeed)*100)+'%',1.1);return}if(type==='rageRefund'){notice('KAEL · HOÀN '+S.kael.refundRage+' NỘ',1);sound(640,.18,'sine',940);return}if(type==='counter'){shock(pos,0xffdc84,.5);notice('TITAN · PHẢN CÔNG',.8);return}if(type==='autoReady'){notice('SMASH ĐỂ TỰ TUNG TUYỆT KỸ',1);return}if(type==='tempo'){shock(V(match.ball.x,.15,match.ball.z),0x72ffcb,.4);sound(510,.18,'sine',210);notice('ĐỔI HƯỚNG',.65);return}if(type==='chargeMax'){if(!playSfx(audio,'charge_max',effectsLevel()))sound(700,.12,'sine',1120);return}broadcast(type,i,data,p);
-if(type==='hit'){trailCount=0;if(mode!=='training')tape.record(match);if(cut){models.forEach((_,j)=>updateHero(j,0,match.time));renderBall();updateHUD()}strike(p,data);if(data.type==='smash'&&!data.ultimate)playVoice(audio,p.id,'smash',effectsLevel(),{gainScale:.85+.25*(smashProfile(data.type,data.charge,data.q==='perfect')?.audio??1)})
+if(type==='hit'){if(match.phase==='rally')analytics.onFirstValidServe();trailCount=0;if(mode!=='training')tape.record(match);if(cut){models.forEach((_,j)=>updateHero(j,0,match.time));renderBall();updateHUD()}strike(p,data);if(data.type==='smash'&&!data.ultimate)playVoice(audio,p.id,'smash',effectsLevel(),{gainScale:.85+.25*(smashProfile(data.type,data.charge,data.q==='perfect')?.audio??1)})
 if(data.kaelUltimate){sound(90,.29,'triangle',45);sound(420,.10,'sawtooth',95)}if(!data.ultimate&&!data.counter)notice((data.q==='perfect'?'PERFECT · ':'')+(data.charge>=.95?'MAX POWER · ':data.charge>=.45?'CHARGED · ':'')+shotNames[data.type],.65)}
 if(type==='ultimate'){notice(p.h.ult.toUpperCase(),1.35);particles(pos,co,48,5);shock(pos,co);for(let n=0;n<4;n++){let a=n*Math.PI/2;shock(V(p.x+Math.cos(a)*.55,0,p.z+Math.sin(a)*.55),co,.25+n*.12)}zoom=.5;const ultKey='ult_'+['lyra','kael','zephyr','titan','volt'][p.id];if(!playSfx(audio,ultKey,effectsLevel()))sound(130,.5,'sawtooth',880);playVoice(audio,p.id,'ult',effectsLevel())}
 if(type==='dive'||type==='lunge'){notice(type==='dive'?'DIVING SAVE!':'LUNGE SAVE!',1.1);shock(V(p.x,.14,p.z),0x7dffe1,.38);return}
@@ -1064,7 +1065,7 @@ function updateHeader(){
  $('pause').title=$('pause').disabled?'Trận Online không thể tạm dừng':''
 }
 function showTraining(){
- if(mode==='online')leaveOnline();mode='training';screen='menu';$('lobby').hidden=true;$('mainMenu').hidden=true;$('trainingMenu').hidden=false;scheduleWarm()
+ if(mode==='online')leaveOnline();mode='training';analytics.trackModeSelect('training');screen='menu';$('lobby').hidden=true;$('mainMenu').hidden=true;$('trainingMenu').hidden=false;scheduleWarm()
 }
 $('trainingBack').onclick=showMain
 $('tutorialCard').onclick=()=>{mode='training';start(true)}
@@ -1073,7 +1074,7 @@ function openMode(next,freePractice=false){
  if(next==='training'&&!freePractice){showTraining();return}
  $('trainingMenu').hidden=true
  if(mode==='online'&&next!=='online')leaveOnline()
- mode=next;selected=0;lobbyPage='pick';screen='lobby'
+ mode=next;analytics.trackModeSelect(next);selected=0;lobbyPage='pick';screen='lobby'
  $('mainMenu').hidden=true;$('lobby').hidden=false
  stadiumUI();selectUI()
 }
@@ -1213,11 +1214,11 @@ for(const [form,role] of [['createRoom','host'],['joinRoom','guest']]){
   roomRequest=true;renderOnlineLobby()
   const revision=roomRevision
   try{
-   if(role==='host')await online.createRoom({hero:ids[0],venue,courtWidth:settings.courtWidth})
-   else await online.joinRoom({code:$('roomCode').value,hero:ids[1]})
+   if(role==='host'){analytics.trackRoomAttempt('create');await online.createRoom({hero:ids[0],venue,courtWidth:settings.courtWidth,analytics:analytics.wsHelloPayload()})}
+   else{analytics.trackRoomAttempt('join');await online.joinRoom({code:$('roomCode').value,hero:ids[1],analytics:analytics.wsHelloPayload()})}
   }catch(error){
    if(revision!==roomRevision)return
-   roomRequest=false;$('roomStatus').textContent=error.message;renderOnlineLobby()
+   roomRequest=false;analytics.trackRoomError('ws_connect_failed');$('roomStatus').textContent=error.message;renderOnlineLobby()
   }
  }
 }
@@ -1281,7 +1282,7 @@ function onOnline(msg){
    roomRequest=false;$('roomStatus').textContent=msg.message;renderOnlineLobby()
    break
   case 'room_created': case 'room_joined':
-   useOnlineGdDefaults(true)
+   analytics.trackRoomSuccess(msg.role);useOnlineGdDefaults(true)
    rememberCourt()
    roomRequest=false;peerConnected=msg.type==='room_joined'
    $('roomStatus').textContent=''
@@ -1478,7 +1479,7 @@ async function loadingScreen(picks,pending){
  clearTimeout(timer);finishLoading=null;skip.onclick=null;el.hidden=true
 }
 
-let starting=false
+let starting=false,pendingRematch=false
 async function start(tutor=false){
  if(starting)return
  starting=true
@@ -1508,7 +1509,7 @@ async function start(tutor=false){
   rng:session?seededRandom(session.seed):undefined,
   hitBufferBonus:session?(i=>i===1?pendingBonus:0):undefined,
  })
- match.lesson=lesson>=0
+ match.lesson=lesson>=0;analytics.onMatchInit({mode,submode:tutor===true?'tutorial':(mode==='training'?'practice':'match'),matchId:session?.matchId||null,heroId:picks[0],oppHeroId:picks[1],difficulty,venue,isRematch:pendingRematch});pendingRematch=false
  if(mode==='training'){match.server=1;match.p[0].rage=100}
  for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(models[i])}
  keys.clear();holds={}
@@ -1524,7 +1525,7 @@ $('trainingGuide').onclick=()=>start(true)
 function beginTutorial(){if(starting)return;if(mode==='online')leaveOnline();mode='training';start(true)}
 let tutorialRing=null,coachState=''
 function prepareLesson(n){
- lesson=n;coachState='';clearControls();match.prepare(n)
+ lesson=n;analytics.trackTutorialStep(n,'start');coachState='';clearControls();match.prepare(n)
  if(!tutorialRing)tutorialRing=ring(playLayer,0,.18,0,1,0xffe267)
  const t=TARGETS[n];tutorialRing.visible=!!t
  if(t){tutorialRing.position.set(t.x,.18,t.z);tutorialRing.scale.setScalar(t.r);tutorialRing.material.color.setHex(0xffdf4b)}
@@ -1553,7 +1554,7 @@ function nextLesson(){
  if(lesson===8){beginGraduation();return}
  prepareLesson(match.state==='fail'?lesson:lesson+1)
 }
-function beginGraduation(){
+function beginGraduation(){analytics.trackTutorialStep(7,'graduate');
  if(tutorialRing)tutorialRing.visible=false
  clearControls();resetShow();lesson=-1;$('coach').hidden=true;freeze=0;accumulator=0
  match=new GraduationMatch([2,0],event,{width:settings.courtWidth,charge:getChargeConfig()})
@@ -1569,7 +1570,7 @@ function finishTraining(){
 }
 function guide(dt){match.advance(dt,dirs()[0]);renderCoach();return true}
 
-function home(toPick=false){if(mode==='online')leaveOnline();resetShow();lesson=-1;if(tutorialRing)tutorialRing.visible=false;$('coach').hidden=true;screen='lobby';updateHeader();match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;selected=0;lobbyPage='pick';selectUI();if(toPick===true)openMode(mode);else showMain()}
+function home(toPick=false){analytics.onLobbyReturn();if(mode==='online')leaveOnline();resetShow();lesson=-1;if(tutorialRing)tutorialRing.visible=false;$('coach').hidden=true;screen='lobby';updateHeader();match=null;keys.clear();holds={};closeModal();$('lobby').hidden=false;$('hud').hidden=true;selected=0;lobbyPage='pick';selectUI();if(toPick===true)openMode(mode);else showMain()}
 $('home').onclick=()=>{if(match&&match.phase!=='over')modal('<h2>Rời trận?</h2><p>Trận hiện tại sẽ kết thúc.</p><div class="modal-actions"><button id="leave">Về sảnh</button><button id="stay">Tiếp tục</button></div>');else return home();$('leave').onclick=home;$('stay').onclick=closeModal};
 function updateHUD(){
  if(!match)return
@@ -1662,7 +1663,7 @@ function botTuning(){
  $('aiReset').onclick=()=>{delete settings.aiTuning[d];savePrefs();botTuning()};
  $('aiSave').onclick=()=>{settings.aiTuning[d]=aiProfile(d,Object.fromEntries(aiFields.map(([k])=>[k,+$('ai-'+k).value])));savePrefs();closeModal()};
 }
-if($('botTuning'))$('botTuning').onclick=botTuning;
+if($('botTuning'))$('botTuning').onclick=botTuning;analytics.setEnvironmentMeta({softwareRenderer:!!renderer.isSoftware,rttProvider:()=>mode==='online'?online.rtt:null});
 function sfxManager(root){
  initAudio();
  const keys=Object.keys(SFX_SHEET);
@@ -1803,7 +1804,7 @@ function result(i){
  const p=match.p,h=p[i].h,won=mode==='duo'||i===localSlot()
  modal('<div class="result-layout"><section class="result-stage"><h2>'+ (won?'CHIẾN THẮNG!':'THẤT BẠI')+'</h2><p>'+h.name+' · '+h.title+'</p><div id="winnerPreview" class="hero-preview" tabindex="0" aria-label="Xoay nhân vật chiến thắng"></div></section><section class="result-summary"><h2>KẾT QUẢ TRẬN</h2><div class="result-score"><img src="'+portraits[p[0].id]+'" alt="'+p[0].h.name+'"><strong>'+p[0].sets+' – '+p[1].sets+'</strong><img src="'+portraits[p[1].id]+'" alt="'+p[1].h.name+'"></div><table><tr><th>'+p[0].h.name+'</th><th>Set</th><th>'+p[1].h.name+'</th></tr>'+match.history.map((r,j)=>'<tr><td>'+r[0]+'</td><td>Set '+(j+1)+'</td><td>'+r[1]+'</td></tr>').join('')+'</table><details><summary>Thống kê · Rally dài nhất '+match.maxRally+'</summary><table>'+[['hits','Đánh thành công'],['perfect','Perfect'],['smash','Smash'],['ult','Ultimate'],['points','Điểm']].map(([k,l])=>'<tr><td>'+p[0].stats[k]+'</td><td>'+l+'</td><td>'+p[1].stats[k]+'</td></tr>').join('')+'</table></details><div class="modal-actions"><button id="again" class="primary">TÁI ĐẤU</button><button id="back">Đổi tướng</button><button id="toMenu">Về menu</button></div></section></div>')
  showPreview($('winnerPreview'),p[i].id,true)
- $('again').onclick=()=>{if(mode==='online'){if(online.send('rematch')){$('again').textContent='ĐANG CHỜ ĐỐI THỦ…';$('again').disabled=true}}else start()}
+ $('again').onclick=()=>{analytics.trackRematchClick(mode);if(mode==='online'){if(online.send('rematch')){$('again').textContent='ĐANG CHỜ ĐỐI THỦ…';$('again').disabled=true}}else {pendingRematch=true;start()}}
  $('back').onclick=()=>home(true);$('toMenu').onclick=()=>home()
  sound(660,.45,'triangle',1320)
 }
@@ -1865,6 +1866,7 @@ if(!showing){
   while(accumulator>=STEP&&!cut&&freeze<=0&&flow.stage==='live'){
    accumulator-=STEP
    if(mode==='online')applyGuestActions()
+   if(!isGuest()&&match.phase==='rally'&&match.ball){for(let pi=0;pi<2;pi++){if(pi===1&&mode!=='duo')continue;if(keys.has(settings.bindings[pi][4])&&match.ball.from!==pi&&!match.p[pi].chargeInput&&!match.p[pi].pending&&match.p[pi].recovery<=0){const d=input[pi];if(d?.some(Boolean))match.p[pi].aim=d;match.press(pi,4)}}}
    if(mode==='training'&&lesson<0&&!match.challenge)match.p[0].rage=Math.min(100,match.p[0].rage+STEP*12)
    if(lesson<0||!guide(STEP))match.update(STEP,match.review?diveReviewInput(match,STEP,input):input)
    if(match.challenge&&match.completed){finishTraining();break}

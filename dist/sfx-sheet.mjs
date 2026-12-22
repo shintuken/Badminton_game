@@ -6,7 +6,7 @@ export const SFX_SHEET = {
   // === 1. Đánh & Đập cầu ===
   hit_light: {
     label: 'Đánh cầu thường (Phông / Giao)',
-    mode: 'random', active: 0, volume: 0.85, rate: 1.02,
+    mode: 'random', active: 0, volume: 1.25, rate: 1.02,
     files: [
       'audio/hit/sfx_badminton_racket_smash_04_tight.wav',
       'audio/hit/sfx_badminton_racket_smash_07_deep_dry.wav',
@@ -15,7 +15,7 @@ export const SFX_SHEET = {
   },
   hit_drive: {
     label: 'Tạt cầu (Drive)',
-    mode: 'random', active: 0, volume: 0.85, rate: 1.0,
+    mode: 'random', active: 0, volume: 1.3, rate: 1.0,
     files: [
       'audio/hit-v3/sfx_drive_01.wav',
       'audio/hit-v3/sfx_drive_02.wav',
@@ -24,7 +24,7 @@ export const SFX_SHEET = {
   },
   hit_heavy: {
     label: 'Đập cầu mạnh (Smash / Charged / Ult)',
-    mode: 'random', active: 0, volume: 1.05, rate: 1.0,
+    mode: 'random', active: 0, volume: 1.5, rate: 1.0,
     files: [
       'audio/hit-v3/sfx_smash_01.wav',
       'audio/hit-v3/sfx_smash_02.wav',
@@ -42,7 +42,7 @@ export const SFX_SHEET = {
   },
   drop: {
     label: 'Bỏ nhỏ (Drop)',
-    mode: 'random', active: 0, volume: 0.90, rate: 1.0,
+    mode: 'random', active: 0, volume: 1.25, rate: 1.0,
     files: [
       'audio/pack/sfx_drop_a.wav',
       'audio/pack/sfx_drop_b.wav',
@@ -51,7 +51,7 @@ export const SFX_SHEET = {
   },
   net: {
     label: 'Gài lưới (Net)',
-    mode: 'random', active: 0, volume: 0.90, rate: 1.0,
+    mode: 'random', active: 0, volume: 1.2, rate: 1.0,
     files: [
       'audio/pack/sfx_net_a.wav',
       'audio/pack/sfx_net_b.wav',
@@ -69,7 +69,7 @@ export const SFX_SHEET = {
   },
   net_hit: {
     label: 'Cầu chạm lưới',
-    mode: 'random', active: 0, volume: 0.85, rate: 1.0,
+    mode: 'random', active: 0, volume: 0.65, rate: 1.0,
     files: [
       'audio/pack/sfx_net_hit_a.wav',
       'audio/pack/sfx_net_hit_b.wav',
@@ -80,7 +80,7 @@ export const SFX_SHEET = {
   // === 2. Hành động & Gồng lực ===
   dash: {
     label: 'Lướt nhanh (Shift Dash)',
-    mode: 'random', active: 0, volume: 0.90, rate: 1.0,
+    mode: 'random', active: 0, volume: 0.95, rate: 1.0,
     files: [
       'audio/pack/sfx_dash_a.wav',
       'audio/pack/sfx_dash_b.wav',
@@ -89,7 +89,7 @@ export const SFX_SHEET = {
   },
   charge_max: {
     label: 'Gồng đầy MAX Charge',
-    mode: 'random', active: 0, volume: 0.95, rate: 1.0,
+    mode: 'random', active: 0, volume: 1.2, rate: 1.0,
     files: [
       'audio/pack/sfx_charge_max_a.wav',
       'audio/pack/sfx_charge_max_b.wav',

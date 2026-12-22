@@ -19,7 +19,7 @@ export const DASH_BALANCE = {
 }
 
 export const SMASH_STAMINA_BALANCE = {
-  chainCosts: [18, 24, 30], regenDelay: 0.8, chainResetSec: 2.6, minStaminaToSmash: 10,
+  chainCosts: [0, 0, 0], regenDelay: 0.8, chainResetSec: 2.6, minStaminaToSmash: 0,
 }
 
 // V4.2: chỉ thay đổi cảm giác thị giác của lướt, không đổi engine.
@@ -55,8 +55,8 @@ export const SKILL_BALANCE = {
     stats: [5,10,7,6,8], reachOffset: .01, cooldown: 8,
     smashDuration: .88, perfectRage: 10, chargeTrigger: .7,
     buffTime: 5, buffDuration: .85,
-    ultimateSpeed: 1.35, refundRage: 40,
-    craterRadius: .75, craterLimit: 2, craterCharge: .999,
+    ultimateSpeed: 1.35, ultimateSpeedAfterCraters: 1.15, refundRage: 40,
+    craterRadius: .75, craterLimit: 3, craterCharge: .999,
   },
   zephyr: {
     stats: [8,5,8,7,6], reachOffset: -.02, cooldown: 7,
@@ -145,10 +145,10 @@ export const J_BALANCE = {
 }
 
 // Shared configurable charge tuning. Online always uses these defaults.
-export const CHARGE_DEFAULTS={maxSeconds:.75,smashMaxSeconds:.9,moveSlow:.35,smashSpeedBonus:.35,clearSpeedBonus:.10};
+export const CHARGE_DEFAULTS={maxSeconds:.5,smashMaxSeconds:0,moveSlow:.35,smashSpeedBonus:.35,clearSpeedBonus:.10};
 export const CHARGE_FIELDS={
- maxSeconds:['J · Phông / Bỏ nhỏ (giây)',.25,3,.05],
- smashMaxSeconds:['K · Smash (giây)',.25,3,.05],
+ maxSeconds:['J · Phông / Bỏ nhỏ (giây)',.2,3,.05],
+ smashMaxSeconds:['K · Smash (0 = đập max tức thì)',0,3,.05],
  moveSlow:['Giảm tốc di chuyển khi đầy (0–1)',0,.65,.01],
  smashSpeedBonus:['Thưởng tốc độ Smash/Drive khi đầy (0–1)',0,1,.01],
  clearSpeedBonus:['Thưởng tốc độ Phông khi đầy (0–1)',0,.5,.01],
@@ -208,7 +208,7 @@ export const GD_CONFIG = Object.freeze({
   CHARGE_DEFAULTS, CHARGE_FIELDS, LAB_BALANCE, LAB_FIELDS, SHOT_FEEL,
 })
 
-const storageKey = 'sl_gd_config_v411'
+const storageKey = 'sl_gd_config_v413'
 export function getGdConfigSnapshot() {
   return JSON.parse(JSON.stringify(GD_CONFIG))
 }

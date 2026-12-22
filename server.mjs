@@ -3,6 +3,7 @@ import {createHash, randomBytes, randomInt} from 'node:crypto'
 import {createReadStream, readFileSync, realpathSync, statSync} from 'node:fs'
 import {extname, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {createAnalyticsService} from './analytics-admin.mjs'
 import {createAiConfigService} from './ai-config-service.mjs'
 
 const root = realpathSync(fileURLToPath(new URL('./dist/', import.meta.url)))
@@ -237,8 +238,12 @@ async function runKeepAlivePing() {
  }
 }
 
-export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging',aiConfig:aiConfigOpts={}}={}) {
+export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging',analytics:analyticsOpts={},aiConfig:aiConfigOpts={}}={}) {
  const rooms = new Map(), sockets = new Set()
+ const analytics = createAnalyticsService({
+  env: process.env.ANALYTICS_ENV || (product ? 'prod' : 'stg-pc'),
+  ...analyticsOpts,
+ })
  const aiConfig = createAiConfigService({
   env: 'prod',
   seedFilePath: resolve(root, 'ai-profiles.json'),
@@ -281,9 +286,11 @@ export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging',ai
    res.end(req.method === 'HEAD' ? undefined : body)
    return
   }
-  if (await aiConfig.handleHttp(req, res)) return
+  if (await analytics.handleHttp(req, res)) return
+  if (await aiConfig.handleHttp(req, res, {checkCookieAuth: analytics.checkAdminAuth})) return
   staticRequest(req,res,product)
  })
+ server.analytics = analytics
  server.aiConfig = aiConfig
  const send = (member, message) => member?.client?.wire.send(message)
  const other = role => role === 'host' ? 'guest' : 'host'
@@ -297,6 +304,9 @@ export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging',ai
   send(room.guest, message)
  }
  function removeRoom(room, message) {
+  if (room.state === 'playing') {
+   analytics.onOnlineMatchEnd(room, message?.reason === 'timeout' ? 'disconnect_timeout' : 'quit_active')
+  }
   rooms.delete(room.code)
   for (const member of [room.host, room.guest]) {
    if (!member) continue
@@ -327,6 +337,7 @@ export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging',ai
  function attach(client, room, role, member, type) {
   Object.assign(client, {room, role})
   member.client = client
+  analytics.onRoomAttached(client, room, role, type)
   const message = {type, code:room.code, role, token:member.token, ...state(room)}
   if (type === 'rejoined') {
    const peer = room[other(role)]
@@ -341,7 +352,10 @@ export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging',ai
   try { data = JSON.parse(raw) } catch { return }
   if (!data || typeof data !== 'object') return
   const {type} = data, {room, role, wire} = client
-  const error = message => wire.send({type:'error', message})
+  if (data.analytics) analytics.attachClientMeta(client, data.analytics)
+  if (type === 'analytics_hello') { analytics.attachClientMeta(client, data); return }
+  const roomAction = type === 'create_room' ? 'create' : type === 'rejoin_room' ? 'rejoin' : 'join'
+  const error = message => { analytics.onRoomError(client, message, roomAction); wire.send({type:'error', message}) }
   if (type === 'ping') return wire.send({type:'pong', t:data.t})
   if (type === 'leave_room') return leave(client, false)
   if (['create_room','join_room','rejoin_room'].includes(type)) {
@@ -390,19 +404,30 @@ export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging',ai
     room.state = 'playing'
     room.finished = false; room.rematch = {host:false,guest:false}
     room.host.ready = room.guest.ready = false
-    both(room, {type:'match_start', seed:Date.now() & 0x7fffffff,
+    const matchId = analytics.onOnlineMatchStart(room)
+    both(room, {type:'match_start', matchId, seed:Date.now() & 0x7fffffff,
      picks:[room.host.hero, room.guest.hero], venue:room.venue, courtWidth:room.courtWidth})
    }
   }
   if (room.state !== 'playing') return
+  const isFirstRallyHit = role === 'host' && type === 'event' && data.name === 'hit' && data.state?.phase === 'rally'
+  if (['input', 'snapshot', 'event', 'flow_skip'].includes(type)) {
+   analytics.onOnlineMatchActivity(room, isFirstRallyHit)
+  }
   // Only the authoritative host can mark a completed match; both peers must request another.
-  if (role === 'host' && type === 'event' && data.name === 'over' && data.state?.phase === 'over') room.finished = true
+  if (role === 'host' && type === 'event' && data.name === 'over' && data.state?.phase === 'over') {
+   room.finished = true
+   const p0Sets = data.state?.p?.[0]?.sets ?? 0, p1Sets = data.state?.p?.[1]?.sets ?? 0
+   const winnerSlot = p0Sets >= p1Sets ? 0 : 1
+   analytics.onOnlineMatchEnd(room, 'completed', {winnerSlot, maxRally: data.state?.maxRally})
+  }
   if (type === 'rematch' && room.finished && peer?.client) {
    room.rematch[role] = true
    both(room, {type:'rematch_status', ...room.rematch})
    if (room.rematch.host && room.rematch.guest) {
     room.finished = false; room.rematch = {host:false,guest:false}
-    both(room, {type:'match_start', seed:Date.now() & 0x7fffffff,
+    const matchId = analytics.onOnlineMatchStart(room, {isRematch: true})
+    both(room, {type:'match_start', matchId, seed:Date.now() & 0x7fffffff,
      picks:[room.host.hero, room.guest.hero], venue:room.venue, courtWidth:room.courtWidth})
    }
    return

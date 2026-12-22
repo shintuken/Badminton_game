@@ -21,6 +21,8 @@ try{
   assert.match(game,/ai:product\?(?:undefined|serverAiProfiles\[difficulty\]):/)
   assert.equal((await fetch(base+'/api/ai-config')).status,200)
   assert.equal((await fetch(base+'/api/keep-alive-status')).status,200)
+  assert.equal((await fetch(base+'/admin/analytics')).status,200)
+  assert.equal((await fetch(base+'/'+platform+'/analytics-client.mjs',{method:'HEAD'})).status,200)
   assert.equal(game.includes('mountMobileControls'),platform==='mobile')
   for(const path of ['engine.mjs','arena3d.mjs','initial-loading.mjs','ui411-comic.css','art/initial-loading.webp','models/lyra.glb']){
    assert.equal((await fetch(base+'/'+platform+'/'+path,{method:'HEAD'})).status,200,path)

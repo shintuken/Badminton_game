@@ -6,7 +6,7 @@ const m=new TutorialMatch([2,0],'training','easy',()=>{},{rng:()=>.5})
 function advance(dir=[0,0],num=300,stop=()=>false){for(let i=0;i<num&&!stop();i++)m.advance(dt,dir)}
 function wait(state){advance([0,0],300,()=>m.state===state);assert.equal(m.state,state)}
 function setup(n){m.prepare(n);if(m.state==='position'){assert(!m.press(0,4));assert(!m.press(0,6));wait('ready');assert.equal(m.p[0].x,m.stand.x);assert.equal(m.p[0].z,m.stand.z);let pos=[m.p[0].x,m.p[0].z];advance([1,1],30);assert.deepEqual([m.p[0].x,m.p[0].z],pos);if(n>=3&&n!==6){assert.notEqual(m.quality(m.p[0]),'miss')}if(n!==2){let b=m.ball,t=Math.abs(b.sz)/(Math.abs(b.sz)+Math.abs(b.tz));assert(flightPosition(b,t).y>1.55)}}}
-function shot(k,charge){assert(m.press(0,k),JSON.stringify({stage:m.stage,state:m.state,p:m.p[0].x,b:m.ball}));if(k!==6&&m.stage!==2){advance([0,0],Math.round(charge*(k===4?.75:.9)/dt));m.release(0,k);advance([0,0],1)}assert.equal(m.state,'flight');let b=m.ball;let t=Math.abs(b.sz)/(Math.abs(b.sz)+Math.abs(b.tz));assert(flightPosition(b,t).y>1.55);advance([0,0],300,()=>['pass','fail'].includes(m.state));assert(b.tz<0);return m.state}
+function shot(k,charge){assert(m.press(0,k),JSON.stringify({stage:m.stage,state:m.state,p:m.p[0].x,b:m.ball}));if(k===4&&m.stage!==2){advance([0,0],Math.round(charge*.5/dt));m.release(0,k);advance([0,0],1)}assert.equal(m.state,'flight');let b=m.ball;let t=Math.abs(b.sz)/(Math.abs(b.sz)+Math.abs(b.tz));assert(flightPosition(b,t).y>1.55);advance([0,0],300,()=>['pass','fail'].includes(m.state));assert(b.tz<0);return m.state}
 setup(1);advance([1,0],300,()=>m.state==='pass');assert.equal(m.state,'pass')
 setup(2);assert.equal(shot(4,0),'pass')
 setup(3);assert.equal(shot(4,1),'fail');setup(3);assert.equal(shot(4,0),'pass')
