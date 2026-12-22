@@ -26,6 +26,7 @@ export function renderDashboardHtml(config) {
   --purple: #b58cff;
  }
  * { box-sizing: border-box; }
+ [hidden] { display: none !important; }
  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, Segoe UI, system-ui, sans-serif; }
  header {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
@@ -99,7 +100,7 @@ export function renderDashboardHtml(config) {
    <option value="30d">30 ngày qua</option>
    <option value="custom">Tùy chọn (Custom)</option>
   </select>
-  <select id="fEnv" aria-label="Môi trường"></select>
+  <select id="fEnv" aria-label="Môi trường"><option value="${config.env}">${config.env}</option></select>
   <select id="fBuild" aria-label="Phiên bản build"><option value="all">Tất cả Build</option></select>
   <select id="fPlatform" aria-label="Thiết bị">
    <option value="all">PC + Mobile</option>
