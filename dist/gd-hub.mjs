@@ -73,9 +73,10 @@ function artLab(root){
   </div>`
 }
 
-export function mountGdHub(root,{locked,charge,sfx,voice,initial=0}){
-  const names=['Balance (GD Master)','Charge','SFX','Voice','Art & Lab']
-  const renderers=[panel=>balance(panel,locked),charge,sfx,voice,artLab]
+export function mountGdHub(root,{locked,charge,sfx,voice,ai,initial=0}){
+  const names=['Balance (GD Master)','Charge','SFX','Voice',...(ai?['AI Bot']:[]),'Art & Lab']
+  const renderers=[panel=>balance(panel,locked),charge,sfx,voice,...(ai?[ai]:[]),artLab]
+  const total=names.length
   root.innerHTML=`<h2>GD Hub</h2><div class="gd-tabs" role="tablist" aria-label="GD Hub">${names.map((name,i)=>
     `<button type="button" role="tab" id="gd-tab-${i}" aria-controls="gd-panel">${name}</button>`).join('')}</div>
     <section id="gd-panel" class="gd-panel" role="tabpanel"></section>`
@@ -91,7 +92,7 @@ export function mountGdHub(root,{locked,charge,sfx,voice,initial=0}){
   tabs.forEach((tab,i)=>{
     tab.onclick=()=>select(i)
     tab.onkeydown=event=>{
-      const next={ArrowLeft:(i+4)%5,ArrowRight:(i+1)%5,Home:0,End:4}[event.key]
+      const next={ArrowLeft:(i+total-1)%total,ArrowRight:(i+1)%total,Home:0,End:total-1}[event.key]
       if(next===undefined)return
       event.preventDefault()
       select(next)

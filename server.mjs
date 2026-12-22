@@ -4,6 +4,7 @@ import {createReadStream, existsSync, readFileSync, realpathSync, statSync} from
 import {extname, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createAnalyticsService} from './analytics-admin.mjs'
+import {createAiConfigService} from './ai-config-service.mjs'
 
 const root = realpathSync(fileURLToPath(new URL('./dist/', import.meta.url)))
 const pkgVersion = (() => {
@@ -141,11 +142,18 @@ export function createServer(options = {}) {
   defaultPlatform: isMobileTarget ? 'mobile' : 'pc',
   ...(options.analytics || {}),
  })
+ const aiConfig = createAiConfigService({
+  env: isMobileTarget ? 'stg-mobile' : 'stg-pc',
+  seedFilePath: resolve(root, 'ai-profiles.json'),
+  ...(options.aiConfig || {}),
+ })
  const server = httpServer(async (req, res) => {
   if (await analytics.handleHttp(req, res)) return
+  if (await aiConfig.handleHttp(req, res, {checkCookieAuth: analytics.checkAdminAuth})) return
   staticRequest(req, res)
  })
  server.analytics = analytics
+ server.aiConfig = aiConfig
  const send = (member, message) => member?.client?.wire.send(message)
  const other = role => role === 'host' ? 'guest' : 'host'
  const state = room => ({
