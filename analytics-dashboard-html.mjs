@@ -265,7 +265,7 @@ function toHcmcInputValue(ts) {
 }
 function parseHcmcInputValue(str) {
  if (!str) return NaN
- const m = str.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/)
+ const m = str.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})/)
  if (!m) return NaN
  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - HCMC_OFFSET_MS
 }
@@ -303,7 +303,11 @@ async function fetchSummary() {
   $('filterBar').hidden = true
   $('customRangeBar').hidden = true
   $('authGate').hidden = false
-  if (res.status === 503) $('authErr').textContent = msg
+  $('storageBadge').textContent = res.status === 503 ? 'Thiếu ANALYTICS_ADMIN_TOKEN trên Render' : 'Yêu cầu đăng nhập Admin'
+  $('storageBadge').className = 'badge warn'
+  if (res.status === 503) {
+   $('authErr').innerHTML = esc(msg) + '<br><span style="color:var(--muted)">Hãy vào Render → Environment → thêm biến <b>ANALYTICS_ADMIN_TOKEN</b> (mật khẩu tự chọn) rồi dùng mật khẩu đó đăng nhập tại đây.</span>'
+  }
   return
  }
  const data = await res.json()
@@ -602,8 +606,8 @@ $('exportCsvBtn').onclick = () => {
   ...s.balance.heroes.map(h => ['Hero Balance', h.name, h.picks + ' picks (' + h.pickRatePct + '%)', 'WinRate: ' + (h.winRatePct ?? 'N/A') + '%']),
   ...s.balance.botDifficulty.map(d => ['Bot Balance', d.label, d.matches + ' matches', 'PlayerWinRate: ' + (d.playerWinRatePct ?? 'N/A') + '%']),
  ]
- const csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n')
- downloadFile('shuttle-legends-analytics-' + s.filters.env + '.csv', '\uFEFF' + csv, 'text/csv;charset=utf-8')
+ const csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\\n')
+ downloadFile('shuttle-legends-analytics-' + s.filters.env + '.csv', '\\uFEFF' + csv, 'text/csv;charset=utf-8')
 }
 
 $('authForm').onsubmit = async e => {
