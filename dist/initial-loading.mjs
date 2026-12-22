@@ -1,3 +1,4 @@
+import {analytics} from './analytics-client.mjs'
 import {loadInitial} from './resource-loading.mjs'
 const overlay=document.getElementById('initialLoading'),bar=document.getElementById('initialProgress'),status=document.getElementById('initialStatus'),retry=document.getElementById('initialRetry')
 const styles=['style.css?v=4.11.3','art.css','ui41.css','ui44.css','ui410.css?v=4.11.3']
@@ -20,7 +21,7 @@ async function boot(){
   status.textContent='Sẵn sàng · 100%'
   document.getElementById('app').inert=false
   overlay.remove();document.dispatchEvent(new Event('sl-initial-ready'))
- }catch(err){console.error('Initial loading:',err);status.textContent='Không thể tải tài nguyên. Kiểm tra kết nối rồi thử lại.';retry.hidden=false;overlay.setAttribute('aria-busy','false')}
+ }catch(err){analytics.trackBootError();console.error('Initial loading:',err);status.textContent='Không thể tải tài nguyên. Kiểm tra kết nối rồi thử lại.';retry.hidden=false;overlay.setAttribute('aria-busy','false')}
 }
 retry.onclick=()=>location.reload()
 boot()
