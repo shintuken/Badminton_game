@@ -9,8 +9,8 @@ export const NET_CHARGE_LIMIT=J_BALANCE.dropLimit
 export const NET_RANGE=J_BALANCE.netRange
 export const AI_PROFILES={
  easy:{reaction:.34,late:.16,error:.75,speed:.78,hit:.60,smash:.22,drop:.10,cross:.25,charge:.30,dash:.10,ultimate:.30},
- normal:{reaction:.18,late:.07,error:.38,speed:1.00,hit:.48,smash:.58,drop:.32,cross:.62,charge:.68,dash:.48,ultimate:.75},
- hard:{reaction:.08,late:.02,error:.14,speed:1.12,hit:.36,smash:.84,drop:.55,cross:.92,charge:.94,dash:.85,ultimate:.98}
+ normal:{reaction:.30,late:.10,error:.68,speed:.88,hit:.48,smash:.40,drop:.30,cross:.54,charge:.68,dash:.48,ultimate:.70},
+ hard:{reaction:.25,late:.08,error:.33,speed:1.12,hit:.40,smash:.70,drop:.55,cross:.92,charge:.94,dash:.85,ultimate:.98}
 };
 export const AI_LIMITS={reaction:[.03,.8],late:[0,.5],error:[0,2.5],speed:[.4,1.5],hit:[.25,.85],smash:[0,1],drop:[0,1],cross:[0,1],charge:[0,1],dash:[0,1],ultimate:[0,1]};
 export function aiProfile(difficulty,overrides={}){const base=AI_PROFILES[difficulty]||AI_PROFILES.normal;return Object.fromEntries(Object.entries(base).map(([k,v])=>[k,Number.isFinite(overrides?.[k])?Math.max(AI_LIMITS[k][0],Math.min(AI_LIMITS[k][1],overrides[k])):v]))}
@@ -18,7 +18,7 @@ export const HOLE_RADIUS=S.kael.craterRadius
 
 export const heroes=[
 {name:'Lyra',title:'Nữ hoàng băng giá',role:'Kiểm soát',color:0x74d9ff,armor:0x215988,s:HERO_BALANCE[0].stats,passives:[`Hàn khí – bỏ nhỏ làm chậm trong ${S.lyra.dropSlowTime}s`,`Băng tâm – mỗi ${S.lyra.streakEvery} lần đánh trả nhận +${S.lyra.streakRage} nộ`],active:'Vùng băng',activeDesc:`Tự động khi bỏ nhỏ Perfect: làm chậm ${S.lyra.perfectSlowTime}s`,ult:'Hàn Băng Phong Tỏa',ultDesc:`Cầu qua lưới: làm chậm đối thủ ${Math.round((1-S.lyra.ultimateSpeed)*100)}% trong ${S.lyra.ultimateTime}s`,cd:S.lyra.cooldown},
-{name:'Kael',title:'Chiến thần hỏa diệm',role:'Tấn công',color:0xff7844,armor:0x8f2527,s:HERO_BALANCE[1].stats,passives:[`Hỏa lực – giảm thời gian bay Smash ${Math.round((1-S.kael.smashDuration)*100)}%`,`Bạo kích – Smash Perfect thêm ${S.kael.perfectRage} nộ`],active:'Hỏa ấn',activeDesc:`Sau Smash Perfect tích lực ≥ ${Math.round(S.kael.chargeTrigger*100)}%: cường hóa đòn kế trong ${S.kael.buffTime}s`,ult:'Hỏa Long Phá Địa',ultDesc:`100 nộ: tự cường hóa Smash +${Math.round((S.kael.ultimateSpeed-1)*100)}% tốc độ; hoàn ${S.kael.refundRage} nộ nếu bị đỡ. Tối đa ${S.kael.craterLimit} hố/set`,cd:S.kael.cooldown},
+{name:'Kael',title:'Chiến thần hỏa diệm',role:'Tấn công',color:0xff7844,armor:0x8f2527,s:HERO_BALANCE[1].stats,passives:[`Hỏa lực – giảm thời gian bay Smash ${Math.round((1-S.kael.smashDuration)*100)}%`,`Bạo kích – Smash Perfect thêm ${S.kael.perfectRage} nộ`],active:'Hỏa ấn',activeDesc:`Sau Smash Perfect tích lực ≥ ${Math.round(S.kael.chargeTrigger*100)}%: cường hóa đòn kế trong ${S.kael.buffTime}s`,ult:'Hỏa Long Phá Địa',ultDesc:`100 nộ: tự cường hóa Smash +${Math.round((S.kael.ultimateSpeed-1)*100)}% tốc độ (còn +${Math.round((S.kael.ultimateSpeedAfterCraters-1)*100)}% khi đã có ≥${S.kael.craterLimit} hố); hoàn ${S.kael.refundRage} nộ nếu bị đỡ. Tối đa ${S.kael.craterLimit} hố/set`,cd:S.kael.cooldown},
 {name:'Zephyr',title:'Lãng khách phong vũ',role:'Tốc độ',color:0x6df6c3,armor:0x176352,s:HERO_BALANCE[2].stats,passives:['Phong bộ – tốc độ di chuyển cao','Tĩnh phong – mở rộng vùng Perfect'],active:'Phong bộ',activeDesc:`Đánh Perfect: giảm ${S.zephyr.dashRefund}s hồi lướt`,ult:'Phong Vũ Đảo Nhịp',ultDesc:`Đổi hướng khoảng ${S.zephyr.ultimateAngle}° ở ${S.zephyr.ultimateTurnAt*100}% hành trình; nhịp sau chậm ${Math.round((1-S.zephyr.ultimateSecondSpeed)*100)}%`,cd:S.zephyr.cooldown},
 {name:'Titan',title:'Hộ thần đại địa',role:'Phòng thủ',color:0xffc36b,armor:0x816337,s:HERO_BALANCE[3].stats,passives:['Thạch giáp – giảm hiệu ứng chậm',`Kiên thủ – đỡ Smash nhận thêm ${S.titan.smashReturnRage} nộ riêng (ngoài nộ chung)`],active:'Thạch vệ',activeDesc:`Đỡ Smash: tự động tăng tầm đỡ ${S.titan.guardReach} trong ${S.titan.guardTime}s`,ult:'Đại Địa Phản Kích',ultDesc:`${S.titan.ultimateTime}s: tầm đỡ +${Math.round((S.titan.ultimateReach-1)*100)}%, tốc độ +${Math.round((S.titan.ultimateSpeed-1)*100)}%, phản công Smash đầu tiên nhanh hơn ${Math.round((S.titan.counterSpeed-1)*100)}%`,cd:S.titan.cooldown},
 {name:'Volt',title:'Lôi đình ma nữ',role:'Biến hóa',color:0xc49bff,armor:0x50308c,s:HERO_BALANCE[4].stats,passives:['Lôi tuyến – cầu chéo sát biên hơn',`Biến chiêu – đổi kiểu đánh cộng ${S.volt.changeShotRage} nộ`],active:'Lôi quỹ',activeDesc:'Đổi kiểu đánh Perfect: cú kế có quỹ đạo cong',ult:'Phân Thân Chi Thuật',ultDesc:'Tách cầu thành 2 hướng: 1 cầu thật không hiệu ứng, 1 cầu giả mờ kèm tia sét',cd:S.volt.cooldown}
@@ -92,6 +92,7 @@ press(i,k){
  const p=this.p[i]
  if(k===6||this.phase==='serve')return this.action(i,k)
  if(this.paused||this.presentationHold||this.phase!=='rally'||!this.ball||this.ball.from===i||![4,5].includes(k))return false
+ if(k===5&&chargeMaxFor(5,this.chargeConfig)<=0){this.cancelInput(i);return this.action(i,5,1)}
  const c=p.chargeInput
  if(c?.held)return false
  p.pending=null;p.chargeInput={key:k,held:true,age:0,max:chargeMaxFor(k,this.chargeConfig),release:false};return true
@@ -151,7 +152,7 @@ if(ultimate&&p.id===0)duration=clamp(duration,S.lyra.ultimateFlightMin,S.lyra.ul
 if(i&&easy)duration*=1.12
 if(i&&this.lesson)duration=2.3
 duration=Math.max(duration,type==='smash'?.57:.72)
-if(kaelUltimate)duration/=ULT_BALANCE.kaelSpeed;if(counter)duration/=ULT_BALANCE.titanCounter
+if(kaelUltimate){const kaelCraters=this.holes.filter(h=>h.owner===i).length;duration/=kaelCraters>=S.kael.craterLimit?S.kael.ultimateSpeedAfterCraters:ULT_BALANCE.kaelSpeed}if(counter)duration/=ULT_BALANCE.titanCounter
 // Scale final smash flight after minimum duration and character modifiers.
 if(type==='smash'&&!this.lesson)duration/=RALLY_PACE.smashFlightSpeed
 let cross=Math.abs(sz)/(Math.abs(sz)+Math.abs(tz));arc=Math.max(arc,(1.72-sy*(1-cross))/(4*cross*(1-cross)));
@@ -171,7 +172,7 @@ if(!i&&this.mode==='ai'){
 }
 this.fooled=!!(decoy&&!i&&this.mode==='ai'&&this.rng()<S.volt.aiFooled[this.difficulty])
 if(this.fooled){this.readX=decoy.tx;this.readZ=decoy.tz;this.late=false}
-this.ball={returnFrom:serve?null:prev?.type??null,returnX:p.x,returnZ:p.z,returnReach:this.reach(p),decoy,x:sx,z:sz,y:sy,sx,sz,sy,tx,tz,arc,duration,t:0,from:i,type,curve,ultimate,charge,elapsed:0,kaelUltimate,counter,frost:ultimate&&p.id===0?{applied:false}:null,turn:ultimate&&p.id===2?{started:false}:null,crater:p.id===1&&(kaelUltimate||type==='smash'&&q==='perfect'&&charge>=S.kael.craterCharge)};p.pending=null;p.chargeInput=null;p.swing=.34;p.recovery=.19;p.stats.hits++;p.streak++;if(q==='perfect')p.stats.perfect++;
+this.ball={returnFrom:serve?null:prev?.type??null,returnX:p.x,returnZ:p.z,returnReach:this.reach(p),decoy,x:sx,z:sz,y:sy,sx,sz,sy,tx,tz,arc,duration,t:0,from:i,type,curve,ultimate,charge,elapsed:0,kaelUltimate,counter,frost:ultimate&&p.id===0?{applied:false}:null,turn:ultimate&&p.id===2?{started:false}:null,crater:p.id===1&&kaelUltimate};p.pending=null;p.chargeInput=null;p.swing=.34;p.recovery=.19;p.stats.hits++;p.streak++;if(q==='perfect')p.stats.perfect++;
 if(!ultimate){let n=R.base+(q==='perfect'?R.perfect:0)+(type==='smash'?R.smash:0)+(prev?.type==='smash'?R.returnSmash:0);
 if(p.id===0&&p.streak%S.lyra.streakEvery===0)n+=S.lyra.streakRage;if(p.id===1&&type==='smash'&&q==='perfect')n+=S.kael.perfectRage;if(p.id===3&&prev?.type==='smash')n+=S.titan.smashReturnRage;if(p.id===4&&p.last&&p.last!==type)n+=S.volt.changeShotRage;this.gain(p,n*(R.baseMultiplier+p.h.s[4]*R.statMultiplier))}
 if(p.id===0&&['drop','net'].includes(type))o.slow=Math.max(o.slow,S.lyra.dropSlowTime);if(!ultimate&&!serve&&p.cd<=0){

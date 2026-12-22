@@ -1863,18 +1863,19 @@ function directionFor(k){return [+keys.has(k[3])- +keys.has(k[1]),+keys.has(k[2]
 let touchDirection=[0,0]
 function dirs(){const d=settings.bindings.map(directionFor);if(touchDirection.some(Boolean))d[0]=touchDirection.slice();return d}
 const touchAllowed=()=> $('matchMenuToggle').getAttribute('aria-expanded')!=='true'&&!!match&&screen==='game'&&mode!=='duo'&&!starting&&!match.paused&&!cut&&!tape.playing&&!reconnectUntil&&$('modal').hidden&&flow.stage==='live'&&['serve','rally'].includes(match.phase)
-const touchKey={clear:4,smash:5,ult:6}
+const touchKey={clear:4,smash:5,ult:6};let touchClearHeld=false
 const mobileControls=mountMobileControls({
  move:dir=>{touchDirection=dir;if(mobileDevice&&match&&isGuest()&&touchAllowed())sendGuestInput()},
  press:action=>{
   if(!touchAllowed())return
   if(action==='dash'){if(isGuest())sendGuestInput('dash');else match.dash(0,dirs()[0]);return}
+  if(action==='clear')touchClearHeld=true
   const k=touchKey[action],d=dirs()[0]
   if(isGuest())sendGuestInput('press',k)
   else{if(d.some(Boolean))match.p[0].aim=d;match.press(0,k)}
  },
- release:action=>{if(!touchAllowed()||!['clear','smash'].includes(action))return;const k=touchKey[action];if(isGuest())sendGuestInput('release',k);else match.release(0,k)},
- cancel:()=>{if(!match)return;if(isGuest())sendGuestInput('cancel');else match.cancelInput(0)},
+ release:action=>{if(action==='clear')touchClearHeld=false;if(!touchAllowed()||!['clear','smash'].includes(action))return;const k=touchKey[action];if(isGuest())sendGuestInput('release',k);else match.release(0,k)},
+ cancel:()=>{touchClearHeld=false;if(!match)return;if(isGuest())sendGuestInput('cancel');else match.cancelInput(0)},
  advance:()=>{if(mobileControls.enabled&&mobileTutorialAdvance(lesson,match?.state)){if(tutorialAdvanceAllowed())nextLesson();return}if(match&&flow.stage==='celebration'){if(mode==='online')online.skipFlow();if(!isGuest())present(0,true)}}
 })
 const mobileHud=mobileControls.enabled?mountHudLayout(document,window):null;
@@ -1938,6 +1939,7 @@ if(!showing){
   while(accumulator>=STEP&&!cut&&freeze<=0&&flow.stage==='live'){
    accumulator-=STEP
    if(mode==='online')applyGuestActions()
+   if(!isGuest()&&match.phase==='rally'&&match.ball){for(let pi=0;pi<2;pi++){if(pi===1&&mode!=='duo')continue;const held=keys.has(settings.bindings[pi][4])||(pi===0&&touchClearHeld);if(held&&match.ball.from!==pi&&!match.p[pi].chargeInput&&!match.p[pi].pending&&match.p[pi].recovery<=0){const d=input[pi];if(d?.some(Boolean))match.p[pi].aim=d;match.press(pi,4)}}}
    if(mode==='training'&&lesson<0&&!match.challenge)match.p[0].rage=Math.min(100,match.p[0].rage+STEP*12)
    if(lesson<0||!guide(STEP))match.update(STEP,match.review?diveReviewInput(match,STEP,input):input)
    if(match.challenge&&match.completed){finishTraining();break}
