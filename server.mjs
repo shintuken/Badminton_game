@@ -279,14 +279,16 @@ export function createServer(options = {}) {
   // Only the authoritative host can mark a completed match; both peers must request another.
   if (role === 'host' && type === 'event' && data.name === 'over' && data.state?.phase === 'over') {
    room.finished = true
-   analytics.onOnlineMatchEnd(room, 'completed')
+   const p0Sets = data.state?.p?.[0]?.sets ?? 0, p1Sets = data.state?.p?.[1]?.sets ?? 0
+   const winnerSlot = p0Sets >= p1Sets ? 0 : 1
+   analytics.onOnlineMatchEnd(room, 'completed', {winnerSlot, maxRally: data.state?.maxRally})
   }
   if (type === 'rematch' && room.finished && peer?.client) {
    room.rematch[role] = true
    both(room, {type:'rematch_status', ...room.rematch})
    if (room.rematch.host && room.rematch.guest) {
     room.finished = false; room.rematch = {host:false,guest:false}
-    const matchId = analytics.onOnlineMatchStart(room)
+    const matchId = analytics.onOnlineMatchStart(room, {isRematch: true})
     both(room, {type:'match_start', matchId, seed:Date.now() & 0x7fffffff,
      picks:[room.host.hero, room.guest.hero], venue:room.venue, courtWidth:room.courtWidth})
    }

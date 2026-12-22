@@ -184,7 +184,7 @@ class AnalyticsClient {
 
   document.addEventListener('sl-initial-ready', () => {
    const loadMs = Math.max(0, Math.round((typeof performance !== 'undefined' ? performance.now() : 0) - this.bootPerfNow))
-   this.enqueue('game_ready', {load_ms: loadMs}, {matchId: null})
+   this.enqueue('game_ready', {load_ms: loadMs, ...(typeof this.softwareRenderer === 'boolean' ? {software_renderer: this.softwareRenderer} : {})}, {matchId: null})
    this.flush(false)
   }, {once: true})
 
@@ -220,11 +220,13 @@ class AnalyticsClient {
    const t = Date.now()
    const delta = this.drainActiveDelta(t)
    if (this.isVisible()) safeSet(globalThis.localStorage, SESSION_KEY, JSON.stringify({id: this.sessionId, lastSeenAt: t}))
+   const rtt = typeof this.rttProvider === 'function' ? this.rttProvider() : null
    this.enqueue('heartbeat', {
     visible: this.isVisible(),
     idle: this.isIdle(t),
     in_match: this.inMatch,
     active_delta_ms: delta,
+    ...(Number.isFinite(rtt) && rtt >= 0 ? {rtt_ms: Math.round(rtt)} : {}),
    })
    this.flush(false)
   }, HEARTBEAT_MS)
@@ -305,7 +307,23 @@ class AnalyticsClient {
   this.flush(false)
  }
 
- onMatchInit({mode, submode = 'match', matchId = null}) {
+ setEnvironmentMeta({softwareRenderer, rttProvider} = {}) {
+  if (typeof softwareRenderer === 'boolean') this.softwareRenderer = softwareRenderer
+  if (typeof rttProvider === 'function') this.rttProvider = rttProvider
+ }
+
+ trackTutorialStep(lesson, stepStatus = 'start') {
+  if (!Number.isInteger(lesson) || lesson < 0 || lesson > 8) return
+  this.enqueue('tutorial_step', {lesson, step_status: stepStatus}, {mode: 'training'})
+  this.flush(false)
+ }
+
+ trackRematchClick(mode) {
+  this.enqueue('rematch_click', {}, {mode: mode || this.mode})
+  this.flush(false)
+ }
+
+ onMatchInit({mode, submode = 'match', matchId = null, heroId = null, oppHeroId = null, difficulty = null, venue = null, isRematch = false}) {
   // Close any lingering previous offline match cleanly
   if (this.currentMatch && !this.currentMatch.ended && this.currentMatch.mode !== 'online') {
    this.onMatchEnd('quit_active')
@@ -313,12 +331,20 @@ class AnalyticsClient {
   const id = matchId || randId('m_' + mode)
   this.mode = mode
   this.inMatch = true
-  this.currentMatch = {id, mode, submode, served: false, ended: false}
+  const meta = {
+   submode,
+   ...(Number.isInteger(heroId) ? {hero_id: heroId} : {}),
+   ...(Number.isInteger(oppHeroId) ? {opp_hero_id: oppHeroId} : {}),
+   ...(difficulty ? {difficulty} : {}),
+   ...(Number.isInteger(venue) ? {venue} : {}),
+   ...(isRematch ? {is_rematch: true} : {}),
+  }
+  this.currentMatch = {id, mode, submode, served: false, ended: false, meta}
   if (mode !== 'online') {
-   this.enqueue('match_start', {submode}, {mode, matchId: id})
+   this.enqueue('match_start', meta, {mode, matchId: id})
    if (mode === 'training') {
     this.currentMatch.served = true
-    this.enqueue('first_valid_serve', {submode}, {mode, matchId: id})
+    this.enqueue('first_valid_serve', meta, {mode, matchId: id})
    }
    this.flush(false)
   }
@@ -329,7 +355,7 @@ class AnalyticsClient {
   this.currentMatch.served = true
   this.inMatch = true
   if (this.currentMatch.mode !== 'online') {
-   this.enqueue('first_valid_serve', {submode: this.currentMatch.submode}, {
+   this.enqueue('first_valid_serve', this.currentMatch.meta || {submode: this.currentMatch.submode}, {
     mode: this.currentMatch.mode,
     matchId: this.currentMatch.id,
    })
@@ -337,13 +363,20 @@ class AnalyticsClient {
   }
  }
 
- onMatchEnd(reason = 'completed') {
+ onMatchEnd(reason = 'completed', extra = {}) {
   if (!this.currentMatch || this.currentMatch.ended) return
   const m = this.currentMatch
   m.ended = true
   this.inMatch = false
   if (m.mode !== 'online') {
-   this.enqueue('match_end', {end_reason: reason, submode: m.submode}, {
+   this.enqueue('match_end', {
+    ...(m.meta || {}),
+    end_reason: reason,
+    submode: m.submode,
+    ...(Number.isInteger(extra.winnerSlot) ? {winner_slot: extra.winnerSlot} : {}),
+    ...(typeof extra.playerWon === 'boolean' ? {player_won: extra.playerWon} : {}),
+    ...(Number.isFinite(extra.maxRally) ? {max_rally: Math.round(extra.maxRally)} : {}),
+   }, {
     mode: m.mode,
     matchId: m.id,
    })

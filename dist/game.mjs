@@ -515,7 +515,7 @@ function broadcast(type,i,d,p){
   if(p.score===TARGET-2)callout(p.sets?'Điểm quyết định trận đấu':'Điểm quyết định ván đấu',p.sets?'Match point!':'Set point!')
   else if(match.ball.ultimate&&p.score<TARGET-1)callout('Tuyệt kỹ ghi điểm!','Ultimate finish!')
  }
- if(type==='over'){roar(2);analytics.onMatchEnd('completed')}
+ if(type==='over'){roar(2);analytics.onMatchEnd('completed',{winnerSlot:i,playerWon:i===localSlot(),maxRally:match.maxRally})}
  if(type==='set')scoreStreak={who:-1,count:0}
  if(type==='serve')tape.frames=[]
  if(type==='set'||type==='over')tape.finish(match)
@@ -1515,7 +1515,7 @@ async function loadingScreen(picks,pending){
  clearTimeout(timer);finishLoading=null;skip.onclick=null;el.hidden=true
 }
 
-let starting=false
+let starting=false,pendingRematch=false
 async function start(tutor=false){
  if(starting)return
  starting=true
@@ -1545,7 +1545,7 @@ async function start(tutor=false){
   rng:session?seededRandom(session.seed):undefined,
   hitBufferBonus:session?(i=>i===1?pendingBonus:0):undefined,
  })
- match.lesson=lesson>=0;analytics.onMatchInit({mode,submode:tutor===true?'tutorial':(mode==='training'?'practice':'match'),matchId:session?.matchId||null})
+ match.lesson=lesson>=0;analytics.onMatchInit({mode,submode:tutor===true?'tutorial':(mode==='training'?'practice':'match'),matchId:session?.matchId||null,heroId:picks[0],oppHeroId:picks[1],difficulty,venue,isRematch:pendingRematch});pendingRematch=false
  if(mode==='training'){match.server=1;match.p[0].rage=100}
  for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(models[i])}
  keys.clear();holds={}
@@ -1561,7 +1561,7 @@ $('trainingGuide').onclick=()=>start(true)
 function beginTutorial(){if(starting)return;if(mode==='online')leaveOnline();mode='training';start(true)}
 let tutorialRing=null,coachState=''
 function prepareLesson(n){
- lesson=n;coachState='';clearControls();match.prepare(n)
+ lesson=n;analytics.trackTutorialStep(n,'start');coachState='';clearControls();match.prepare(n)
  if(!tutorialRing)tutorialRing=ring(playLayer,0,.18,0,1,0xffe267)
  const t=TARGETS[n];tutorialRing.visible=!!t
  if(t){tutorialRing.position.set(t.x,.18,t.z);tutorialRing.scale.setScalar(t.r);tutorialRing.material.color.setHex(0xffdf4b)}
@@ -1594,7 +1594,7 @@ function nextLesson(){
  if(lesson===8){beginGraduation();return}
  prepareLesson(match.state==='fail'?lesson:lesson+1)
 }
-function beginGraduation(){
+function beginGraduation(){analytics.trackTutorialStep(7,'graduate');
  if(tutorialRing)tutorialRing.visible=false
  clearControls();resetShow();lesson=-1;$('coach').hidden=true;freeze=0;accumulator=0
  match=new GraduationMatch([2,0],event,{width:settings.courtWidth,charge:getChargeConfig()})
@@ -1665,7 +1665,7 @@ function modal(content){if(tape.playing)return;setMatchMenu(false);if(mode!=='on
  $('modal').hidden=false}
 function closeModal(){rebind=null;$('modal').hidden=true;if(match&&pausedFromModal)match.paused=false;pausedFromModal=false}
 $('close').onclick=closeModal;
-function pause(){if(mode==='online')return;if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=()=>{if(lesson>=0||match.challenge)start(true);else start()}}
+function pause(){if(mode==='online')return;if(tape.playing){endReplay();return}if(!match||match.phase==='over')return;if(!$('modal').hidden){closeModal();return}modal('<h2>Tạm dừng</h2><p>Trận đấu đã tạm dừng.</p><div class="modal-actions"><button id="resume" class="primary">Tiếp tục</button><button id="restart">Chơi lại</button></div>');$('resume').onclick=closeModal;$('restart').onclick=()=>{if(lesson>=0||match.challenge)start(true);else {pendingRematch=true;start()}}}
 $('pause').onclick=()=>{if(document.documentElement.classList.contains('sl-mobile')&&$('matchMenuToggle').getAttribute('aria-expanded')==='true'){setMatchMenu(false);return;}pause();};
 function openGdHub(initial=0){
  if(tape.playing||starting)return
@@ -1699,7 +1699,7 @@ const aiFields=[
  ['charge','Mức tích lực tối đa (%)',.01,100,'Tùy thời gian đón cầu'],['dash','Mức dùng lướt (%)',.01,100,'Khi cần cứu cầu'],['ultimate','Ưu tiên Ultimate (%)',.01,100,'Khi đủ nộ']
 ];
 function botTuning(){modal('<div id="aiTuningModalRoot"></div>');mountAiTuningPanel($('aiTuningModalRoot'),{initialDifficulty:$('difficulty').value,settings,savePrefs,onClose:closeModal})}
-$('botTuning').onclick=botTuning;void fetchServerAiConfig();
+$('botTuning').onclick=botTuning;void fetchServerAiConfig();analytics.setEnvironmentMeta({softwareRenderer:!!renderer.isSoftware,rttProvider:()=>mode==='online'?online.rtt:null});
 function sfxManager(root){
  initAudio();
  const keys=Object.keys(SFX_SHEET);
@@ -1840,7 +1840,7 @@ function result(i){
  const p=match.p,h=p[i].h,won=mode==='duo'||i===localSlot()
  modal('<div class="result-layout"><section class="result-stage"><h2>'+ (won?'CHIẾN THẮNG!':'THẤT BẠI')+'</h2><p>'+h.name+' · '+h.title+'</p><div id="winnerPreview" class="hero-preview" tabindex="0" aria-label="Xoay nhân vật chiến thắng"></div></section><section class="result-summary"><h2>KẾT QUẢ TRẬN</h2><div class="result-score"><img src="'+portraits[p[0].id]+'" alt="'+p[0].h.name+'"><strong>'+p[0].sets+' – '+p[1].sets+'</strong><img src="'+portraits[p[1].id]+'" alt="'+p[1].h.name+'"></div><table><tr><th>'+p[0].h.name+'</th><th>Set</th><th>'+p[1].h.name+'</th></tr>'+match.history.map((r,j)=>'<tr><td>'+r[0]+'</td><td>Set '+(j+1)+'</td><td>'+r[1]+'</td></tr>').join('')+'</table><details><summary>Thống kê · Rally dài nhất '+match.maxRally+'</summary><table>'+[['hits','Đánh thành công'],['perfect','Perfect'],['smash','Smash'],['ult','Ultimate'],['points','Điểm']].map(([k,l])=>'<tr><td>'+p[0].stats[k]+'</td><td>'+l+'</td><td>'+p[1].stats[k]+'</td></tr>').join('')+'</table></details><div class="modal-actions"><button id="again" class="primary">TÁI ĐẤU</button><button id="back">Đổi tướng</button><button id="toMenu">Về menu</button></div></section></div>')
  showPreview($('winnerPreview'),p[i].id,true)
- $('again').onclick=()=>{if(mode==='online'){if(online.send('rematch')){$('again').textContent='ĐANG CHỜ ĐỐI THỦ…';$('again').disabled=true}}else start()}
+ $('again').onclick=()=>{analytics.trackRematchClick(mode);if(mode==='online'){if(online.send('rematch')){$('again').textContent='ĐANG CHỜ ĐỐI THỦ…';$('again').disabled=true}}else {pendingRematch=true;start()}}
  $('back').onclick=()=>home(true);$('toMenu').onclick=()=>home()
  sound(660,.45,'triangle',1320)
 }

@@ -389,4 +389,74 @@ console.log('3) Testing Live HTTP Server: Admin Auth enforcement, Rate Limit & O
  }
 }
 
-console.log('PASS Analytics V1: all formulas, deduplication, multi-tab CCU, reconnect, env isolation, auth, rate-limit, and live WS verified!')
+console.log('4) Testing V1.1 + V1.2: Custom Range, Period Comparison, Retention, Hero/Bot Balance, Tech & Tutorial Funnel...')
+{
+ const cfg = defaultAnalyticsConfig({env: 'stg-pc', build: '4.11.4', allowClientEnv: true})
+ const store = new MemoryAnalyticsStore()
+ let n = 0
+ const add = (event_type, ts, anon_id, session_id, extra = {}) => {
+  const v = validateEvent({
+   event_id: `ev_v12_${++n}_abcd`,
+   event_type,
+   ts,
+   anon_id,
+   session_id,
+   match_id: extra.match_id ?? null,
+   platform: 'pc',
+   mode: extra.mode || 'lobby',
+   env: 'stg-pc',
+   build: '4.11.4',
+   props: extra.props || {},
+  }, cfg, BASE_NOW, extra.source || 'client')
+  assert.equal(v.ok, true, v.error)
+  return v.event
+ }
+
+ // Prior day event -> makes anon_ret a Returning browser in today's window!
+ const PREV = BASE_NOW - 26 * 3600_000
+ const CUR = BASE_NOW - 20 * 60_000
+ await store.appendBatch([
+  add('web_open', PREV, 'anon_ret', 'sess_prev_1'),
+  add('web_open', CUR, 'anon_ret', 'sess_cur_1'),
+  add('game_ready', CUR + 900, 'anon_ret', 'sess_cur_1', {props: {load_ms: 900, software_renderer: true}}),
+  add('heartbeat', CUR + 5000, 'anon_ret', 'sess_cur_1', {mode: 'online', props: {visible: true, idle: false, in_match: true, rtt_ms: 42, active_delta_ms: 5000}}),
+  add('match_start', CUR + 10_000, 'anon_ret', 'sess_cur_1', {mode: 'ai', match_id: 'm_v12_ai1', props: {hero_id: 0, opp_hero_id: 1, difficulty: 'hard'}}),
+  add('first_valid_serve', CUR + 12_000, 'anon_ret', 'sess_cur_1', {mode: 'ai', match_id: 'm_v12_ai1', props: {hero_id: 0, opp_hero_id: 1, difficulty: 'hard'}}),
+  add('match_end', CUR + 52_000, 'anon_ret', 'sess_cur_1', {mode: 'ai', match_id: 'm_v12_ai1', props: {end_reason: 'completed', hero_id: 0, difficulty: 'hard', player_won: true, max_rally: 14}}),
+  add('rematch_click', CUR + 54_000, 'anon_ret', 'sess_cur_1', {mode: 'ai'}),
+  add('session_end', CUR + 60_000, 'anon_ret', 'sess_cur_1', {props: {close_reason: 'pagehide', active_delta_ms: 50_000}}),
+
+  // New browser doing Tutorial steps 0..2
+  add('web_open', CUR + 2000, 'anon_new', 'sess_new_1'),
+  add('game_ready', CUR + 3000, 'anon_new', 'sess_new_1', {props: {load_ms: 1000, software_renderer: false}}),
+  add('tutorial_step', CUR + 4000, 'anon_new', 'sess_new_1', {mode: 'training', props: {lesson: 0, step_status: 'start'}}),
+  add('tutorial_step', CUR + 8000, 'anon_new', 'sess_new_1', {mode: 'training', props: {lesson: 1, step_status: 'start'}}),
+  add('tutorial_step', CUR + 12000, 'anon_new', 'sess_new_1', {mode: 'training', props: {lesson: 2, step_status: 'start'}}),
+ ])
+
+ const events = await store.queryEvents({sinceTs: 0, untilTs: BASE_NOW + 60_000})
+ const customSum = computeDashboardSummary(events, {
+  range: 'custom',
+  fromTs: BASE_NOW - 3600_000,
+  toTs: BASE_NOW,
+  env: 'stg-pc',
+ }, cfg, BASE_NOW)
+
+ assert.equal(customSum.filters.range, 'custom')
+ assert.equal(customSum.retention.newBrowsers, 1)
+ assert.equal(customSum.retention.returningBrowsers, 1)
+ assert.equal(customSum.retention.returningRatePct, 50)
+ assert.equal(customSum.retention.rematchRatePct, 100)
+ assert.equal(customSum.balance.heroes[0].picks, 1) // Lyra
+ assert.equal(customSum.balance.heroes[0].winRatePct, 100)
+ const hardBot = customSum.balance.botDifficulty.find(d => d.key === 'hard')
+ assert.equal(hardBot.matches, 1)
+ assert.equal(hardBot.playerWinRatePct, 100)
+ assert.equal(hardBot.avgMaxRally, 14)
+ assert.equal(customSum.tech.softwareRendererPct, 50)
+ assert.equal(customSum.tech.onlineRttMs.p95Ms, 42)
+ assert.deepEqual(customSum.tutorialFunnel.slice(0, 4).map(s => s.users), [1, 1, 1, 0])
+ assert.ok(customSum.comparison !== null)
+}
+
+console.log('PASS Analytics V1.2: all V1 + V1.1 + V1.2 formulas, custom range, trapezoid funnel, retention, hero/bot balance, tech, auth & WS verified!')
