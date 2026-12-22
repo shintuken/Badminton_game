@@ -22,7 +22,11 @@ export const EVENT_TYPES = new Set([
  'first_valid_serve',
  'match_activity',
  'match_end',
+ 'rematch_click',
+ 'tutorial_step',
 ])
+
+export const HERO_NAMES = ['Lyra', 'Kael', 'Zephyr', 'Titan', 'Volt']
 
 const PLATFORMS = new Set(['pc', 'mobile'])
 const MODES = new Set(['lobby', 'online', 'ai', 'training', 'duo'])
@@ -99,6 +103,21 @@ function sanitizeProps(type, raw) {
  if (typeof raw.room_action === 'string' && ['create', 'join', 'rejoin'].includes(raw.room_action)) out.room_action = raw.room_action
  if (typeof raw.submode === 'string' && ['match', 'tutorial', 'practice'].includes(raw.submode)) out.submode = raw.submode
  if (typeof raw.role === 'string' && ['host', 'guest'].includes(raw.role)) out.role = raw.role
+ if (Number.isInteger(raw.hero_id) && raw.hero_id >= 0 && raw.hero_id < 5) out.hero_id = raw.hero_id
+ if (Number.isInteger(raw.opp_hero_id) && raw.opp_hero_id >= 0 && raw.opp_hero_id < 5) out.opp_hero_id = raw.opp_hero_id
+ if (typeof raw.difficulty === 'string' && ['easy', 'normal', 'hard'].includes(raw.difficulty)) out.difficulty = raw.difficulty
+ if (Number.isInteger(raw.venue) && raw.venue >= 0 && raw.venue < 4) out.venue = raw.venue
+ if (Number.isInteger(raw.winner_slot) && (raw.winner_slot === 0 || raw.winner_slot === 1)) out.winner_slot = raw.winner_slot
+ if (typeof raw.player_won === 'boolean') out.player_won = raw.player_won
+ if (Number.isFinite(raw.max_rally) && raw.max_rally >= 0 && raw.max_rally <= 500) out.max_rally = Math.round(raw.max_rally)
+ if (Number.isFinite(raw.rtt_ms) && raw.rtt_ms >= 0 && raw.rtt_ms <= 15_000) out.rtt_ms = Math.round(raw.rtt_ms)
+ if (typeof raw.software_renderer === 'boolean') out.software_renderer = raw.software_renderer
+ if (typeof raw.is_rematch === 'boolean') out.is_rematch = raw.is_rematch
+ if (Number.isInteger(raw.lesson) && raw.lesson >= 0 && raw.lesson <= 8) out.lesson = raw.lesson
+ if (typeof raw.step_status === 'string' && ['start', 'pass', 'fail', 'graduate'].includes(raw.step_status)) out.step_status = raw.step_status
+ if (Array.isArray(raw.picks) && raw.picks.length === 2 && raw.picks.every(h => Number.isInteger(h) && h >= 0 && h < 5)) {
+  out.picks = [...raw.picks]
+ }
  if (Array.isArray(raw.participants)) {
   out.participants = raw.participants.filter(id => typeof id === 'string' && ID_RE.test(id)).slice(0, 2)
  }
@@ -433,9 +452,17 @@ export function formatHcmcTime(ts) {
  return formatHcmcDateTime(ts).slice(11, 16)
 }
 
-export function resolveWindowBounds(range, nowMs = Date.now()) {
+export function resolveWindowBounds(range, nowMs = Date.now(), customFrom = null, customTo = null) {
  const shifted = new Date(nowMs + HCMC_OFFSET_MS)
  const startOfTodayHcmcUtc = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) - HCMC_OFFSET_MS
+ if (range === 'custom' && Number.isFinite(customFrom) && Number.isFinite(customTo) && customTo > customFrom) {
+  return {range: 'custom', sinceTs: Math.round(customFrom), untilTs: Math.round(customTo)}
+ }
+ if (range === '1h') return {range: '1h', sinceTs: nowMs - 3600_000, untilTs: nowMs}
+ if (range === '24h') return {range: '24h', sinceTs: nowMs - 86_400_000, untilTs: nowMs}
+ if (range === 'yesterday') {
+  return {range: 'yesterday', sinceTs: startOfTodayHcmcUtc - 86_400_000, untilTs: startOfTodayHcmcUtc - 1}
+ }
  const daysBack = range === '30d' ? 29 : range === '7d' ? 6 : 0
  return {
   range: ['today', '7d', '30d'].includes(range) ? range : 'today',
@@ -459,8 +486,15 @@ function average(nums) {
 // Core Dashboard V1 Aggregation Engine
 // ---------------------------------------------------------------------------
 
-export function computeDashboardSummary(allEvents, filters = {}, config = defaultAnalyticsConfig(), nowMs = Date.now()) {
- const rangeInfo = resolveWindowBounds(filters.range || 'today', nowMs)
+export function computeDashboardSummary(allEvents, filters = {}, config = defaultAnalyticsConfig(), nowMs = Date.now(), _skipComparison = false) {
+ const customFrom = Number(filters.fromTs)
+ const customTo = Number(filters.toTs)
+ const rangeInfo = resolveWindowBounds(
+  filters.range || 'today',
+  nowMs,
+  Number.isFinite(customFrom) ? customFrom : null,
+  Number.isFinite(customTo) ? customTo : null
+ )
  const targetEnv = filters.env || config.env
  const targetBuild = filters.build || 'all'
  const targetPlatform = ['pc', 'mobile'].includes(filters.platform) ? filters.platform : 'all'
@@ -533,11 +567,29 @@ export function computeDashboardSummary(allEvents, filters = {}, config = defaul
     has_server_source: false,
     participants: new Set(),
     sessions: new Set(),
+    hero_id: null,
+    opp_hero_id: null,
+    picks: null,
+    difficulty: null,
+    venue: null,
+    winner_slot: null,
+    player_won: null,
+    max_rally: null,
+    is_rematch: false,
    }
    matches.set(e.match_id, m)
   }
   if ( MODES.has(e.mode) && e.mode !== 'lobby') m.mode = e.mode
   if (e.props?.submode) m.submode = e.props.submode
+  if (Number.isInteger(e.props?.hero_id)) m.hero_id = e.props.hero_id
+  if (Number.isInteger(e.props?.opp_hero_id)) m.opp_hero_id = e.props.opp_hero_id
+  if (Array.isArray(e.props?.picks)) m.picks = e.props.picks
+  if (e.props?.difficulty) m.difficulty = e.props.difficulty
+  if (Number.isInteger(e.props?.venue)) m.venue = e.props.venue
+  if (Number.isInteger(e.props?.winner_slot)) m.winner_slot = e.props.winner_slot
+  if (typeof e.props?.player_won === 'boolean') m.player_won = e.props.player_won
+  if (Number.isFinite(e.props?.max_rally)) m.max_rally = Math.max(m.max_rally ?? 0, e.props.max_rally)
+  if (e.props?.is_rematch) m.is_rematch = true
   if (e.source === 'server') m.has_server_source = true
   if (e.anon_id && e.anon_id !== 'srv_system') m.participants.add(e.anon_id)
   if (e.session_id) m.sessions.add(e.session_id)
@@ -727,13 +779,20 @@ export function computeDashboardSummary(allEvents, filters = {}, config = defaul
  }
  qualifiedDurations.sort((a, b) => a - b)
 
- // 3. Minute-by-Minute CCU & Multi-Tab Deduplication (Section A.2)
- // Bucket by 1-minute epoch minute; deduplicate across multiple tabs by anon_id.
- const minuteBuckets = new Map() // minuteEpochMs -> Map<anon_id, {inMatch: boolean}>
+ // 3. True 1-Minute CCU & Multi-Tab Deduplication (Section A.2)
+ // Always compute true 1-minute concurrency (deduplicated by anon_id); for >24h charts,
+ // downsample display points by taking MAX 1-minute CCU per bucket so Peak CCU is never inflated!
+ const windowSpanMs = Math.max(60_000, rangeInfo.untilTs - rangeInfo.sinceTs)
+ const ccuBucketMs = windowSpanMs <= 24 * 3600_000 ? 60_000 : windowSpanMs <= 7 * 86_400_000 ? 15 * 60_000 : 3600_000
+ const minuteBuckets = new Map() // 1-minute epochMs -> Map<anon_id, {inMatch: boolean}>
  const currentLiveMap = new Map() // anon_id -> {inMatch: boolean}
+ const dauByDay = new Map() // YYYY-MM-DD (GMT+7) -> Set<anon_id>
 
  for (const e of filtered) {
   if (e.source !== 'client' || !e.anon_id) continue
+  const dayKey = formatHcmcDate(e.ts)
+  if (!dauByDay.has(dayKey)) dauByDay.set(dayKey, new Set())
+  dauByDay.get(dayKey).add(e.anon_id)
   if (targetMode !== 'all' && e.mode !== targetMode && e.event_type === 'heartbeat' && e.props?.in_match) continue
   const isLiveness =
    (e.event_type === 'heartbeat' && e.props?.visible !== false && e.props?.idle !== true) ||
@@ -741,9 +800,9 @@ export function computeDashboardSummary(allEvents, filters = {}, config = defaul
   if (!isLiveness) continue
 
   const inMatch = !!(e.props?.in_match || ['first_valid_serve'].includes(e.event_type))
-  const bucketTs = Math.floor(e.ts / 60_000) * 60_000
-  let b = minuteBuckets.get(bucketTs)
-  if (!b) { b = new Map(); minuteBuckets.set(bucketTs, b) }
+  const minuteTs = Math.floor(e.ts / 60_000) * 60_000
+  let b = minuteBuckets.get(minuteTs)
+  if (!b) { b = new Map(); minuteBuckets.set(minuteTs, b) }
   const prev = b.get(e.anon_id)
   b.set(e.anon_id, {inMatch: !!(prev?.inMatch || inMatch)})
 
@@ -756,7 +815,8 @@ export function computeDashboardSummary(allEvents, filters = {}, config = defaul
  const sortedMinutes = [...minuteBuckets.keys()].sort((a, b) => a - b)
  let peakInGame = {value: 0, ts: null, label: null}
  let peakInMatch = {value: 0, ts: null, label: null}
- const ccuSeries = sortedMinutes.map(mTs => {
+ const displayBuckets = new Map()
+ for (const mTs of sortedMinutes) {
   const map = minuteBuckets.get(mTs)
   const inGame = map.size
   let inMatch = 0
@@ -764,8 +824,23 @@ export function computeDashboardSummary(allEvents, filters = {}, config = defaul
   const label = formatHcmcDateTime(mTs)
   if (inGame > peakInGame.value) peakInGame = {value: inGame, ts: mTs, label}
   if (inMatch > peakInMatch.value) peakInMatch = {value: inMatch, ts: mTs, label}
-  return {ts: mTs, label, timeLabel: formatHcmcTime(mTs), activeInGame: inGame, activeInMatch: inMatch}
- })
+  const dTs = Math.floor(mTs / ccuBucketMs) * ccuBucketMs
+  const existing = displayBuckets.get(dTs)
+  if (!existing) {
+   const dLabel = formatHcmcDateTime(dTs)
+   displayBuckets.set(dTs, {
+    ts: dTs,
+    label: dLabel,
+    timeLabel: ccuBucketMs >= 3600_000 ? dLabel.slice(5, 16) : formatHcmcTime(dTs),
+    activeInGame: inGame,
+    activeInMatch: inMatch,
+   })
+  } else {
+   existing.activeInGame = Math.max(existing.activeInGame, inGame)
+   existing.activeInMatch = Math.max(existing.activeInMatch, inMatch)
+  }
+ }
+ const ccuSeries = [...displayBuckets.values()].sort((a, b) => a.ts - b.ts)
 
  let currentInMatch = 0
  for (const v of currentLiveMap.values()) if (v.inMatch) currentInMatch++
@@ -932,6 +1007,161 @@ export function computeDashboardSummary(allEvents, filters = {}, config = defaul
   ? +((earlyExit60sCount / closedSessionsCount) * 100).toFixed(1)
   : null
 
+ // 6. V1.1 & V1.2: Retention (New vs Returning, Rematch, Daily DAU), GD Balance (Heroes & Bot Difficulty), Tech Health & Tutorial Funnel
+ const activeBrowserSet = new Set(filtered.filter(e => e.source === 'client').map(e => e.anon_id))
+ const priorBrowserSet = new Set()
+ for (const ev of allEvents) {
+  if (ev.source === 'client' && ev.env === targetEnv && ev.ts < rangeInfo.sinceTs && ev.anon_id) {
+   priorBrowserSet.add(ev.anon_id)
+  }
+ }
+ let newBrowsers = 0, returningBrowsers = 0
+ for (const aid of activeBrowserSet) {
+  if (priorBrowserSet.has(aid)) returningBrowsers++
+  else newBrowsers++
+ }
+ const returningRatePct = activeBrowserSet.size > 0
+  ? +((returningBrowsers / activeBrowserSet.size) * 100).toFixed(1)
+  : null
+
+ const heroStats = HERO_NAMES.map((name, id) => ({id, name, picks: 0, wins: 0, losses: 0, pickRatePct: 0, winRatePct: null}))
+ const botDiffStats = {
+  easy: {key: 'easy', label: 'Dễ', matches: 0, playerWins: 0, botWins: 0, durations: [], rallies: []},
+  normal: {key: 'normal', label: 'Thường', matches: 0, playerWins: 0, botWins: 0, durations: [], rallies: []},
+  hard: {key: 'hard', label: 'Khó', matches: 0, playerWins: 0, botWins: 0, durations: [], rallies: []},
+ }
+ const allRallies = []
+ let rematchMatchesCount = 0
+ let rematchClicksCount = 0
+ let gameReadyCount = 0
+ let softwareRendererCount = 0
+ const rttSamples = []
+ const tutorialStepSets = Array.from({length: 8}, () => new Set()) // 0..6 = Bài 1..7, 7 = Tốt nghiệp
+
+ for (const e of filtered) {
+  if (e.event_type === 'rematch_click') rematchClicksCount++
+  if (e.event_type === 'game_ready') {
+   gameReadyCount++
+   if (e.props?.software_renderer === true) softwareRendererCount++
+  }
+  if (Number.isFinite(e.props?.rtt_ms)) rttSamples.push(e.props.rtt_ms)
+  if (e.event_type === 'tutorial_step' && e.anon_id && Number.isInteger(e.props?.lesson)) {
+   const idx = e.props.step_status === 'graduate' ? 7 : Math.min(7, Math.max(0, e.props.lesson))
+   tutorialStepSets[idx].add(e.anon_id)
+  }
+ }
+
+ let totalHeroPicks = 0
+ for (const m of endedMatches) {
+  if (m.is_rematch) rematchMatchesCount++
+  if (Number.isFinite(m.max_rally) && m.max_rally > 0) allRallies.push(m.max_rally)
+  if (m.mode === 'online' && Array.isArray(m.picks)) {
+   for (let slot = 0; slot < 2; slot++) {
+    const hid = m.picks[slot]
+    if (heroStats[hid]) {
+     heroStats[hid].picks++
+     totalHeroPicks++
+     if (m.end_reason === 'completed' && Number.isInteger(m.winner_slot)) {
+      if (m.winner_slot === slot) heroStats[hid].wins++
+      else heroStats[hid].losses++
+     }
+    }
+   }
+  } else if (m.mode === 'ai') {
+   if (Number.isInteger(m.hero_id) && heroStats[m.hero_id]) {
+    heroStats[m.hero_id].picks++
+    totalHeroPicks++
+    if (m.end_reason === 'completed' && typeof m.player_won === 'boolean') {
+     if (m.player_won) heroStats[m.hero_id].wins++
+     else heroStats[m.hero_id].losses++
+    }
+   }
+   const diffKey = botDiffStats[m.difficulty] ? m.difficulty : 'normal'
+   const bd = botDiffStats[diffKey]
+   bd.matches++
+   bd.durations.push(m.duration_ms)
+   if (Number.isFinite(m.max_rally)) bd.rallies.push(m.max_rally)
+   if (m.end_reason === 'completed' && typeof m.player_won === 'boolean') {
+    if (m.player_won) bd.playerWins++
+    else bd.botWins++
+   }
+  }
+ }
+
+ for (const h of heroStats) {
+  h.pickRatePct = totalHeroPicks > 0 ? +((h.picks / totalHeroPicks) * 100).toFixed(1) : 0
+  const decided = h.wins + h.losses
+  h.winRatePct = decided > 0 ? +((h.wins / decided) * 100).toFixed(1) : null
+ }
+
+ const botBalance = Object.values(botDiffStats).map(b => {
+  const decided = b.playerWins + b.botWins
+  return {
+   key: b.key,
+   label: b.label,
+   matches: b.matches,
+   playerWins: b.playerWins,
+   botWins: b.botWins,
+   playerWinRatePct: decided > 0 ? +((b.playerWins / decided) * 100).toFixed(1) : null,
+   avgDurationMs: average(b.durations),
+   avgMaxRally: b.rallies.length ? +(b.rallies.reduce((a, c) => a + c, 0) / b.rallies.length).toFixed(1) : null,
+  }
+ })
+
+ rttSamples.sort((a, b) => a - b)
+ const dailyKeys = new Set([...dauByDay.keys(), ...modeByDay.keys()])
+ const dailySeries = [...dailyKeys].sort().map(date => {
+  const md = modeByDay.get(date) || {online: 0, ai: 0, training: 0}
+  return {
+   date,
+   dau: dauByDay.get(date)?.size || 0,
+   online: md.online,
+   ai: md.ai,
+   training: md.training,
+  }
+ })
+
+ const tutorialLabels = ['Bài 1: Di chuyển', 'Bài 2: Giao cầu', 'Bài 3: Bỏ nhỏ', 'Bài 4: Phông sâu', 'Bài 5: Đập cầu', 'Bài 6: Lướt cứu cầu', 'Bài 7: Tuyệt kỹ', 'Tốt nghiệp']
+ const tutorialFunnel = buildFunnel(tutorialLabels.map((label, idx) => ({
+  id: 'tut_' + idx,
+  label,
+  set: tutorialStepSets[idx],
+ })))
+
+ const totalPlayedMatches = (targetMode === 'all' || targetMode === 'online' ? modeTotals.online : 0) +
+  (targetMode === 'all' || targetMode === 'ai' ? modeTotals.ai : 0)
+ const avgMatchesPerSession = qualifiedDurations.length > 0
+  ? +(totalPlayedMatches / qualifiedDurations.length).toFixed(2)
+  : null
+ const completedMatchesCount = byReason.completed.length
+ const rematchRatePct = completedMatchesCount > 0
+  ? +((Math.max(rematchMatchesCount, rematchClicksCount) / completedMatchesCount) * 100).toFixed(1)
+  : null
+
+ // Period-over-period comparison against the immediately preceding equal-length window
+ let comparison = null
+ if (!_skipComparison) {
+  const prevUntil = rangeInfo.sinceTs - 1
+  const prevSince = prevUntil - windowSpanMs
+  const prev = computeDashboardSummary(
+   allEvents,
+   {...filters, range: 'custom', fromTs: prevSince, toTs: prevUntil},
+   config,
+   prevUntil,
+   true
+  )
+  const pctDelta = (cur, old) => (cur === null || old === null || old === 0) ? null : +(((cur - old) / old) * 100).toFixed(1)
+  comparison = {
+   prevSinceHcmc: formatHcmcDateTime(prevSince),
+   prevUntilHcmc: formatHcmcDateTime(prevUntil),
+   uniqueBrowsersDeltaPct: pctDelta(activeBrowserSet.size, prev.players.uniqueBrowsers),
+   avgSessionDurationDeltaPct: pctDelta(average(qualifiedDurations), prev.players.avgSessionDurationMs),
+   peakCcuInGameDeltaPct: pctDelta(peakInGame.value, prev.players.peakCcu.inGame.value),
+   endedMatchesDeltaPct: pctDelta(endedMatches.length, prev.matches.endedMatchesCount),
+   avgMatchDurationDeltaPct: pctDelta(average(allMatchDurations), prev.matches.avgMatchDurationMs),
+  }
+ }
+
  return {
   generatedAt: nowMs,
   generatedAtHcmc: formatHcmcDateTime(nowMs) + ' (GMT+7)',
@@ -977,8 +1207,38 @@ export function computeDashboardSummary(allEvents, filters = {}, config = defaul
     inGame: peakInGame,
     inMatch: peakInMatch,
    },
+   ccuBucketSec: Math.round(ccuBucketMs / 1000),
    ccuSeries,
   },
+  comparison,
+  retention: {
+   newBrowsers,
+   returningBrowsers,
+   returningRatePct,
+   avgMatchesPerSession,
+   rematchMatchesCount,
+   rematchClicksCount,
+   rematchRatePct,
+   dailySeries,
+  },
+  balance: {
+   heroes: heroStats,
+   botDifficulty: botBalance,
+  },
+  tech: {
+   gameReadySamples: gameReadyCount,
+   softwareRendererCount,
+   softwareRendererPct: gameReadyCount > 0 ? +((softwareRendererCount / gameReadyCount) * 100).toFixed(1) : null,
+   onlineRttMs: {
+    samples: rttSamples.length,
+    avgMs: average(rttSamples),
+    p50Ms: percentile(rttSamples, 50),
+    p95Ms: percentile(rttSamples, 95),
+   },
+   avgMaxRally: allRallies.length ? +(allRallies.reduce((a, b) => a + b, 0) / allRallies.length).toFixed(1) : null,
+   peakMaxRally: allRallies.length ? Math.max(...allRallies) : null,
+  },
+  tutorialFunnel,
   matches: {
    endedMatchesCount: endedMatches.length,
    inProgressMatchesCount: inProgressMatches.length,
