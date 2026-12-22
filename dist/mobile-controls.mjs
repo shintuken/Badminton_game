@@ -37,12 +37,11 @@ export function stableJoystick(dx,dz,radius,engaged=false){
 // Pointer events still drive gameplay. Never cancel ordinary touchstart or single-finger moves.
 export function mountMatchZoomGuard(doc,enabled){
  if(!enabled)return ()=>{}
- const viewport=doc.querySelector?.('meta[name="viewport"]')
- const initial=viewport?.getAttribute('content')
  let locked=false,lastTap=null
  const prevent=e=>{if(e.cancelable)e.preventDefault()}
- const gesture=e=>{if(locked)prevent(e)}
- const pinch=e=>{if(locked&&e.touches?.length>1){lastTap=null;prevent(e)}}
+ const gameplaySurface=e=>e.target?.closest?.('#world, #mobileControls, #hud')
+ const gesture=e=>{if(locked&&gameplaySurface(e))prevent(e)}
+ const pinch=e=>{if(locked&&gameplaySurface(e)&&e.touches?.length>1){lastTap=null;prevent(e)}}
  const tap=e=>{
   if(!locked)return
   const surface=e.target?.closest?.('#world, #mobileControls .mobile-stick, #mobileControls [data-touch]')
@@ -62,7 +61,7 @@ export function mountMatchZoomGuard(doc,enabled){
   if(locked===active)return
   locked=active;lastTap=null
   doc.documentElement.classList.toggle('sl-mobile-match',locked)
-  if(viewport&&initial!==null&&initial!==undefined)viewport.setAttribute('content',locked?initial.replace(/,?\s*(?:maximum-scale|minimum-scale|user-scalable)\s*=\s*[^,]+/gi,'')+', minimum-scale=1, maximum-scale=1, user-scalable=no':initial)
+  // Keep the original viewport meta unchanged during every match transition.
  }
 }
 export function mountMobileControls({move,press,release,cancel,advance}){

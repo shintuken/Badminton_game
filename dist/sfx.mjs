@@ -1,3 +1,4 @@
+import {audioOutput} from './audio-mixer.mjs'
 import {SFX_SHEET} from './sfx-sheet.mjs'
 
 const STORAGE_KEY = 'shuttleSfxPrefs'
@@ -84,7 +85,7 @@ export function primeSfx(ctx) {
  }
 }
 
-function startBuffer(ctx, buf, gainValue, rate = 1) {
+function startBuffer(ctx, buf, gainValue, rate = 1, opts = {}) {
  if (!ctx || !buf || gainValue <= 0) return false
  try {
   const src = ctx.createBufferSource()
@@ -93,8 +94,10 @@ function startBuffer(ctx, buf, gainValue, rate = 1) {
   src.playbackRate.value = Math.max(0.5, Math.min(2, rate))
   gain.gain.value = Math.min(1.6, gainValue)
   src.connect(gain)
-  gain.connect(ctx.destination)
+  gain.connect(audioOutput(ctx,opts.channel))
+  src.onended=()=>{src.disconnect();gain.disconnect()}
   src.start()
+  opts.onSource?.(src)
   return true
  } catch {
   return false
@@ -107,7 +110,7 @@ export function playSfx(ctx, key, masterVolume, opts = {}) {
  if (!cfg) return false
  const custom = customBuffers.get(key)
  if (custom?.buffer && opts.forceIndex == null) {
-  return startBuffer(ctx, custom.buffer, masterVolume * cfg.volume * (opts.gainScale ?? 1), (cfg.rate || 1) * (opts.rateScale ?? 1))
+  return startBuffer(ctx, custom.buffer, masterVolume * cfg.volume * (opts.gainScale ?? 1), (cfg.rate || 1) * (opts.rateScale ?? 1), opts)
  }
  const files = cfg.files || []
  if (!files.length) return false
@@ -129,7 +132,7 @@ export function playSfx(ctx, key, masterVolume, opts = {}) {
  if (!buf) { primeSfx(ctx); return false }
  const jitter = opts.noJitter ? 0 : (Math.random() - 0.5) * 0.04
  const rate = (cfg.rate || 1) * (opts.rateScale ?? 1) + jitter
- return startBuffer(ctx, buf, masterVolume * cfg.volume * (opts.gainScale ?? 1), rate)
+ return startBuffer(ctx, buf, masterVolume * cfg.volume * (opts.gainScale ?? 1), rate, opts)
 }
 
 export function playHitSfx(ctx, data, volume) {

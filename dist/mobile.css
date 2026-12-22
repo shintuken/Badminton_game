@@ -16,7 +16,7 @@
 #mobileControls .mobile-next{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#ffe667;color:#112032;font-weight:900;border:2px solid #101827;padding:10px 22px}
 #mobileRotate{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#111a29;z-index:10000;color:#fff;padding:20px}
 #mobileRotate strong{font-size:60px;color:#ffe66d}
-.sl-mobile #app:has(#hud:not([hidden])){touch-action:none}
+/* Gameplay surfaces already have touch-action:none. Keep native range inputs and modal scroll available. */
 .sl-mobile #hud .keycaps,.sl-mobile #keyIntro,.sl-mobile .duo-tile,.sl-mobile #modes [data-mode="duo"]{display:none!important}
 .sl-mobile .mode-pair{grid-template-columns:1fr}
 @media (orientation:landscape) and (max-height:600px){
@@ -509,3 +509,7 @@ html.sl-mobile-match,html.sl-mobile-match body{overscroll-behavior:none}
  .sl-mobile #modal .mobile-graduation-result img{width:clamp(88px,28vw,150px);max-height:25dvh}
  .sl-mobile #modal .mobile-graduation-copy{align-items:center;text-align:center}
 }
+
+.sl-mobile #modal{touch-action:auto}
+.sl-mobile #modal .modal-card{touch-action:pan-y;overscroll-behavior:contain;max-height:90dvh}
+.sl-mobile #modal input[type=range]{touch-action:pan-y;min-width:0;min-height:32px}
