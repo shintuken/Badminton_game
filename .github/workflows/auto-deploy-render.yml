@@ -41,6 +41,7 @@ jobs:
               ;;
           esac
 
+          HOOK="$(printf '%s' "$HOOK" | tr -d '[:space:]')"
           if [ -z "$HOOK" ]; then
             echo "::warning::Secret $SECRET_NAME is not set yet. Add it in GitHub Repo Settings -> Secrets and variables -> Actions to enable auto-deploy for $TARGET."
             exit 0

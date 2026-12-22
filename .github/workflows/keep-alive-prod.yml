@@ -1,16 +1,25 @@
 name: Keep-Alive Production (Shuttle Legends)
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/keep-alive-prod.yml'
+      - 'server.mjs'
   schedule:
-    # Ping every 5 minutes from 06:00 to 01:55 GMT+7 (23:00-18:55 UTC) to absorb GitHub Actions cron jitter (<15m Render sleep).
-    # Rests 4 hours overnight (02:00-06:00 GMT+7) -> ~620h/month, leaving ~130h/month free for Staging within Render's 750h Free Tier.
-    - cron: '*/5 0-18,23 * * *'
+    # Split into two standard POSIX cron expressions (06:00-01:55 GMT+7 = 23:00-18:55 UTC).
+    # Server also runs an internal 4-minute external HTTPS self-keep-alive; this wakes Render at 06:00 GMT+7 and backs it up externally.
+    - cron: '*/5 0-18 * * *'
+    - cron: '*/5 23 * * *'
   workflow_dispatch:
 
 jobs:
   ping-production:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Production URL only
+      - name: Ping Production Health & Keep-Alive Status
         run: |
-          curl -fsS -I --retry 2 --retry-delay 5 --max-time 30 https://shuttle-legends-play.onrender.com/
+          curl -fsS --retry 2 --retry-delay 5 --max-time 30 https://shuttle-legends-play.onrender.com/api/healthz || curl -fsS -I --retry 2 --retry-delay 5 --max-time 30 https://shuttle-legends-play.onrender.com/
+          echo ""
+          curl -fsS --max-time 15 https://shuttle-legends-play.onrender.com/api/keep-alive-status || true

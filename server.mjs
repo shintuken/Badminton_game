@@ -181,6 +181,62 @@ function websocket(socket, onMessage, onClose) {
  return {receive, send: message => write(1, Buffer.from(JSON.stringify(message)))}
 }
 
+const keepAliveState = {
+ enabled: false,
+ targetUrl: (process.env.RENDER_EXTERNAL_URL || 'https://shuttle-legends-play.onrender.com').replace(/\/+$/, '') + '/api/healthz',
+ intervalSec: 240,
+ activeWindowGmt7: '06:00-02:00',
+ startedAt: Date.now(),
+ pingCount: 0,
+ lastPingAt: null,
+ lastHttpStatus: null,
+ lastLatencyMs: null,
+ lastRenderEdgeId: null,
+ lastError: null,
+ recentPings: [],
+}
+
+function fmtHcmc(ts) {
+ if (!ts) return null
+ try { return new Date(ts).toLocaleString('sv-SE', {timeZone: 'Asia/Ho_Chi_Minh'}) + ' GMT+7' } catch { return new Date(ts).toISOString() }
+}
+
+function isKeepAliveWindowNow(now = Date.now()) {
+ const hcmcHour = (new Date(now).getUTCHours() + 7) % 24
+ return hcmcHour >= 6 || hcmcHour < 2
+}
+
+async function runKeepAlivePing() {
+ if (!isKeepAliveWindowNow()) return
+ const t0 = Date.now()
+ try {
+  const res = await fetch(keepAliveState.targetUrl + '?t=' + t0, {
+   method: 'GET',
+   headers: {'User-Agent': 'ShuttleLegends-ProdKeepAlive/1.0', 'Cache-Control': 'no-cache'},
+   signal: AbortSignal.timeout(20_000),
+  })
+  await res.arrayBuffer().catch(() => {})
+  const latencyMs = Date.now() - t0
+  const edgeId = res.headers.get('rndr-id') || res.headers.get('cf-ray') || null
+  keepAliveState.pingCount++
+  keepAliveState.lastPingAt = Date.now()
+  keepAliveState.lastHttpStatus = res.status
+  keepAliveState.lastLatencyMs = latencyMs
+  keepAliveState.lastRenderEdgeId = edgeId
+  keepAliveState.lastError = null
+  keepAliveState.recentPings.unshift({
+   atHcmc: fmtHcmc(keepAliveState.lastPingAt),
+   status: res.status,
+   latencyMs,
+   edgeId,
+  })
+  if (keepAliveState.recentPings.length > 10) keepAliveState.recentPings.length = 10
+ } catch (err) {
+  keepAliveState.lastPingAt = Date.now()
+  keepAliveState.lastError = String(err?.message || err)
+ }
+}
+
 export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging',aiConfig:aiConfigOpts={}}={}) {
  const rooms = new Map(), sockets = new Set()
  const aiConfig = createAiConfigService({
@@ -189,6 +245,42 @@ export function createServer({product=process.env.SHUTTLE_RELEASE!=='staging',ai
   ...aiConfigOpts,
  })
  const server = httpServer(async (req,res)=>{
+  const pathname = (req.url || '/').split('?')[0]
+  if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/api/healthz') {
+   const body = JSON.stringify({
+    ok: true,
+    service: 'shuttle-legends-prod',
+    commit: process.env.RENDER_GIT_COMMIT || null,
+    uptimeSec: Math.round(process.uptime()),
+    ts: Date.now(),
+   })
+   res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store'})
+   res.end(req.method === 'HEAD' ? undefined : body)
+   return
+  }
+  if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/api/keep-alive-status') {
+   const body = JSON.stringify({
+    ok: true,
+    enabled: keepAliveState.enabled,
+    targetUrl: keepAliveState.targetUrl,
+    intervalSec: keepAliveState.intervalSec,
+    activeWindowGmt7: keepAliveState.activeWindowGmt7,
+    inActiveWindowNow: isKeepAliveWindowNow(),
+    commit: process.env.RENDER_GIT_COMMIT || null,
+    serverStartedAtHcmc: fmtHcmc(keepAliveState.startedAt),
+    uptimeSec: Math.round(process.uptime()),
+    pingCount: keepAliveState.pingCount,
+    lastPingAtHcmc: fmtHcmc(keepAliveState.lastPingAt),
+    lastHttpStatus: keepAliveState.lastHttpStatus,
+    lastLatencyMs: keepAliveState.lastLatencyMs,
+    lastRenderEdgeId: keepAliveState.lastRenderEdgeId,
+    lastError: keepAliveState.lastError,
+    recentPings: keepAliveState.recentPings,
+   }, null, 2)
+   res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store'})
+   res.end(req.method === 'HEAD' ? undefined : body)
+   return
+  }
   if (await aiConfig.handleHttp(req, res)) return
   staticRequest(req,res,product)
  })
@@ -355,5 +447,11 @@ if (process.argv[1] && realpathSync(process.argv[1]).toLowerCase() === realpathS
   const host = process.env.LAN_HOST || process.env.COMPUTERNAME || process.env.HOSTNAME || '0.0.0.0'
   console.log('Local  http://localhost:' + port + '/')
   console.log('LAN    http://' + host + ':' + port + '/')
+  if (process.env.KEEP_ALIVE_PROD !== '0' && (process.env.RENDER || process.env.KEEP_ALIVE_PROD === '1')) {
+   keepAliveState.enabled = true
+   setTimeout(runKeepAlivePing, 8_000).unref()
+   setInterval(runKeepAlivePing, keepAliveState.intervalSec * 1000).unref()
+   console.log('KeepAlive enabled -> ' + keepAliveState.targetUrl + ' every ' + keepAliveState.intervalSec + 's (06:00-02:00 GMT+7)')
+  }
  })
 }
