@@ -6,7 +6,7 @@ import {DASH_BALANCE} from './skill-balance.mjs'
 export const LESSONS=[
  ['Chào mừng','Chào bạn! Mình là Lyra. Cùng tập vài động tác để sẵn sàng thi đấu nhé!'],
  ['Di chuyển','Dùng {move} để chạy vào vòng vàng trên sân.'],
- ['Giao cầu','Ngắm ngang bằng {move}. Giữ {j} tích lực, thả để giao chéo sân.'],
+ ['Giao cầu','Bấm {j} để giao cầu qua lưới.'],
  ['Bỏ nhỏ','Chạm nhẹ {j} rồi thả. Đưa cầu rơi vào vòng vàng sát lưới nhé!'],
  ['Phông cầu','Giữ {j} để tích lực, rồi thả để đưa cầu tới vòng vàng cuối sân.'],
  ['Đập cầu','Giữ {k} để tích lực và thả khi cầu cao. Đập vào vòng vàng giữa sân nhé!'],
@@ -29,7 +29,7 @@ export class TutorialMatch extends Match{
   }
  }
  beginFeed(){
-  if(this.stage===2){this.server=0;this.state='ready';this.placeServe();this.event('serve',0);return}
+  if(this.stage===2){this.server=0;this.state='ready';this.event('serve',0);return}
   this.p[1].z=this.stage===4?-1.7:-5
   this.launch(1,'serve','good',0)
   const b=this.ball,x=this.stage===6?3.2:0,z=this.stage===3?2:4
@@ -50,7 +50,7 @@ export class TutorialMatch extends Match{
   if(this.state!=='ready'||!([null,null,4,4,4,5,4,6][this.stage]===k))return false
   if(this.stage===6&&(!this.dashed||this.quality(this.p[0])==='miss'))return false
   if(this.stage>=3&&this.quality(this.p[0])==='miss')return false
-  if(this.stage!==2)this.p[0].aim=[0,0];return super.press(i,k)
+  this.p[0].aim=[0,0];return super.press(i,k)
  }
  launch(i,type,q,charge,jStroke){super.launch(i,type,q,charge,jStroke);if(i===0){
    const b=this.ball;const t=Math.abs(b.sz)/(Math.abs(b.sz)+Math.abs(b.tz));b.arc=Math.max(b.arc,(1.85-b.sy*(1-t))/(4*t*(1-t)));this.state='flight'
@@ -76,9 +76,9 @@ export class TutorialMatch extends Match{
    else if(this.walkTo(p,{x:this.ball.x,z:this.ball.z},dt)){this.state='ready';p.aim=[0,0]}
    return
   }
-  this.move(p,...(this.stage===1||this.stage===2?dir:[0,0]),dt)
+  this.move(p,...(this.stage===1?dir:[0,0]),dt)
   if(this.stage===1&&Math.hypot(p.x-TARGETS[1].x,p.z-TARGETS[1].z)<TARGETS[1].r){this.state='pass';p.moving=false}
-  if(p.chargeInput){if(this.stage!==2)p.aim=[0,0];this.tickInput(0,dt)}
+  if(p.chargeInput){p.aim=[0,0];this.tickInput(0,dt)}
  }
 }
 

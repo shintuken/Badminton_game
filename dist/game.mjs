@@ -205,37 +205,12 @@ const scoreboard=new Scoreboard($('scoreboard'))
 const dashFeel=new DashFeel(playLayer)
 const smashFeel=new SmashFeel(playLayer)
 const models=[heroModel(0,0,false),heroModel(1,1,false)];models.forEach((m,i)=>{playLayer.add(m);m.position.set(0,0,i?-4:4);m.rotation.y=i?0:Math.PI});
-// The same bounds drive player movement, shuttle landing and the receiving overlay.
 const serviceZone=new T.Group()
-serviceZone.visible=false
 playLayer.add(serviceZone)
-const serveTint=new T.MeshBasicMaterial({color:0x53ffc0,transparent:true,opacity:.15,depthWrite:false})
-const serveEdge=new T.MeshBasicMaterial({color:0x78ffcc,transparent:true,opacity:.9,depthWrite:false})
-box(serviceZone,0,.11,0,1,.003,1,serveTint)
 for(const d of [-1,1]){
- box(serviceZone,0,.119,d*.5,1,.005,.007,serveEdge)
- box(serviceZone,d*.5,.119,0,.006,.005,1,serveEdge)
-}
-for(const mesh of serviceZone.children)mesh.castShadow=mesh.receiveShadow=false
-function serveColor(power){return power>=.9?0xff983e:power>.6?0xffda59:power>.3?0x70ffac:0x82e2ff}
-function updateServeOverlay(){
- serviceZone.visible=screen==='game'&&match.phase==='serve'&&!tape.playing&&match.usesServeRules?.()===true
- if(!serviceZone.visible)return
- const {minX,maxX,minZ,maxZ}=match.serveBox()
- serviceZone.position.set((minX+maxX)/2,0,(minZ+maxZ)/2)
- serviceZone.scale.set(maxX-minX,1,maxZ-minZ)
- if(mode==='duo'||!localControls(match.server)||flow.stage!=='live'||match.paused)return
- const target=match.serveTarget(),marker=aims[match.server]
- marker.visible=true
- marker.position.set(target.x,.16,target.z)
- marker.scale.setScalar(1.6)
- marker.material.color.setHex(serveColor(target.charge))
-}
-function hudPower(p){
- if(match?.phase==='serve'&&match.usesServeRules?.()){
-  return p?.i===match.server&&localControls(p.i)&&p.chargeInput?chargeFraction(p.chargeInput):null
- }
- return attackCharge(p,match?.phase)
+ const ink=new T.MeshBasicMaterial({color:0xffd064})
+ box(serviceZone,0,.117,d*.75,3.2,.012,.035,ink)
+ box(serviceZone,d*1.6,.117,0,.035,.012,1.5,ink)
 }
 
 const markers=[ring(playLayer,0,.12,4,.50,0x72caff),ring(playLayer,0,.12,-4,.50,0xffb27e)],aims=[ring(playLayer,0,.16,0,.2,0xffffff,.9),ring(playLayer,0,.16,0,.2,0xffffff,.9)],landing=ring(playLayer,0,.13,0,.38,0xffdc64),landing2=ring(playLayer,0,.13,0,.55,0xffdc64,.65);
@@ -1430,7 +1405,7 @@ function sendGuestInput(action,key){
 function applyGuestActions(){
  const p=match.p[1]
  for(const {action,key,dir,bonus} of remoteInputs){
-  if(dir.some(Boolean)||(match.phase==='serve'&&match.server===1))p.aim=dir
+  if(dir.some(Boolean))p.aim=dir
   if(action==='dash')match.dash(1,dir)
   else {
    pendingBonus=bonus
@@ -1442,11 +1417,7 @@ function applyGuestActions(){
 
 function captureState(){
  const {p,ball,holes,time,phase,server,set,rally,history,maxRally,wait}=match
- return {p:p.map(({h,pending,...player})=>{
-  // A guest may see its own serve input, never the host's unreleased aim or charge.
-  if(phase==='serve'&&server===0&&player.i===0){player.aim=[0,0];player.chargeInput=null}
-  return player
- }),ball,holes,time,phase,server,set,rally,history,maxRally,wait,
+ return {p:p.map(({h,pending,...player})=>player),ball,holes,time,phase,server,set,rally,history,maxRally,wait,
   flow:{stage:flow.stage,time:flow.time,winner:flow.winner,final:flow.final,reactionSeed:flow.reactionSeed},
   freeze,cinematic:cut?{i:cut.i,t:cut.t}:null}
 }
@@ -1573,7 +1544,7 @@ async function start(tutor=false){
   hitBufferBonus:session?(i=>i===1?pendingBonus:0):undefined,
  })
  match.lesson=lesson>=0
- if(mode==='training'){match.server=1;if(match.usesServeRules?.())match.placeServe();match.p[0].rage=100}
+ if(mode==='training'){match.server=1;match.p[0].rage=100}
  for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(models[i])}
  keys.clear();holds={}
  $('trainingMenu').hidden=true;$('mainMenu').hidden=true;$('lobby').hidden=true;$('hud').hidden=false
@@ -1891,12 +1862,8 @@ if(e.code.startsWith('Shift')){
 }
 for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;let k=settings.bindings[i].indexOf(e.code);if(k<0)continue;e.preventDefault();keys.add(e.code);if(e.repeat||cut)return;if(k>=4){let d=dirs()[i];if(isGuest())sendGuestInput('press',k);else{if(d.some(Boolean))match.p[i].aim=d;match.press(i,k)}}}
 });
-addEventListener('keyup',e=>{keys.delete(e.code);if(!match||match.paused||cut||tape.playing||flow.stage!=='live')return;for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;const k=settings.bindings[i].indexOf(e.code);if(k===4||k===5){if(isGuest())sendGuestInput('release',k);else releaseStroke(i,k)}}});
+addEventListener('keyup',e=>{keys.delete(e.code);if(!match||match.paused||cut||tape.playing||flow.stage!=='live')return;for(let i=0;i<2;i++){if(i===1&&mode!=='duo')continue;const k=settings.bindings[i].indexOf(e.code);if(k===4||k===5){if(isGuest())sendGuestInput('release',k);else match.release(i,k)}}});
 addEventListener('blur',()=>{clearControls();if(tape.playing)endReplay();if(match&&!match.paused&&match.phase!=='over')pause()});
-function releaseStroke(i,k){
- if(match.phase==='serve'&&i===match.server&&match.usesServeRules?.())match.p[i].aim=dirs()[i]
- match.release(i,k)
-}
 function directionFor(k){return [+keys.has(k[3])- +keys.has(k[1]),+keys.has(k[2])- +keys.has(k[0])]}
 let touchDirection=[0,0]
 function dirs(){const d=settings.bindings.map(directionFor);if(touchDirection.some(Boolean))d[0]=touchDirection.slice();return d}
@@ -1911,7 +1878,7 @@ const mobileControls=mountMobileControls({
   if(isGuest())sendGuestInput('press',k)
   else{if(d.some(Boolean))match.p[0].aim=d;match.press(0,k)}
  },
- release:action=>{if(!touchAllowed()||!['clear','smash'].includes(action))return;const k=touchKey[action];if(isGuest())sendGuestInput('release',k);else releaseStroke(0,k)},
+ release:action=>{if(!touchAllowed()||!['clear','smash'].includes(action))return;const k=touchKey[action];if(isGuest())sendGuestInput('release',k);else match.release(0,k)},
  cancel:()=>{if(!match)return;if(isGuest())sendGuestInput('cancel');else match.cancelInput(0)},
  advance:()=>{if(mobileControls.enabled&&mobileTutorialAdvance(lesson,match?.state)){if(tutorialAdvanceAllowed())nextLesson();return}if(match&&flow.stage==='celebration'){if(mode==='online')online.skipFlow();if(!isGuest())present(0,true)}}
 })
@@ -1920,7 +1887,7 @@ function tutorialAdvanceAllowed(){return !!match&&screen==='game'&&lesson>=0&&!s
 function syncMobile(){
  const p=match?.p[localSlot()],tutorialLabel=mobileTutorialAdvance(lesson,match?.state),tutorialNext=tutorialAdvanceAllowed()
  mobileControls.sync({matchActive:!!match&&screen==='game',matchVisible:!!match&&screen==='game'&&mode!=='duo'&&$('modal').hidden&&!reconnectUntil&&!tape.playing,
- canPlay:touchAllowed()&&!tutorialLabel,canAdvance:tutorialNext||!!match&&flow.stage==='celebration'&&!match.paused&&!cut&&$('matchMenuToggle').getAttribute('aria-expanded')!=='true',tutorialAdvanceLabel:tutorialNext?tutorialLabel:null,rage:p?.rage,charges:p?.charges,dashMax:DASH_BALANCE.maxCharges,recharge:p?.recharge,dashCooldown:DASH_BALANCE.cooldown,auto:p?.id===1,chargeKey:p?.chargeInput?.key,chargePower:hudPower(p),highlight:mobileTutorialAction(lesson,match?.state,match?.dashed)})
+ canPlay:touchAllowed()&&!tutorialLabel,canAdvance:tutorialNext||!!match&&flow.stage==='celebration'&&!match.paused&&!cut&&$('matchMenuToggle').getAttribute('aria-expanded')!=='true',tutorialAdvanceLabel:tutorialNext?tutorialLabel:null,rage:p?.rage,charges:p?.charges,dashMax:DASH_BALANCE.maxCharges,recharge:p?.recharge,dashCooldown:DASH_BALANCE.cooldown,auto:p?.id===1,chargeKey:p?.chargeInput?.key,chargePower:attackCharge(p,match?.phase),highlight:mobileTutorialAction(lesson,match?.state,match?.dashed)})
 }
 if(!inviteCode&&!new URLSearchParams(location.search).has('art-review')&&!new URLSearchParams(location.search).has('defense-review')&&!new URLSearchParams(location.search).has('dive-review'))showMain();else {$('mainMenu').hidden=true;selectUI();}let last=performance.now(),hudTick=0;
 document.addEventListener('sl-initial-ready',scheduleWarm);document.addEventListener('visibilitychange',scheduleWarm);
@@ -1929,13 +1896,13 @@ function updateChargeHUD(){
  let cameraReady=false;
  if(!mobileDevice){camera.updateMatrixWorld();cameraReady=true;}
  for(let i=0;i<2;i++){
-  const el=chargeNodes[i],p=match?.p[i],power=hudPower(p),serving=match.phase==='serve';
-  const show=power!==null&&screen==='game'&&(serving||match.phase==='rally')&&!match.paused&&!cut&&!tape.playing;
+  const el=chargeNodes[i],p=match?.p[i],power=attackCharge(p,match?.phase);
+  const show=power!==null&&screen==='game'&&match.phase==='rally'&&!match.paused&&!cut&&!tape.playing;
   el.hidden=!show;if(!show)continue;
   if(!cameraReady){camera.updateMatrixWorld();cameraReady=true;}
-  el.classList.toggle('max',!serving&&power===1);el.classList.toggle('soft',!!settings.softFlash);
+  el.classList.toggle('max',power===1);el.classList.toggle('soft',!!settings.softFlash);
   el.style.setProperty('--progress',(power*ATTACK_ARC_DEGREES)+'deg');
-  el.style.setProperty('--charge-color',hex(serving?serveColor(power):p.h.color));
+  el.style.setProperty('--charge-color',hex(p.h.color));
   const height=models[i]?.userData.glb?.root.visible?(p.id===3?1.76:1.68):1.75;
   chargeProjection.set(p.x,height*(mobileControls.enabled?1.12:1),p.z).project(camera);
   chargeTop.set(p.x,0,p.z).project(camera);
@@ -1960,6 +1927,8 @@ if(reconnectUntil){
  return
 }
 if(!match){if(camera.zoom!==1){camera.zoom=1;camera.updateProjectionMatrix()}chargeNodes.forEach(el=>el.hidden=true);return}
+serviceZone.visible=match.phase==='serve'&&!tape.playing
+serviceZone.position.z=match.server?-4:4
 const focusZoom=mobileControls.enabled&&screen==='game'&&camera.aspect>1&&!cut&&!tape.playing&&!['celebration','result'].includes(flow.stage)?Math.min(HUD_CONFIG.cameraScale,camera.aspect/1.35):1;
 if(camera.zoom!==focusZoom){camera.zoom=focusZoom;camera.updateProjectionMatrix()}
 const showing=showFrame(dt,now)
@@ -2018,7 +1987,6 @@ if(v&&!v.hidden)v.style.transform=''
 }else playLayer.position.set(0,0,0)
 $('message').textContent=!cut&&!tape.playing&&now<noticeUntil?notices:''
 if(!match.paused)stadium.update(now/1000,dt)
-updateServeOverlay()
 if(!tape.playing)drawCraters();renderer.render(scene,camera);updateChargeHUD();if(!tape.playing)renderFlash()
 }
 // Cinematic-only elemental geometry. Never affects shuttle physics.
@@ -2113,7 +2081,7 @@ if(new URLSearchParams(location.search).has('celebration-review')||new URLSearch
    await Promise.all(next.map(m=>m.userData.glbReady))
    for(let i=0;i<2;i++){playLayer.remove(models[i]);models[i]=next[i];playLayer.add(next[i]);models[i].visible=true}
    match=new Match(picks,'duo','normal',event,{width:1.45,rng:seededRandom(47)})
-   match.p[0].score=seed;match.p[1].score=6;match.server=0;match.placeServe();accumulator=0;freeze=0
+   match.p[0].score=seed;match.p[1].score=6;match.server=0;accumulator=0;freeze=0
    let serveAge=0
    qaDriver=()=>{
     if(match.phase==='serve'){

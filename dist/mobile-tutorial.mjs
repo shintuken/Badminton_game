@@ -8,7 +8,7 @@ export function mobileTutorialAdvance(lesson,state){
 }
 const readyPrompts={
  1:'Dùng {move} đến vòng vàng.',
- 2:'Ngắm bằng {move}, giữ {j} rồi thả để giao chéo.',
+ 2:'Chạm {j} để giao cầu.',
  3:'Chạm nhanh {j} để bỏ nhỏ vào vòng vàng.',
  4:'Giữ {j} rồi thả để phông cuối sân.',
  5:'Giữ {k} rồi thả để đập vào vòng vàng.',
