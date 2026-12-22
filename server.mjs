@@ -10,7 +10,7 @@ const root = realpathSync(fileURLToPath(new URL('./dist/', import.meta.url)))
 const mime = {
  '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css',
  '.jpg':'image/jpeg', '.webp':'image/webp', '.png':'image/png', '.glb':'model/gltf-binary', '.ogg':'audio/ogg',
- '.wav':'audio/wav', '.mp3':'audio/mpeg', '.json':'application/json',
+ '.wav':'audio/wav', '.mp3':'audio/mpeg', '.json':'application/json', '.txt':'text/plain; charset=utf-8',
 }
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const graceMs = 15000
