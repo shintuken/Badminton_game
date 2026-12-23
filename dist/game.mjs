@@ -143,7 +143,7 @@ const SMASH_RANGE=[1.38,2.10]
 const GLB_HEROES={
  ...heroes.map(h=>({url:'models/'+h.name.toLowerCase()+'.glb',height:1.68,rimColor:h.color,yaw:0,optional:true,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE})),
  0:{url:'models/lyra.glb',height:1.66,rimColor:0x74d9ff,yaw:0,racketColor:0x74d9ff,reverseGrip:true,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
- 1:{url:'models/kael.glb',height:1.68,rimColor:0xff7043,yaw:0,racketColor:0xff7846,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
+ 1:{url:'models/kael.glb',height:1.68,rimColor:0xff7043,yaw:0,racketColor:0xff7846,companion:[...SHARED_COMPANIONS,{url:'models/kael_smash_v02.glb',names:['ANM_Smash_v02'],hipScale:1},{url:'models/kael_drive_v01.glb',names:['ANM_Drive_Forehand_v01'],hipScale:1},{url:'models/kael_combat_idle_v01.glb',names:['ANM_CombatIdle_v01'],hipScale:1}],smashRange:SMASH_RANGE},
  2:{url:'models/zephyr.glb',height:1.68,rimColor:0x66ffd8,yaw:0,racketColor:0x6df6c3,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  3:{url:'models/titan.glb',height:1.76,rimColor:0xffc36b,yaw:0,racketColor:0xffc36b,companion:SHARED_COMPANIONS,smashRange:SMASH_RANGE},
  4:{url:'models/volt.glb?v=rig2',height:1.68,rimColor:0xd088ff,yaw:0,racketColor:0xd088ff,companion:[...SHARED_COMPANIONS,{url:'models/win_set_volt_anim.glb',names:['Win_Set_Volt'],hipScale:1}],smashRange:SMASH_RANGE}}
@@ -189,7 +189,7 @@ function heroModel(id,slot=0,load=true){
     glb.mixer=new T.AnimationMixer(glb.root)
     glb.actions=Object.fromEntries(glb.clips.map(c=>{
      const act=glb.mixer.clipAction(c).setEffectiveWeight(0)
-     if(c.name==='smash'||c.name==='Win_Set_Volt'||DIVE_DIRECTIONS.includes(c.name)){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true}
+     if(c.name==='smash'||c.name==='ANM_Smash_v02'||c.name==='ANM_Drive_Forehand_v01'||c.name==='Win_Set_Volt'||DIVE_DIRECTIONS.includes(c.name)){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true}
      return [c.name,act]
     }))
     glb.samples=Object.values(glb.bones).map(b=>[b,b.quaternion.clone()])
@@ -786,8 +786,14 @@ function updateHero(i,dt,time){
    const dive=rescueDive?Math.sin(Math.PI*Math.min(1,1-p.diving/match.lab.diveAnimation))*.95:urgentSave?1:0
    const sprintDash=dash&&!urgentSave?1:0
      const clip=reacting&&glb.mixer?emotionClip(Object.keys(glb.actions),p.id,reaction.kind,reaction.tier):null
-   const smashClip=strong&&!reacting&&glb.actions?.smash?1:0
-   const smashPose=smashClip?smashMotion(age):null
+   const customSmash=strong&&!reacting&&p.id===1&&glb.actions?.ANM_Smash_v02?1:0
+   const customDrive=hit&&!strong&&!reacting&&p.last==='drive'&&p.id===1&&glb.actions?.ANM_Drive_Forehand_v01?1:0
+   const smashClip=customSmash||(strong&&!reacting&&glb.actions?.smash?1:0)
+   const strokeClip=smashClip||customDrive
+   const kaelU=Math.min(1,Math.max(0,age/.34))
+   const kaelSmashProg=kaelU<.22?.30+(kaelU/.22)*.18:kaelU<.44?.48+((kaelU-.22)/.22)*.06:.54+((kaelU-.44)/.56)*.46
+   const kaelDriveProg=kaelU<.20?.25+(kaelU/.20)*.19:kaelU<.42?.44+((kaelU-.20)/.22)*.08:.52+((kaelU-.42)/.58)*.48
+   const smashPose=customSmash?{progress:kaelSmashProg,crouch:0,twist:0}:customDrive?{progress:kaelDriveProg,crouch:0,twist:0}:smashClip?smashMotion(age):null
    const wonPoint=winning&&!clip?1:0
    const lostPoint=reacting&&!winning&&!clip?1:0
    // Split Idle into two authentic badminton stances:
@@ -798,33 +804,34 @@ function updateHero(i,dt,time){
 
    // Smooth directional yaw (Mario Tennis GBA style): upright lateral strafe and zero-flip backpedal
    const running=run>.16&&!hit&&!dive&&!reacting&&(!motionAllowed||motion.moving)
+   const customIdle=isReadyIdle>0&&!running&&!hit&&!dive&&!reacting&&p.id===1&&glb.actions?.ANM_CombatIdle_v01?1:0
    const {baseYaw,yawDiff,uz}=smoothBodyYaw(m,p,t,i,running,moving&&!readyWind,isServeIdle*.24,dt,motionAllowed?motion:null)
    const fwdRun=running?Math.max(0,uz):0
    const backRun=running&&uz<-.22?Math.min(1,(-uz-.22)/.5):0
    if(glb.mixer){
     const strafeOrBack=backRun>.35||(!p.dash&&(run<.55||Math.abs(uz)<.38))
     const moveClip=glb.actions.walk&&(strafeOrBack||!glb.actions.run)?'walk':'run'
-    const gait=running&&motionAllowed&&!smashClip&&!clip?gaitProgress(motion):null
-    animateGLB(glb,dt,clip||(smashClip?'smash':running?moveClip:isServeIdle?'wait':'idle'),run,reacting?Math.min(.96,reaction.age/reaction.duration):smashPose?.progress??gait,running&&backRun>.35)
-    const stance=reacting||running||smashClip?0:isServeIdle?.78:.84
+    const gait=running&&motionAllowed&&!strokeClip&&!clip?gaitProgress(motion):null
+    animateGLB(glb,dt,clip||(customSmash?'ANM_Smash_v02':customDrive?'ANM_Drive_Forehand_v01':smashClip?'smash':running?moveClip:isServeIdle?'wait':customIdle?'ANM_CombatIdle_v01':'idle'),run,reacting?Math.min(.96,reaction.age/reaction.duration):smashPose?.progress??gait,running&&backRun>.35)
+    const stance=reacting||running||strokeClip||customIdle?0:isServeIdle?.78:.84
     t.stance=(t.stance??stance)+(stance-(t.stance??stance))*smooth
    }
 
    const winHop=wonPoint?Math.abs(Math.sin(time*8.5))*.24:0
-   const jump=(low?0:strike)*(1-.92*dw)*(smashClip?.16:strong?.50:.24)+Math.abs(step)*(glb.mixer?0:.072)*run*(1-dive)+.025*sprintDash+winHop
+   const jump=(low?0:strike)*(1-.92*dw)*(customSmash||customDrive?0:smashClip?.16:strong?.50:.24)+Math.abs(step)*(glb.mixer?0:.072)*run*(1-dive)+.025*sprintDash+winHop
    const side=(p.i?1:-1)*(p.dx||0)
    // Subtle breathing scale on idle (calm up/down chest rhythm, no bouncy hopping)
    const sx=1+.08*sprintDash+.16*dive+.08*follow-.06*strike+(breath*.012*idle*(1-reacting))
    const sy=1-.08*sprintDash-.18*dive-.08*follow+.10*strike-(breath*.014*idle*(1-reacting))
-   const crouchDrop=.045*isReadyIdle-.057*isServeIdle+(smashPose?.crouch??0)+(motionAllowed?MF.brakeDrop*motion.brake+MF.chargeDrop*motion.charge:0)+(defense?.drop||0)*dw
+   const crouchDrop=(customIdle?0:.045*isReadyIdle)-.057*isServeIdle+(smashPose?.crouch??0)+(motionAllowed?MF.brakeDrop*motion.brake+MF.chargeDrop*motion.charge:0)+(defense?.drop||0)*dw
    const courtY=.074
    glb.root.position.set(0,courtY+Math.max(0,jump)-crouchDrop-.025*(low?strike:0),.08*sprintDash*fwdRun+.22*dive+.08*(low?strike:0))
    const movingLean=motionAllowed&&!smashClip?(MF.travelLean+MF.startLean*motion.start)*motion.leanZ*(i?1:-1):0
    const turnLean=motionAllowed&&!smashClip?(MF.travelLean*motion.leanX*(i?1:-1)+MF.turnLean*motion.turn*motion.turnSign):0
-   const pitch=(defense?.pitch||0)*dw+movingLean+(motionAllowed?.07*motion.brake+.07*motion.charge:0)+(glb.mixer?0:.07*run*fwdRun*(1-dive))+.08*sprintDash*fwdRun+.37*dive+.10*(low?strike:0)-.22*(strong&&!smashClip?strike:0)+(glb.mixer?0:.18)*lostPoint
+   const pitch=customDrive?0:(defense?.pitch||0)*dw+movingLean+(motionAllowed?.07*motion.brake+.07*motion.charge:0)+(glb.mixer?0:.07*run*fwdRun*(1-dive))+.08*sprintDash*fwdRun+.37*dive+.10*(low?strike:0)-.22*(strong&&!smashClip?strike:0)+(glb.mixer?0:.18)*lostPoint
    const poseWind=idleChargeStance(p,match.phase)?0:t.wind||0
-   const twist=smashClip?smashPose.twist:bh?(.42*poseWind-(strong?1.05:.65*finish)*follow):(-.52*poseWind+(strong?1.15:.68*finish)*follow)
-   const roll=(defense?.roll||0)*dw*ds-turnLean-.08*side*run*(1-dive)-.12*(low||smashClip?0:strike)*(bh?-1:1)+.05*Math.sin(time*5+p.id)*wonPoint
+   const twist=strokeClip?smashPose.twist:bh?(.42*poseWind-(strong?1.05:.65*finish)*follow):(-.52*poseWind+(strong?1.15:.68*finish)*follow)
+   const roll=customDrive?0:(defense?.roll||0)*dw*ds-turnLean-.08*side*run*(1-dive)-.12*(low||smashClip?0:strike)*(bh?-1:1)+.05*Math.sin(time*5+p.id)*wonPoint
    glb.root.rotation.set(pitch,twist+.08*step*run*fwdRun*(1-dive),roll)
    glb.root.scale.set(sx,sy,sx)
 
@@ -834,7 +841,7 @@ function updateHero(i,dt,time){
      const delta=boneDelta.setFromEuler(boneEuler.set(rx,ry,rz,'XYZ'))
      if(undoThigh)delta.multiply(thighDelta.setFromAxisAngle(axisX,-undoThigh))
      const lower=/Hips|Leg|Foot/.test(name)
-     const weight=glb.mixer?Math.max(t.stance,dive,lostPoint,wonPoint,lower?dw*.85:0,lower||smashClip?0:Math.max(hit?1:0,t.wind||0)*(1-lostPoint)):1
+     const weight=glb.mixer?Math.max(t.stance,dive,lostPoint,wonPoint,lower&&!customDrive?dw*.85:0,lower||strokeClip?0:Math.max(hit?1:0,t.wind||0)*(1-lostPoint)):1
      if(!weight)return
      const target=thighDelta.copy(r.q).multiply(r.invBindQ).multiply(delta).multiply(r.bindQ).normalize()
      bBone.quaternion.slerp(target,weight)
@@ -886,8 +893,8 @@ function updateHero(i,dt,time){
    }else if(reaction?.kind==='tension'&&!hit&&!run&&!p.dash){
     glb.root.rotation.x+=.035
    }
-   if(defense)aimDefenseRacket(glb,playLayer,b,defense)
-   if(glb.mixer&&glb.bones)applyPlant(glb,motion,motionAllowed&&!smashClip&&!tape.playing,dt)
+   if(defense&&!customDrive)aimDefenseRacket(glb,playLayer,b,defense)
+   if(glb.mixer&&glb.bones)applyPlant(glb,motion,motionAllowed&&!strokeClip&&!tape.playing,dt)
    const power=attackCharge(p,match.phase),pulse=settings.effects?chargeGlow(p,match.phase,time,settings.softFlash):0
    const ragePulse=p.rage>=100?.26+.14*Math.sin(time*7):0
    for(const mat of glb.materials){if(!mat.emissive)continue;mat.emissive.setHex(power===1&&pulse>0?0xffe9a7:p.h.color);mat.emissiveIntensity=Math.max(ragePulse,pulse)}
