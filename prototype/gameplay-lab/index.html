@@ -1,0 +1,155 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Shuttle Legends · Gameplay Lab V2</title><style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#0c111b;color:#e8f1f4;font:15px system-ui,sans-serif}button,input{font:inherit}button{cursor:pointer;color:inherit;border:1px solid #384551;background:#202c39;border-radius:10px;padding:11px 15px;font-weight:650;touch-action:none}button:active{background:#345961}button:focus-visible{outline:2px solid #78e1b1}header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:16px 24px;border-bottom:1px solid #263341;gap:10px}h1{margin:0;font-size:23px;letter-spacing:-.8px}h1 span{color:#7de8b7}header p{margin:5px 0;color:#9fadb8;font-size:13px}.modes{display:flex;gap:6px}.modes button[aria-pressed=true]{background:#80e9b8;color:#102a22;border-color:#80e9b8}.wrap{max-width:1450px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:16px}.arena{position:relative;background:#101c23;border:1px solid #354450;border-radius:16px;overflow:hidden}canvas{display:block;width:100%;height:auto;aspect-ratio: 16/10;touch-action:none}.top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}.status,.stat{background:#0c1622df;border:1px solid #42525d;border-radius:10px;padding:9px 12px;box-shadow:0 4px 12px #0003}.status strong{display:block;color:#8cf0c3;font-size:14px}.status small{color:#c5d4d9}.stat{font-size:13px}.stat b{color:#ffd86c}.bottom{padding:12px 16px;background:#121e29;border-top:1px solid #34434c}.bar{height:12px;border-radius:10px;background:#34404b;overflow:hidden;margin:7px 0}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7de8b7,#f0d66c,#ff9d55);transition:width .035s}.row{display:flex;justify-content:space-between;gap:8px;align-items:center}.hint{color:#afbfc9;font-size:14px;line-height:1.5;margin:8px 0 0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions button{flex:1}.panel{background:#131e2a;border:1px solid #2a3744;border-radius:16px;padding:18px}.panel h2{font-size:17px;margin:0 0 12px}.panel h3{margin:21px 0 8px;font-size:14px;color:#b8c9d0}.setting{margin:17px 0}.setting label{display:flex;justify-content:space-between;gap:10px;color:#d8e1e6}.setting output{font-weight:700;color:#8ceac1}.setting input{width:100%;accent-color:#7de8b7;margin:9px 0 0}.checks label{display:flex;gap:8px;align-items:center;margin:12px 0}.checks input{accent-color:#76e2b2;width:18px;height:18px}.result{padding:14px;border:1px solid #394958;border-radius:12px;background:#0d1824;min-height:74px;font-size:14px;line-height:1.5}.controls{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px;touch-action:none}.stick{width:112px;height:112px;border-radius:50%;background:radial-gradient(circle,#314351 0 25%,#25323d 26% 65%,#50626b 66% 68%,#202f39 69%);position:relative;touch-action:none;flex:none;user-select:none}.stick:before{content:'✥';position:absolute;inset:0;display:grid;place-items:center;color:#7d9aab;font-size:90px;opacity:.28}.knob{position:absolute;left:calc(50% - 22px);top:calc(50% - 22px);width:44px;height:44px;border-radius:50%;background:#9ab8c3;border:2px solid #d2e4e8;box-shadow:0 6px 10px #0006;pointer-events:none}.serve{width:122px;height:102px;border-radius:26px;background:#78e3b1;color:#102d24;font-size:18px;border:2px solid #b9f8d8;box-shadow:0 5px 0 #317f61;user-select:none}.serve:active,.serve.held{background:#ffd86c;border-color:#ffe3a1;box-shadow:0 2px 0 #8e7138;transform:translateY(3px)}.serve span{display:block;font-size:12px;font-weight:550;margin-top:4px}.key{display:inline-block;background:#243341;border:1px solid #47535a;border-radius:5px;padding:2px 6px;color:#fff;font-weight:700;font-size:13px}.controls p{margin:0;text-align:center;color:#9facb6;font-size:13px}.compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.compare div{font-size:12px;background:#0e1923;border:1px solid #34434d;border-radius:8px;padding:9px;line-height:1.5}.compare b{display:block;color:#8ceac1;font-size:14px}.panel .foot{color:#91a4b0;font-size:13px;margin-top:15px;line-height:1.5}
+@media(max-width:850px){header{padding:12px 14px}h1{font-size:19px}.wrap{grid-template-columns:1fr;padding:8px;gap:8px}.panel{padding:14px}.top{top:7px;left:7px;right:7px}.status,.stat{padding:7px 9px}.status small{font-size:11px}.status strong{font-size:12px}.stat{font-size:11px}.bottom{padding:10px 12px}.stick{width:94px;height:94px}.serve{height:85px;width:105px}.controls{margin-top:8px}.hint{font-size:13px}}@media(max-height:580px) and (orientation:landscape){header{padding:6px 12px}header p{display:none}.wrap{grid-template-columns:minmax(0,1fr) 250px;gap:8px;padding:7px}.arena canvas{aspect-ratio:16/8;max-height:calc(100dvh - 145px)}.controls{position:absolute;bottom:12px;left:12px;right:12px;pointer-events:none}.controls>*{pointer-events:auto}.controls p{display:none}.bottom{padding:7px}.bottom .hint{display:none}.actions{margin-top:5px;gap:4px}.actions button{padding:5px 7px;font-size:12px}.panel{max-height:calc(100dvh - 65px);overflow:auto}.stick{width:82px;height:82px;opacity:.9}.serve{width:90px;height:78px;opacity:.95}}
+.shotButtons{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}.extraShot{width:78px;min-height:56px;padding:5px;font-size:12px}.extraShot small{display:block;color:#aabbc6}.extraShot:disabled{opacity:.35;cursor:default}.extraShot.held{background:#896b3e}.serve:disabled{opacity:.5}.panel h3{border-top:1px solid #34434d;padding-top:12px}@media(max-width:600px){.controls p{display:none}.extraShot{width:60px;min-height:45px}.shotButtons{gap:4px}.serve{width:78px;height:76px;font-size:14px}}@media(max-height:580px) and (orientation:landscape){.extraShot{width:63px;min-height:45px}.shotButtons{gap:4px}}</style></head><body><header><div><h1>SHUTTLE LEGENDS <span>· GAMEPLAY LAB V2</span></h1><p>Prototype độc lập · Giao cầu & rally</p></div><div class="modes" aria-label="Chế độ giao"><button id="pa1" aria-pressed="false">PA1 · Cũ</button><button id="pa2" aria-pressed="true">PA2 · Mới</button></div></header><main class="wrap"><section class="arena"><canvas id="court" width="960" height="600" aria-label="Sân cầu lông và quỹ đạo cầu"></canvas><div class="top"><div class="status"><strong id="phase">CHUẨN BỊ</strong><small id="phaseHint">Di chuyển để chọn vị trí giao</small></div><div class="stat">P1 <b id="pScore">0</b> : <b id="bScore">0</b> BOT<br>Rally <b id="rally">0</b> · Kỷ lục <b id="best">0</b><br>Lượt giao <b id="attempts">0</b> · Bot trả <b id="returns">0</b><br><span id="side">Ô phải</span></div></div><div class="bottom"><div class="row"><b id="chargeLabel">Lực giao</b><b id="power">0%</b><span id="flightTime">—</span></div><div class="bar"><i id="powerBar"></i></div><div class="controls"><div class="stick" id="stick" role="application" aria-label="Joystick di chuyển hoặc ngắm"><div class="knob" id="knob"></div></div><p><span class="key">W A S D</span> hoặc <span class="key">↑ ↓ ← →</span><br><span class="key">J</span> giao / phông / bỏ nhỏ · <span class="key">H</span> drive<br><span class="key">K</span> smash · giữ & thả gần cầu</p><div class="shotButtons"><button id="drive" class="extraShot" disabled>DRIVE <small>H</small></button><button class="serve" id="serve">GIAO<span>Giữ · thả</span></button><button id="smash" class="extraShot" disabled>SMASH <small>K</small></button></div></div><p class="hint" id="hint">PA2: chọn vị trí trước, giữ J để khóa chân; dùng 4 hướng để ngắm, thả J để giao.</p><div class="actions"><button id="next">Tập lại (R)</button><button id="switch">Đổi ô chẵn/lẻ</button><button id="reset">Reset điểm</button></div></div></section><aside class="panel"><h2>Thông số thử nghiệm</h2><div class="setting"><label for="charge">Thời gian tích đầy <output id="chargeO">0,8 s</output></label><input id="charge" type="range" min="0.3" max="1.5" step=".1" value=".8"></div><div class="setting"><label for="move">Tốc độ di chuyển <output id="moveO">3,8 m/s</output></label><input id="move" type="range" min="1" max="6" step=".2" value="3.8"></div><div class="setting"><label for="aim">Tốc độ ngắm <output id="aimO">4,5 m/s</output></label><input id="aim" type="range" min="1" max="8" step=".5" value="4.5"></div><div class="setting"><label for="speed">Tác động lực lên tốc độ <output id="speedO">35%</output></label><input id="speed" type="range" min="0" max="60" step="5" value="35"></div><div class="setting"><label for="bot">Tốc độ Bot <output id="botO">3,2 m/s</output></label><input id="bot" type="range" min="0" max="6" step=".2" value="3.2"></div><h3>Rally & Bot</h3><div id="rallySettings"></div><div class="checks"><label><input type="checkbox" id="trajectory" checked> VFX quỹ đạo & điểm rơi</label><label><input type="checkbox" id="botOn" checked> Bot di chuyển & đánh trả</label></div><button id="defaults" style="width:100%">Khôi phục thông số</button><h3>Kết quả lượt gần nhất</h3><div class="result" id="result" aria-live="polite">Giao cầu rồi chạy đến điểm đón cầu. Giữ J/H/K và thả khi cầu trong tầm.</div><div class="compare"><div><b>PA1</b>Đứng yên<br>Lực đổi độ sâu</div><div><b>PA2</b>Đi lại trước khi giữ<br>Ngắm 4 hướng · lực đổi tốc độ</div></div><p class="foot">Mô phỏng 3D giả lập; P1 luôn giao để luyện tập. Thông số Lab độc lập, không phải cân bằng Main/Staging. Mỗi cú mới dùng thông số hiện tại.</p></aside></main><script>
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
+function bounds(odd){return odd?{minX:.22,maxX:2.50,minZ:-6.45,maxZ:-2.20}:{minX:-2.50,maxX:-.22,minZ:-6.45,maxZ:-2.20}}
+function flight(from,to,power,mode,speed){
+  const distance=Math.hypot(to.x-from.x,to.z-from.z),netT=from.z/(from.z-to.z),releaseY=1.20
+  const minArc=(1.67-releaseY*(1-netT))/(4*netT*(1-netT))
+  const arc=mode==='PA1'?Math.max(minArc,1.22+2.05*power):Math.max(minArc+.14,1.2+(Math.abs(to.z)-2.2)/4.25*.9-power*.45)
+  const duration=mode==='PA1'?1.03+.72*power+.033*distance:Math.max(.42,(.67+.087*distance)*(1-speed*power))
+  return {from:{...from},to:{...to},arc,duration,releaseY}
+}
+function pointAt(f,t){return {x:f.from.x+(f.to.x-f.from.x)*t,z:f.from.z+(f.to.z-f.from.z)*t,y:f.releaseY*(1-t)+4*f.arc*t*(1-t)}}
+
+const $=id=>document.getElementById(id),canvas=$('court'),ctx=canvas.getContext('2d')
+// Original Serve Lab geometry and flight() retained above. Rally uses exact contact coordinates.
+const rallyConfig=[
+ ['reach','Tầm đánh P1',.6,2.2,.1,1.3,' m'],
+ ['botReach','Tầm đánh Bot',.5,2,.1,1.25,' m'],
+ ['reaction','Phản ứng Bot',0,750,25,120,' ms'],
+ ['spread','Độ điều hướng Bot',0,100,5,25,'%'],
+ ['clearTime','Thời gian phông',.65,2.4,.05,1.65,' s'],
+ ['dropTime','Thời gian bỏ nhỏ',.5,1.8,.05,1.10,' s'],
+ ['driveTime','Thời gian drive',.4,1.5,.05,.85,' s'],
+ ['smashTime','Thời gian smash',.3,1.3,.05,.65,' s'],
+ ['buffer','Đệm timing đánh',0,350,25,150,' ms']
+]
+$('rallySettings').innerHTML=rallyConfig.map(([id,label,min,max,step,value])=>'<div class="setting"><label for="'+id+'">'+label+' <output id="'+id+'O"></output></label><input id="'+id+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"></div>').join('')
+let mode='PA2',odd=false,phase='ready',p,bot,aim,power=0,shot=null,elapsed=0,attempts=0,returns=0,lastResult='',auto=0,held=false,stick=[0,0],stickId=null,serveId=null,keys=new Set(),last=performance.now(),path=null,land=null,chargeStarted=0
+let pScore=0,bScore=0,rally=0,best=0,chargeKind='j',pending=null,heldKey=null,lastAim=[0,0],serial=0
+const num=id=>Number($(id).value)
+const setHeld=(v)=>{held=v;for(let id of ['serve','drive','smash'])$(id).classList.toggle('held',v&&id===({j:'serve',h:'drive',k:'smash'}[chargeKind]))}
+function resetPoint(){phase='ready';setHeld(false);heldKey=null;pending=null;power=0;shot=null;elapsed=0;path=null;land=null;auto=0;rally=0;p={x:odd?-1.52:1.52,z:4.3};let b=bounds(odd);bot={x:(b.minX+b.maxX)/2,z:-4.3};aim={...bot};lastAim=[0,0]}
+function fullReset(){attempts=returns=pScore=bScore=best=serial=0;odd=false;$('result').textContent='Giao cầu rồi chạy đến điểm đón cầu. Giữ J/H/K và thả khi cầu trong tầm.';resetPoint();updateUI()}
+function setMode(m){mode=m;resetPoint();$('pa1').setAttribute('aria-pressed',String(m==='PA1'));$('pa2').setAttribute('aria-pressed',String(m==='PA2'));$('hint').textContent=m==='PA1'?'PA1: đứng yên khi giao, lực cao rơi sâu. Sau giao: tự do chạy và đánh trả.':'PA2: chọn vị trí, giữ J khóa chân, ngắm 4 hướng rồi thả. Sau giao: tự do di chuyển.';updateUI()}
+function direction(){let x=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),z=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);if(Math.hypot(...stick)>.08)[x,z]=stick;let n=Math.max(1,Math.hypot(x,z));return [x/n,z/n]}
+function begin(kind='j'){if(held)return false;if(phase==='done')return false;if(phase==='ready'){if(kind!=='j')return false;phase='aim'}else if(phase!=='flight')return false;chargeKind=kind;setHeld(true);power=0;chargeStarted=performance.now();lastAim=direction();updateUI();return true}
+function getTarget(){let b=bounds(odd);return {x:clamp(aim.x,b.minX,b.maxX),z:mode==='PA1'?b.maxZ+(b.minZ-b.maxZ)*power:clamp(aim.z,b.minZ,b.maxZ)}}
+function preview(){return flight(p,getTarget(),power,mode,num('speed')/100)}
+function launch(f,owner,kind){shot={...f,owner,kind,serial:++serial};path=shot;elapsed=0;phase='flight';pending=null;rally++;best=Math.max(best,rally)}
+function returnFlight(q,target,kind,force){
+ const releaseY=q.y,netT=q.z/(q.z-target.z),minArc=(1.72-releaseY*(1-netT))/(4*netT*(1-netT))
+ const arc=Math.max(minArc+.10,{clear:2.7,drop:1.15,drive:.55,smash:.30}[kind])
+ const duration=num(kind+'Time')*(1.12-.22*force)
+ return {from:{x:q.x,z:q.z},to:target,arc,duration,releaseY}
+}
+function inReach(q,actor,reach,kind='j'){return q.z*(actor===p?1:-1)>.30&&q.y>=.30&&q.y<=(kind==='k'?3.4:3.15)&&Math.hypot(q.x-actor.x,q.z-actor.z)<=reach}
+function hitPlayer(q,intent){
+ let kind=intent.kind==='k'?'smash':intent.kind==='h'?'drive':intent.force<.36?'drop':'clear'
+ // Smash must contact an elevated shuttle; a low contact is a drive instead.
+ if(kind==='smash'&&q.y<1.25)kind='drive'
+ const [x,z]=intent.aim
+ const depth=kind==='drop'?1.25:kind==='clear'?5.75:kind==='smash'?3.9:4.45
+ const target={x:clamp(x*2.35,-2.55,2.55),z:-clamp(depth-z*1.25,.65,6.5)}
+ launch(returnFlight(q,target,kind,intent.force),'p',kind)
+ $('result').textContent='P1: '+({drop:'Bỏ nhỏ',clear:'Phông cầu',drive:'Drive',smash:'Smash'}[kind])+' · '+Math.round(intent.force*100)+'%'
+}
+function release(kind=chargeKind){
+ if(!held||kind!==chargeKind)return
+ power=clamp((performance.now()-chargeStarted)/1000/num('charge'),0,1);setHeld(false);heldKey=null
+ if(phase==='aim'){let f=preview();attempts++;launch(f,'p','serve');updateUI();return}
+ if(phase!=='flight'||shot.owner!=='bot')return
+ const q=pointAt(shot,clamp(elapsed/shot.duration,0,1)),intent={kind,force:power,aim:lastAim,ttl:num('buffer')/1000,serial:shot.serial}
+ if(inReach(q,p,num('reach'),kind))hitPlayer(q,intent)
+ else {pending=intent;$('result').textContent='Chưa đúng tầm · chạy đến cầu và canh thời điểm.'}
+ updateUI()
+}
+function cancel(){if(phase==='aim')phase='ready';setHeld(false);heldKey=null;power=0;pending=null}
+function finish(winner,t,reason){phase='done';elapsed=shot.duration*t;land=pointAt(shot,t);auto=2.4;setHeld(false);heldKey=null;pending=null;lastResult=reason;if(winner==='p')pScore++;else bScore++;odd=pScore%2===1;$('result').textContent=(winner==='p'?'P1 +1':'BOT +1')+' · '+reason+' · Rally '+rally;updateUI()}
+function botIntercept(){
+ // Pick the earliest reachable valid contact along the future trajectory, not simply the landing spot.
+ const t0=clamp(elapsed/shot.duration,0,1),speed=num('bot'),reach=num('botReach')
+ let fallback=shot.to
+ for(let t=t0;t<=1;t+=.025){const q=pointAt(shot,t);if(q.z>-.35||q.y<.3||q.y>3.15)continue;fallback=q;if(Math.hypot(q.x-bot.x,q.z-bot.z)<=speed*(t-t0)*shot.duration+reach)return q}
+ return fallback
+}
+function hitBot(q){
+ returns++
+ const spread=num('spread')/100, pattern=[[-1,1],[1,-1],[0,1],[1,1],[-1,-1],[0,-1]][(returns-1)%6]
+ const target={x:clamp(p.x+pattern[0]*2.1*spread,-2.53,2.53),z:clamp(p.z+pattern[1]*2.5*spread,.8,6.5)}
+ const kind=returns%4===0?'drive':returns%3===0?'drop':'clear'
+ if(kind==='drop')target.z=clamp(1.9+spread*1.1,.8,6.5)
+ launch(returnFlight(q,target,kind,.55),'bot',kind)
+ $('result').textContent='Bot đánh trả · '+({clear:'Phông',drop:'Bỏ nhỏ',drive:'Drive'}[kind])+' · chạy đón cầu và thả J/H/K'
+}
+function update(dt){let [x,z]=direction(),b=bounds(odd)
+ if(held){power=clamp((performance.now()-chargeStarted)/1000/num('charge'),0,1);if(Math.hypot(x,z)>.08)lastAim=[x,z]}
+ if(phase==='ready'||phase==='aim'){
+  if(mode==='PA2'&&phase==='ready'){const speed=num('move')*dt;p.x=clamp(p.x+x*speed,-b.maxX,-b.minX);p.z=clamp(p.z+z*speed,-b.maxZ,-b.minZ)}
+  else{const speed=num('aim')*dt;aim.x=clamp(aim.x+x*speed,b.minX,b.maxX);if(mode==='PA2')aim.z=clamp(aim.z+z*speed,b.minZ,b.maxZ)}
+ }else if(phase==='flight'){
+  const s=num('move')*dt;p.x=clamp(p.x+x*s,-2.95,2.95);p.z=clamp(p.z+z*s,.45,6.47)
+  elapsed+=dt;const t=clamp(elapsed/shot.duration,0,1),q=pointAt(shot,t)
+  if(shot.owner==='p'&&$('botOn').checked&&elapsed>=num('reaction')/1000){
+   const dest=botIntercept(),dx=dest.x-bot.x,dz=dest.z-bot.z,d=Math.hypot(dx,dz)
+   if(d>.005){const step=Math.min(d,num('bot')*dt);bot.x=clamp(bot.x+dx/d*step,-2.95,2.95);bot.z=clamp(bot.z+dz/d*step,-6.47,-.45)}
+   if(inReach(q,bot,num('botReach'))){hitBot(q);return}
+  }
+  if(shot.owner==='bot'&&pending){if(pending.serial!==shot.serial)pending=null;else if(inReach(q,p,num('reach'),pending.kind)){hitPlayer(q,pending);return}else{pending.ttl-=dt;if(pending.ttl<=0)pending=null}}
+  if(t===1)finish(shot.owner,1,shot.owner==='p'?'Bot không đỡ được':'P1 không đỡ được')
+ }else if(phase==='done'){auto-=dt;if(auto<=0)resetPoint()}
+}
+const W=960,H=600
+function proj(x,z,y=0){let t=(z+7.25)/14.5,s=.65+.49*t;return [480+x*99*s,99+t*423-y*91*s]}
+function poly(points,fill,stroke,width=1){ctx.beginPath();points.forEach((v,i)=>{let p=proj(...v);i?ctx.lineTo(...p):ctx.moveTo(...p)});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}}
+function line(a,b,c,w=1){let p=proj(...a),q=proj(...b);ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke()}
+function ellipse(x,z,rx,rz,col,stroke){let [px,py]=proj(x,z),s=.65+.49*(z+7.25)/14.5;ctx.beginPath();ctx.ellipse(px,py,rx*s,rz*s,0,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke()}}
+function player(a,color,who){let [x,y]=proj(a.x,a.z),s=.65+.49*(a.z+7.25)/14.5;ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='#0006';ctx.beginPath();ctx.ellipse(0,2,22,8,0,0,Math.PI*2);ctx.fill();ctx.lineCap='round';ctx.strokeStyle='#d9d5c4';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-8,-17);ctx.lineTo(-10,-2);ctx.moveTo(8,-17);ctx.lineTo(12,-2);ctx.stroke();ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(-15,-47,30,33,9);ctx.fill();ctx.fillStyle='#e6b78d';ctx.beginPath();ctx.arc(0,-58,15,0,Math.PI*2);ctx.fill();ctx.fillStyle='#283241';ctx.beginPath();ctx.arc(0,-61,15,Math.PI,Math.PI*2);ctx.fill();ctx.strokeStyle='#e6b78d';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(12,-38);ctx.lineTo(29,-48);ctx.stroke();ctx.strokeStyle='#bbced3';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(28,-47);ctx.lineTo(41,-68);ctx.stroke();ctx.beginPath();ctx.ellipse(44,-74,7,11,.5,0,Math.PI*2);ctx.stroke();ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(who,0,-83);ctx.restore()}
+function drawNet(){for(let x=-3.2;x<=3.21;x+=.16)line([x,0,.65],[x,0,1.55],'#b8d7d337',1);for(let y=.7;y<1.55;y+=.14)line([-3.2,0,y],[3.2,0,y],'#b8d7d337',1);line([-3.22,0,1.55],[3.22,0,1.55],'#e7eeef',3);for(let x of [-3.22,3.22])line([x,0,0],[x,0,1.58],'#ccd8dc',5)}
+function render(){let grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#111d2a');grad.addColorStop(1,'#1a292e');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+ // Arena, floor strips, and spectator tiers.
+ for(let i=0;i<3;i++){ctx.fillStyle=['#233442','#1d2b39','#263744'][i];ctx.fillRect(0,24+i*19,W,15)}
+ poly([[-4.1,-7.2],[4.1,-7.2],[4.1,7.2],[-4.1,7.2]],'#18443c','#1e6153',2)
+ for(let i=0;i<12;i++)poly([[-3.05,-6.7+i*1.116],[3.05,-6.7+i*1.116],[3.05,-6.7+(i+1)*1.116],[-3.05,-6.7+(i+1)*1.116]],i%2?'#275e50':'#28594d')
+ let b=bounds(odd);if(phase==='ready'||phase==='aim'){poly([[b.minX-.22,-6.7],[b.maxX+.22,-6.7],[b.maxX+.22,-1.98],[b.minX-.22,-1.98]],'#92ffd22b','#83e6b1',1.8);poly([[-b.maxX-.22,1.98],[-b.minX+.22,1.98],[-b.minX+.22,6.7],[-b.maxX-.22,6.7]],'#74b6fb14','#78b6f07a',1.5)}
+ poly([[-3.05,-6.7],[3.05,-6.7],[3.05,6.7],[-3.05,6.7]],null,'#dcece9',2.4)
+ for(let x of [-2.72,2.72])line([x,-6.7],[x,6.7],'#cce2d8',1.5)
+ for(let z of [-5.85,-1.98,1.98,5.85])line([-3.05,z],[3.05,z],'#d9e7db',1.8)
+ line([0,-6.7],[0,-1.98],'#dcece9',2);line([0,1.98],[0,6.7],'#dcece9',2);line([-3.05,0],[3.05,0],'#b2d2c6',1.5)
+ player(bot,'#d88173','BOT');drawNet();player(p,'#69b7ed','P1')
+ if((phase==='ready'||phase==='aim')&&$('trajectory').checked){let f=preview(),v=getTarget();ellipse(v.x,v.z,20,8,'#ffdf7526','#ffe17d');let [x,y]=proj(v.x,v.z);ctx.strokeStyle='#ffe17d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-11,y);ctx.lineTo(x+11,y);ctx.moveTo(x,y-9);ctx.lineTo(x,y+9);ctx.stroke();if(phase==='aim'||mode==='PA1'){ctx.save();ctx.shadowBlur=7;ctx.shadowColor='#ffd66d';ctx.strokeStyle='#ffdf7e';ctx.lineWidth=3;ctx.setLineDash([7,7]);ctx.beginPath();for(let i=0;i<=60;i++){let q=pointAt(f,i/60),pos=proj(q.x,q.z,q.y);i?ctx.lineTo(...pos):ctx.moveTo(...pos)}ctx.stroke();ctx.restore()}}
+ if(phase==='flight'||phase==='done'){let t=clamp(elapsed/shot.duration,0,1);if($('trajectory').checked){ellipse(shot.to.x,shot.to.z,20,8,'#ffdf7526','#ffe17d');ctx.strokeStyle='#fff09c';ctx.lineWidth=3;ctx.beginPath();for(let i=0;i<=20;i++){let q=pointAt(shot,Math.max(0,t-.13)+Math.min(.13,t)*i/20),pos=proj(q.x,q.z,q.y);i?ctx.lineTo(...pos):ctx.moveTo(...pos)}ctx.stroke()}let q=pointAt(shot,t),[x,y]=proj(q.x,q.z,q.y);ellipse(q.x,q.z,8,3,'#0005');ctx.save();ctx.shadowBlur=14;ctx.shadowColor='#ffda6c';ctx.fillStyle='#fff5d1';ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();ctx.restore();if(phase==='done')ellipse(q.x,q.z,27,10,'#83e6b122','#83e6b1')}
+ if(held){let [x,y]=proj(p.x,p.z);ctx.beginPath();ctx.arc(x,y+9,29,.15,Math.PI-.15);ctx.strokeStyle='#354b50';ctx.lineWidth=6;ctx.stroke();ctx.beginPath();ctx.arc(x,y+9,29,.15,.15+(Math.PI-.3)*power);ctx.strokeStyle='#ffdf70';ctx.stroke()}
+}
+function updateUI(){
+ let states={ready:['CHUẨN BỊ',mode==='PA2'?'Chọn vị trí giao':'Ngắm ngang'],aim:['ĐANG NGẮM',mode==='PA2'?'Khóa chân · ngắm 4 hướng':'Khóa chân · ngắm ngang'],flight:[shot?.owner==='bot'?'BOT ĐÁNH TRẢ':'P1 ĐÁNH CẦU',shot?.owner==='bot'?'Chạy đón cầu · giữ/thả J/H/K':'Di chuyển tự do · chờ bot'],done:['KẾT QUẢ',lastResult+' · giao lại sau '+Math.max(0,auto).toFixed(1)+'s']}
+ $('phase').textContent=states[phase][0];$('phaseHint').textContent=states[phase][1];$('attempts').textContent=attempts;$('returns').textContent=returns;$('pScore').textContent=pScore;$('bScore').textContent=bScore;$('rally').textContent=rally;$('best').textContent=best;$('side').textContent=odd?'Ô trái':'Ô phải';$('chargeLabel').textContent=phase==='ready'||phase==='aim'?'Lực giao':'Lực đánh';$('power').textContent=Math.round(power*100)+'%';$('powerBar').style.width=power*100+'%';$('flightTime').textContent=(shot?shot.duration:preview().duration).toFixed(2)+' s bay'
+ const serveLabel=phase==='ready'||phase==='aim'?'GIAO<span>Giữ · thả</span>':'PHÔNG / BỎ NHỎ<span>J · giữ / thả</span>';if($('serve').innerHTML!==serveLabel)$('serve').innerHTML=serveLabel
+ $('drive').disabled=$('smash').disabled=phase!=='flight';$('serve').disabled=phase==='done'
+}
+function frame(now){let dt=Math.min(.04,Math.max(0,(now-last)/1000));last=now;update(dt);render();updateUI();requestAnimationFrame(frame)}
+const motion=['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright']
+addEventListener('keydown',e=>{if(e.target instanceof HTMLInputElement||(e.target instanceof HTMLButtonElement&&(e.key===' '||e.key==='Enter')))return;let k=e.key.toLowerCase();if([...motion,'j','h','k',' ','r'].includes(k)){e.preventDefault();keys.add(k);if(!e.repeat&&['j','h','k',' '].includes(k)&&begin(k===' '?'j':k))heldKey=k;if(k==='r'&&!e.repeat)resetPoint()}})
+addEventListener('keyup',e=>{let k=e.key.toLowerCase();keys.delete(k);if(k===heldKey){e.preventDefault();release(k===' '?'j':k)}})
+function clearInputs(){keys.clear();stick=[0,0];stickId=serveId=null;$('knob').style.transform='';cancel()}addEventListener('blur',clearInputs);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs()})
+const stickEl=$('stick')
+function joystick(e){let r=stickEl.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.32),z=(e.clientY-r.top-r.height/2)/(r.height*.32),n=Math.max(1,Math.hypot(x,z));stick=[x/n,z/n];if(Math.hypot(...stick)<.13)stick=[0,0];$('knob').style.transform='translate('+stick[0]*r.width*.28+'px,'+stick[1]*r.width*.28+'px)'}
+stickEl.addEventListener('pointerdown',e=>{if(stickId!==null)return;e.preventDefault();stickId=e.pointerId;stickEl.setPointerCapture(e.pointerId);joystick(e)})
+stickEl.addEventListener('pointermove',e=>{if(e.pointerId===stickId)joystick(e)})
+for(let event of ['pointerup','pointercancel','lostpointercapture'])stickEl.addEventListener(event,e=>{if(e.pointerId===stickId){stickId=null;stick=[0,0];$('knob').style.transform=''}})
+for(const [id,kind] of [['serve','j'],['drive','h'],['smash','k']]){
+ const el=$(id)
+ el.addEventListener('pointerdown',e=>{if(serveId!==null)return;e.preventDefault();if(begin(kind)){serveId=e.pointerId;el.setPointerCapture(e.pointerId)}})
+ el.addEventListener('pointerup',e=>{if(e.pointerId===serveId){serveId=null;release(kind)}})
+ for(const event of ['pointercancel','lostpointercapture'])el.addEventListener(event,e=>{if(e.pointerId===serveId){serveId=null;cancel()}})
+ el.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();begin(kind)}});el.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();release(kind)}})
+}
+$('pa1').onclick=()=>setMode('PA1');$('pa2').onclick=()=>setMode('PA2');$('next').onclick=resetPoint;$('switch').onclick=()=>{odd=!odd;resetPoint()};$('reset').onclick=fullReset
+const allSettings=[['charge',.8,' s'],['move',3.8,' m/s'],['aim',4.5,' m/s'],['speed',35,'%'],['bot',3.2,' m/s'],...rallyConfig.map(([id,label,min,max,step,value,unit])=>[id,value,unit])]
+function settings(){for(let [id,value,suffix] of allSettings)$(id+'O').textContent=num(id).toLocaleString('vi-VN')+suffix}
+for(let [id] of allSettings)$(id).addEventListener('input',settings);$('defaults').onclick=()=>{for(let [id,v] of allSettings)$(id).value=v;$('trajectory').checked=$('botOn').checked=true;settings()}
+resetPoint();settings();updateUI();requestAnimationFrame(frame)
+
+</script></body></html>
