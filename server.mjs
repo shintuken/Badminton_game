@@ -474,7 +474,7 @@ if (process.argv[1] && realpathSync(process.argv[1]).toLowerCase() === realpathS
   const host = process.env.LAN_HOST || process.env.COMPUTERNAME || process.env.HOSTNAME || '0.0.0.0'
   console.log('Local  http://localhost:' + port + '/')
   console.log('LAN    http://' + host + ':' + port + '/')
-  if (process.env.KEEP_ALIVE_PROD !== '0' && (process.env.RENDER || process.env.KEEP_ALIVE_PROD === '1')) {
+  if (process.env.KEEP_ALIVE_PROD === '1') {
    keepAliveState.enabled = true
    setTimeout(runKeepAlivePing, 8_000).unref()
    setInterval(runKeepAlivePing, keepAliveState.intervalSec * 1000).unref()
